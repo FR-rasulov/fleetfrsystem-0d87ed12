@@ -1,0 +1,56 @@
+import { NavLink, useLocation } from 'react-router-dom';
+import { LayoutDashboard, FolderOpen, Building2, Settings, Sun, Moon, Truck } from 'lucide-react';
+import { useTheme } from '@/hooks/useTheme';
+import { cn } from '@/lib/utils';
+
+const navItems = [
+  { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/cases', icon: FolderOpen, label: 'Cases' },
+  { to: '/companies', icon: Building2, label: 'Companies' },
+  { to: '/settings', icon: Settings, label: 'Settings' },
+];
+
+export function AppSidebar() {
+  const { theme, toggle } = useTheme();
+  const location = useLocation();
+
+  return (
+    <aside className="hidden md:flex flex-col w-[220px] min-h-screen border-r border-border bg-sidebar">
+      <div className="flex items-center gap-2.5 px-5 h-14 border-b border-border">
+        <Truck className="h-5 w-5 text-primary" />
+        <span className="font-semibold text-sm text-foreground tracking-tight">FleetOps</span>
+      </div>
+
+      <nav className="flex-1 flex flex-col gap-0.5 p-3">
+        {navItems.map(item => {
+          const isActive = item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to);
+          return (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              className={cn(
+                'flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] font-medium transition-colors',
+                isActive
+                  ? 'bg-accent text-foreground'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-accent/50'
+              )}
+            >
+              <item.icon className="h-4 w-4" />
+              {item.label}
+            </NavLink>
+          );
+        })}
+      </nav>
+
+      <div className="p-3 border-t border-border">
+        <button
+          onClick={toggle}
+          className="flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors w-full"
+        >
+          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+        </button>
+      </div>
+    </aside>
+  );
+}
