@@ -2,13 +2,97 @@ import { useState } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Plus, Trash2, GripVertical, X } from 'lucide-react';
+import { Plus, Trash2, GripVertical, X, Pencil, Check } from 'lucide-react';
 import { v4 as uuid } from 'uuid';
 import type { WorkflowStatus } from '@/types';
 
+function DynamicListSection({ title, description, items, onSave }: {
+  title: string;
+  description: string;
+  items: string[];
+  onSave: (items: string[]) => void;
+}) {
+  const [newItem, setNewItem] = useState('');
+  const [editingIdx, setEditingIdx] = useState<number | null>(null);
+  const [editValue, setEditValue] = useState('');
+
+  const addItem = () => {
+    if (!newItem.trim() || items.includes(newItem.trim())) return;
+    onSave([...items, newItem.trim()]);
+    setNewItem('');
+  };
+
+  const removeItem = (idx: number) => {
+    onSave(items.filter((_, i) => i !== idx));
+  };
+
+  const saveEdit = (idx: number) => {
+    if (!editValue.trim()) return;
+    const updated = [...items];
+    updated[idx] = editValue.trim();
+    onSave(updated);
+    setEditingIdx(null);
+  };
+
+  return (
+    <div className="surface-1 rounded-lg border border-border p-5 mb-6">
+      <div className="mb-4">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
+      </div>
+      <div className="flex gap-2 mb-4">
+        <Input
+          placeholder={`Add ${title.toLowerCase().replace(/s$/, '')}...`}
+          value={newItem}
+          onChange={e => setNewItem(e.target.value)}
+          onKeyDown={e => e.key === 'Enter' && addItem()}
+          className="flex-1"
+        />
+        <Button size="sm" onClick={addItem} disabled={!newItem.trim()}>
+          <Plus className="h-3.5 w-3.5 mr-1" /> Add
+        </Button>
+      </div>
+      {items.length === 0 ? (
+        <p className="text-xs text-muted-foreground">No items</p>
+      ) : (
+        <div className="space-y-1.5">
+          {items.map((item, idx) => (
+            <div key={`${item}-${idx}`} className="flex items-center justify-between px-3 py-2 rounded-md bg-accent/30">
+              {editingIdx === idx ? (
+                <div className="flex items-center gap-2 flex-1">
+                  <Input
+                    value={editValue}
+                    onChange={e => setEditValue(e.target.value)}
+                    onKeyDown={e => e.key === 'Enter' && saveEdit(idx)}
+                    className="h-7 text-sm flex-1"
+                    autoFocus
+                  />
+                  <button onClick={() => saveEdit(idx)} className="text-primary"><Check className="h-3.5 w-3.5" /></button>
+                  <button onClick={() => setEditingIdx(null)} className="text-muted-foreground"><X className="h-3.5 w-3.5" /></button>
+                </div>
+              ) : (
+                <>
+                  <span className="text-sm">{item}</span>
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => { setEditingIdx(idx); setEditValue(item); }} className="text-muted-foreground hover:text-foreground">
+                      <Pencil className="h-3.5 w-3.5" />
+                    </button>
+                    <button onClick={() => removeItem(idx)} className="text-muted-foreground hover:text-destructive">
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function SettingsPage() {
-  const { state, setStatuses, addAgent, deleteAgent } = useFleet();
+  const { state, setStatuses, setDropdowns, addAgent, deleteAgent } = useFleet();
   const [statuses, setLocalStatuses] = useState<WorkflowStatus[]>(state.statuses);
   const [newAgent, setNewAgent] = useState('');
   const [dirty, setDirty] = useState(false);
@@ -42,6 +126,10 @@ export default function SettingsPage() {
     setNewAgent('');
   };
 
+  const updateDropdownList = (key: 'paymentMethods' | 'categories' | 'responsibleParties', items: string[]) => {
+    setDropdowns({ ...state.dropdowns, [key]: items });
+  };
+
   return (
     <div className="max-w-2xl mx-auto animate-fade-in">
       <h1 className="text-2xl font-semibold tracking-tight mb-6">Settings</h1>
@@ -59,7 +147,7 @@ export default function SettingsPage() {
         </div>
 
         <div className="space-y-2">
-          {statuses.map((s, i) => (
+          {statuses.map((s) => (
             <div key={s.id} className="flex items-center gap-3 px-3 py-2 rounded-md bg-accent/30">
               <GripVertical className="h-4 w-4 text-muted-foreground/40" />
               <input
@@ -97,7 +185,7 @@ export default function SettingsPage() {
       </div>
 
       {/* Agents */}
-      <div className="surface-1 rounded-lg border border-border p-5">
+      <div className="surface-1 rounded-lg border border-border p-5 mb-6">
         <h2 className="text-sm font-semibold mb-4">Agents</h2>
         <div className="flex gap-2 mb-4">
           <Input
@@ -126,6 +214,26 @@ export default function SettingsPage() {
           </div>
         )}
       </div>
+
+      {/* Dynamic Dropdowns */}
+      <DynamicListSection
+        title="Payment Methods"
+        description="Manage available payment methods for cases"
+        items={state.dropdowns.paymentMethods}
+        onSave={items => updateDropdownList('paymentMethods', items)}
+      />
+      <DynamicListSection
+        title="Issue Categories"
+        description="Manage issue categories for cases"
+        items={state.dropdowns.categories}
+        onSave={items => updateDropdownList('categories', items)}
+      />
+      <DynamicListSection
+        title="Responsible Parties"
+        description="Manage responsible party options for cases"
+        items={state.dropdowns.responsibleParties}
+        onSave={items => updateDropdownList('responsibleParties', items)}
+      />
     </div>
   );
 }

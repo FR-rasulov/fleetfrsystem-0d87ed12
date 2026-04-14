@@ -6,7 +6,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CASE_CATEGORIES, RESPONSIBLE_PARTIES } from '@/types';
 
 interface CaseFormDialogProps {
   open: boolean;
@@ -15,6 +14,7 @@ interface CaseFormDialogProps {
 
 export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
   const { state, addCase } = useFleet();
+  const [caseNumber, setCaseNumber] = useState('');
   const [companyId, setCompanyId] = useState('');
   const [vehicleId, setVehicleId] = useState('');
   const [driverName, setDriverName] = useState('');
@@ -26,12 +26,15 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
 
   const companyVehicles = state.vehicles.filter(v => v.companyId === companyId);
   const defaultStatus = state.statuses.sort((a, b) => a.order - b.order)[0];
+  const categories = state.dropdowns.categories;
+  const parties = state.dropdowns.responsibleParties;
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!companyId || !vehicleId || !driverName || !category || !issueDescription || !defaultStatus) return;
+    if (!companyId || !vehicleId || !driverName || !category || !issueDescription || !defaultStatus || !caseNumber.trim()) return;
 
     addCase({
+      caseNumber: caseNumber.trim(),
       companyId,
       vehicleId,
       driverName,
@@ -43,8 +46,7 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
       responsibleParty: responsibleParty || undefined,
     });
 
-    // Reset
-    setCompanyId(''); setVehicleId(''); setDriverName('');
+    setCaseNumber(''); setCompanyId(''); setVehicleId(''); setDriverName('');
     setCategory(''); setIssueDescription(''); setAgentId('');
     setAddress(''); setResponsibleParty('');
     onOpenChange(false);
@@ -57,6 +59,11 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
           <DialogTitle>Create New Case</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 mt-2">
+          <div className="space-y-1.5">
+            <Label className="text-xs">Case # *</Label>
+            <Input value={caseNumber} onChange={e => setCaseNumber(e.target.value)} placeholder="e.g. 2407#112625" />
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs">Company *</Label>
@@ -88,7 +95,7 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
               <Select value={category} onValueChange={setCategory}>
                 <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                 <SelectContent>
-                  {CASE_CATEGORIES.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
+                  {categories.map(c => <SelectItem key={c} value={c}>{c}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -114,7 +121,7 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
               <Select value={responsibleParty} onValueChange={setResponsibleParty}>
                 <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                 <SelectContent>
-                  {RESPONSIBLE_PARTIES.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                  {parties.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -127,7 +134,7 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
 
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
-            <Button type="submit" disabled={!companyId || !vehicleId || !driverName || !category || !issueDescription}>
+            <Button type="submit" disabled={!caseNumber.trim() || !companyId || !vehicleId || !driverName || !category || !issueDescription}>
               Create Case
             </Button>
           </div>
