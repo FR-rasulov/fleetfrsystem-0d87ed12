@@ -1,0 +1,103 @@
+export interface Company {
+  id: string;
+  name: string;
+  state: string;
+  mc?: string;
+  dot?: string;
+  notes?: string;
+  supportedPaymentMethods: string[];
+  createdAt: string;
+}
+
+export interface Agent {
+  id: string;
+  name: string;
+}
+
+export interface Vehicle {
+  id: string;
+  type: 'Truck' | 'Trailer' | 'Truck&Trailer';
+  unitNumber: string;
+  companyId: string;
+}
+
+export interface WorkflowStatus {
+  id: string;
+  name: string;
+  color: string;
+  order: number;
+  isFinal: boolean; // marks as "Done" equivalent
+}
+
+export interface Attachment {
+  id: string;
+  name: string;
+  url: string;
+  type: 'image' | 'video';
+  createdAt: string;
+}
+
+export interface Payment {
+  id: string;
+  caseId: string;
+  amount: number;
+  method: string;
+  createdAt: string;
+}
+
+export interface ActivityLogEntry {
+  id: string;
+  caseId: string;
+  type: 'status_change' | 'note' | 'payment' | 'attachment' | 'created' | 'updated';
+  message: string;
+  createdAt: string;
+  metadata?: Record<string, string>;
+}
+
+export interface Case {
+  id: string;
+  caseNumber: string;
+  companyId: string;
+  vehicleId: string;
+  driverName: string;
+  category: string;
+  issueDescription: string;
+  statusId: string;
+  agentId?: string;
+  address?: string;
+  responsibleParty?: string;
+  attachments: Attachment[];
+  openDate: string;
+  doneDate?: string;
+  createdAt: string;
+}
+
+export const CASE_CATEGORIES = [
+  'Engine', 'Transmission', 'Brakes', 'Electrical', 'Tires',
+  'Suspension', 'Body/Frame', 'HVAC', 'Exhaust', 'Fuel System',
+  'Coolant', 'Steering', 'Trailer Specific', 'Preventive Maintenance', 'Other'
+];
+
+export const RESPONSIBLE_PARTIES = [
+  'Company', 'Driver', 'Insurance', 'Warranty', 'Third Party', 'Other'
+];
+
+export const PAYMENT_METHODS = [
+  'Credit Card', 'Debit Card', 'Wire Transfer', 'Check', 'Cash',
+  'ACH', 'Comchek', 'T-Chek', 'EFS', 'Fleet One', 'Other'
+];
+
+export const US_STATES = [
+  'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA','HI','ID','IL','IN','IA',
+  'KS','KY','LA','ME','MD','MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ',
+  'NM','NY','NC','ND','OH','OK','OR','PA','RI','SC','SD','TN','TX','UT','VT',
+  'VA','WA','WV','WI','WY','DC'
+];
+
+export const DEFAULT_STATUSES: WorkflowStatus[] = [
+  { id: 'new', name: 'New', color: '#3b82f6', order: 0, isFinal: false },
+  { id: 'in-progress', name: 'In Progress', color: '#f59e0b', order: 1, isFinal: false },
+  { id: 'waiting', name: 'Waiting', color: '#8b5cf6', order: 2, isFinal: false },
+  { id: 'done', name: 'Done', color: '#22c55e', order: 3, isFinal: true },
+  { id: 'cancelled', name: 'Cancelled', color: '#ef4444', order: 4, isFinal: true },
+];
