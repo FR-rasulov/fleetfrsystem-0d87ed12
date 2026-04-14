@@ -1,7 +1,13 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
 import { v4 as uuid } from 'uuid';
-import type { Company, Agent, Vehicle, Case, Payment, ActivityLogEntry, WorkflowStatus } from '@/types';
-import { DEFAULT_STATUSES } from '@/types';
+import type { Company, Agent, Vehicle, Case, Payment, ActivityLogEntry, WorkflowStatus, ServiceStop, Attachment } from '@/types';
+import { DEFAULT_STATUSES, CASE_CATEGORIES, RESPONSIBLE_PARTIES, PAYMENT_METHODS } from '@/types';
+
+interface DynamicDropdowns {
+  paymentMethods: string[];
+  categories: string[];
+  responsibleParties: string[];
+}
 
 interface State {
   companies: Company[];
@@ -11,6 +17,7 @@ interface State {
   payments: Payment[];
   activityLog: ActivityLogEntry[];
   statuses: WorkflowStatus[];
+  dropdowns: DynamicDropdowns;
 }
 
 const initialState: State = {
@@ -21,6 +28,11 @@ const initialState: State = {
   payments: [],
   activityLog: [],
   statuses: DEFAULT_STATUSES,
+  dropdowns: {
+    paymentMethods: [...PAYMENT_METHODS],
+    categories: [...CASE_CATEGORIES],
+    responsibleParties: [...RESPONSIBLE_PARTIES],
+  },
 };
 
 type Action =
@@ -37,9 +49,11 @@ type Action =
   | { type: 'UPDATE_CASE'; payload: Case }
   | { type: 'DELETE_CASE'; payload: string }
   | { type: 'ADD_PAYMENT'; payload: Payment }
+  | { type: 'UPDATE_PAYMENT'; payload: Payment }
   | { type: 'DELETE_PAYMENT'; payload: string }
   | { type: 'ADD_LOG'; payload: ActivityLogEntry }
-  | { type: 'SET_STATUSES'; payload: WorkflowStatus[] };
+  | { type: 'SET_STATUSES'; payload: WorkflowStatus[] }
+  | { type: 'SET_DROPDOWNS'; payload: DynamicDropdowns };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -56,9 +70,11 @@ function reducer(state: State, action: Action): State {
     case 'UPDATE_CASE': return { ...state, cases: state.cases.map(c => c.id === action.payload.id ? action.payload : c) };
     case 'DELETE_CASE': return { ...state, cases: state.cases.filter(c => c.id !== action.payload) };
     case 'ADD_PAYMENT': return { ...state, payments: [...state.payments, action.payload] };
+    case 'UPDATE_PAYMENT': return { ...state, payments: state.payments.map(p => p.id === action.payload.id ? action.payload : p) };
     case 'DELETE_PAYMENT': return { ...state, payments: state.payments.filter(p => p.id !== action.payload) };
     case 'ADD_LOG': return { ...state, activityLog: [action.payload, ...state.activityLog] };
     case 'SET_STATUSES': return { ...state, statuses: action.payload };
+    case 'SET_DROPDOWNS': return { ...state, dropdowns: action.payload };
     default: return state;
   }
 }
@@ -75,16 +91,19 @@ interface FleetContextValue {
   addVehicle: (data: Omit<Vehicle, 'id'>) => Vehicle;
   updateVehicle: (vehicle: Vehicle) => void;
   deleteVehicle: (id: string) => void;
-  addCase: (data: Omit<Case, 'id' | 'caseNumber' | 'openDate' | 'createdAt' | 'attachments' | 'doneDate'>) => Case;
+  addCase: (data: Omit<Case, 'id' | 'openDate' | 'createdAt' | 'attachments' | 'doneDate' | 'serviceStops'>) => Case;
   updateCase: (c: Case) => void;
   deleteCase: (id: string) => void;
   updateCaseStatus: (caseId: string, statusId: string) => void;
-  addAttachment: (caseId: string, attachment: Omit<import('@/types').Attachment, 'id' | 'createdAt'>) => void;
+  addAttachment: (caseId: string, attachment: Omit<Attachment, 'id' | 'createdAt'>) => void;
+  deleteAttachment: (caseId: string, attachmentId: string) => void;
   addPayment: (data: Omit<Payment, 'id' | 'createdAt'>) => Payment;
+  updatePayment: (payment: Payment) => void;
   deletePayment: (id: string) => void;
-  addNote: (caseId: string, message: string) => void;
+  addNote: (caseId: string, message: string, replyToId?: string) => void;
+  addServiceStop: (caseId: string, stop: Omit<ServiceStop, 'id' | 'caseId' | 'createdAt'>) => void;
   setStatuses: (statuses: WorkflowStatus[]) => void;
-  generateCaseNumber: () => string;
+  setDropdowns: (dropdowns: DynamicDropdowns) => void;
 }
 
 const FleetContext = createContext<FleetContextValue | null>(null);
@@ -98,6 +117,14 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       const saved = localStorage.getItem(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
+        // Ensure backward compat
+        if (!parsed.dropdowns) {
+          parsed.dropdowns = initialState.dropdowns;
+        }
+        // Ensure serviceStops on cases
+        if (parsed.cases) {
+          parsed.cases = parsed.cases.map((c: any) => ({ ...c, serviceStops: c.serviceStops || [] }));
+        }
         dispatch({ type: 'LOAD_STATE', payload: { ...initialState, ...parsed } });
       }
     } catch {}
@@ -108,19 +135,12 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }, [state, loaded]);
 
-  const addLog = useCallback((caseId: string, type: ActivityLogEntry['type'], message: string, metadata?: Record<string, string>) => {
-    dispatch({ type: 'ADD_LOG', payload: { id: uuid(), caseId, type, message, createdAt: new Date().toISOString(), metadata } });
+  const addLog = useCallback((caseId: string, type: ActivityLogEntry['type'], message: string, metadata?: Record<string, string>, replyToId?: string, attachmentId?: string) => {
+    dispatch({ type: 'ADD_LOG', payload: { id: uuid(), caseId, type, message, createdAt: new Date().toISOString(), metadata, replyToId, attachmentId } });
   }, []);
-
-  const generateCaseNumber = useCallback(() => {
-    const year = new Date().getFullYear();
-    const count = state.cases.filter(c => c.caseNumber.startsWith(`CS-${year}`)).length + 1;
-    return `CS-${year}-${String(count).padStart(4, '0')}`;
-  }, [state.cases]);
 
   const value: FleetContextValue = {
     state,
-    generateCaseNumber,
     addCompany: (data) => {
       const company: Company = { ...data, id: uuid(), createdAt: new Date().toISOString() };
       dispatch({ type: 'ADD_COMPANY', payload: company });
@@ -143,7 +163,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     deleteVehicle: (id) => dispatch({ type: 'DELETE_VEHICLE', payload: id }),
     addCase: (data) => {
       const now = new Date().toISOString();
-      const c: Case = { ...data, id: uuid(), caseNumber: generateCaseNumber(), openDate: now, createdAt: now, attachments: [], doneDate: undefined };
+      const c: Case = { ...data, id: uuid(), openDate: now, createdAt: now, attachments: [], serviceStops: [], doneDate: undefined };
       dispatch({ type: 'ADD_CASE', payload: c });
       addLog(c.id, 'created', `Case ${c.caseNumber} created`);
       return c;
@@ -164,7 +184,14 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       if (!c) return;
       const attachment = { ...att, id: uuid(), createdAt: new Date().toISOString() };
       dispatch({ type: 'UPDATE_CASE', payload: { ...c, attachments: [...c.attachments, attachment] } });
-      addLog(caseId, 'attachment', `Attachment "${att.name}" added`);
+      addLog(caseId, 'attachment', `Attachment "${att.name}" added`, undefined, undefined, attachment.id);
+    },
+    deleteAttachment: (caseId, attachmentId) => {
+      const c = state.cases.find(x => x.id === caseId);
+      if (!c) return;
+      const att = c.attachments.find(a => a.id === attachmentId);
+      dispatch({ type: 'UPDATE_CASE', payload: { ...c, attachments: c.attachments.filter(a => a.id !== attachmentId) } });
+      addLog(caseId, 'attachment', `Attachment "${att?.name || 'unknown'}" removed`);
     },
     addPayment: (data) => {
       const payment: Payment = { ...data, id: uuid(), createdAt: new Date().toISOString() };
@@ -172,11 +199,32 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       addLog(data.caseId, 'payment', `Payment of $${data.amount.toFixed(2)} via ${data.method} added`);
       return payment;
     },
-    deletePayment: (id) => dispatch({ type: 'DELETE_PAYMENT', payload: id }),
-    addNote: (caseId, message) => {
-      addLog(caseId, 'note', message);
+    updatePayment: (payment) => {
+      dispatch({ type: 'UPDATE_PAYMENT', payload: payment });
+      addLog(payment.caseId, 'payment', `Payment updated to $${payment.amount.toFixed(2)} via ${payment.method}`);
+    },
+    deletePayment: (id) => {
+      const p = state.payments.find(x => x.id === id);
+      dispatch({ type: 'DELETE_PAYMENT', payload: id });
+      if (p) addLog(p.caseId, 'payment', `Payment of $${p.amount.toFixed(2)} removed`);
+    },
+    addNote: (caseId, message, replyToId) => {
+      addLog(caseId, 'note', message, undefined, replyToId);
+    },
+    addServiceStop: (caseId, stop) => {
+      const c = state.cases.find(x => x.id === caseId);
+      if (!c) return;
+      const serviceStop: ServiceStop = { ...stop, id: uuid(), caseId, createdAt: new Date().toISOString() };
+      dispatch({ type: 'UPDATE_CASE', payload: { ...c, serviceStops: [...c.serviceStops, serviceStop] } });
+      addLog(caseId, 'service_stop', `Service stop added: ${stop.shopName} — ${stop.address}`, {
+        shopName: stop.shopName,
+        address: stop.address,
+        ...(stop.phone ? { phone: stop.phone } : {}),
+        ...(stop.note ? { note: stop.note } : {}),
+      });
     },
     setStatuses: (statuses) => dispatch({ type: 'SET_STATUSES', payload: statuses }),
+    setDropdowns: (dropdowns) => dispatch({ type: 'SET_DROPDOWNS', payload: dropdowns }),
   };
 
   if (!loaded) return null;

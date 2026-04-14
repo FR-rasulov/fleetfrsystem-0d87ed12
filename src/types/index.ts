@@ -26,7 +26,7 @@ export interface WorkflowStatus {
   name: string;
   color: string;
   order: number;
-  isFinal: boolean; // marks as "Done" equivalent
+  isFinal: boolean;
 }
 
 export interface Attachment {
@@ -45,13 +45,25 @@ export interface Payment {
   createdAt: string;
 }
 
+export interface ServiceStop {
+  id: string;
+  caseId: string;
+  shopName: string;
+  address: string;
+  phone?: string;
+  note?: string;
+  createdAt: string;
+}
+
 export interface ActivityLogEntry {
   id: string;
   caseId: string;
-  type: 'status_change' | 'note' | 'payment' | 'attachment' | 'created' | 'updated';
+  type: 'status_change' | 'note' | 'payment' | 'attachment' | 'created' | 'updated' | 'service_stop';
   message: string;
   createdAt: string;
   metadata?: Record<string, string>;
+  replyToId?: string;
+  attachmentId?: string;
 }
 
 export interface Case {
@@ -67,6 +79,7 @@ export interface Case {
   address?: string;
   responsibleParty?: string;
   attachments: Attachment[];
+  serviceStops: ServiceStop[];
   openDate: string;
   doneDate?: string;
   createdAt: string;
