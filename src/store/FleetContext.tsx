@@ -52,6 +52,8 @@ type Action =
   | { type: 'UPDATE_PAYMENT'; payload: Payment }
   | { type: 'DELETE_PAYMENT'; payload: string }
   | { type: 'ADD_LOG'; payload: ActivityLogEntry }
+  | { type: 'UPDATE_LOG'; payload: ActivityLogEntry }
+  | { type: 'DELETE_LOG'; payload: string }
   | { type: 'SET_STATUSES'; payload: WorkflowStatus[] }
   | { type: 'SET_DROPDOWNS'; payload: DynamicDropdowns };
 
