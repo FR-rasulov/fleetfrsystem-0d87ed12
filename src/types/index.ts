@@ -64,6 +64,9 @@ export interface ActivityLogEntry {
   metadata?: Record<string, string>;
   replyToId?: string;
   attachmentId?: string;
+  pinned?: boolean;
+  caption?: string;
+  editedAt?: string;
 }
 
 export interface Case {

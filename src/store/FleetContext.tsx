@@ -52,6 +52,8 @@ type Action =
   | { type: 'UPDATE_PAYMENT'; payload: Payment }
   | { type: 'DELETE_PAYMENT'; payload: string }
   | { type: 'ADD_LOG'; payload: ActivityLogEntry }
+  | { type: 'UPDATE_LOG'; payload: ActivityLogEntry }
+  | { type: 'DELETE_LOG'; payload: string }
   | { type: 'SET_STATUSES'; payload: WorkflowStatus[] }
   | { type: 'SET_DROPDOWNS'; payload: DynamicDropdowns };
 
@@ -73,6 +75,8 @@ function reducer(state: State, action: Action): State {
     case 'UPDATE_PAYMENT': return { ...state, payments: state.payments.map(p => p.id === action.payload.id ? action.payload : p) };
     case 'DELETE_PAYMENT': return { ...state, payments: state.payments.filter(p => p.id !== action.payload) };
     case 'ADD_LOG': return { ...state, activityLog: [action.payload, ...state.activityLog] };
+    case 'UPDATE_LOG': return { ...state, activityLog: state.activityLog.map(l => l.id === action.payload.id ? action.payload : l) };
+    case 'DELETE_LOG': return { ...state, activityLog: state.activityLog.filter(l => l.id !== action.payload) };
     case 'SET_STATUSES': return { ...state, statuses: action.payload };
     case 'SET_DROPDOWNS': return { ...state, dropdowns: action.payload };
     default: return state;
@@ -101,6 +105,9 @@ interface FleetContextValue {
   updatePayment: (payment: Payment) => void;
   deletePayment: (id: string) => void;
   addNote: (caseId: string, message: string, replyToId?: string) => void;
+  updateLog: (log: ActivityLogEntry) => void;
+  deleteLog: (id: string) => void;
+  togglePinLog: (id: string) => void;
   addServiceStop: (caseId: string, stop: Omit<ServiceStop, 'id' | 'caseId' | 'createdAt'>) => void;
   setStatuses: (statuses: WorkflowStatus[]) => void;
   setDropdowns: (dropdowns: DynamicDropdowns) => void;
@@ -210,6 +217,12 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     },
     addNote: (caseId, message, replyToId) => {
       addLog(caseId, 'note', message, undefined, replyToId);
+    },
+    updateLog: (log) => dispatch({ type: 'UPDATE_LOG', payload: log }),
+    deleteLog: (id) => dispatch({ type: 'DELETE_LOG', payload: id }),
+    togglePinLog: (id) => {
+      const log = state.activityLog.find(l => l.id === id);
+      if (log) dispatch({ type: 'UPDATE_LOG', payload: { ...log, pinned: !log.pinned } });
     },
     addServiceStop: (caseId, stop) => {
       const c = state.cases.find(x => x.id === caseId);

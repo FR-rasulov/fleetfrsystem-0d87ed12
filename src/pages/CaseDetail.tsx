@@ -1,12 +1,17 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useFleet } from '@/store/FleetContext';
-import { useState, useRef } from 'react';
+import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { format } from 'date-fns';
-import { ArrowLeft, Send, DollarSign, Paperclip, Trash2, MapPin, Reply, Pencil, Check, X, Phone, StickyNote } from 'lucide-react';
+import {
+  ArrowLeft, Send, DollarSign, Paperclip, Trash2, MapPin, Reply, Pencil,
+  Check, X, Phone, StickyNote, Pin, Search, ExternalLink, ChevronUp, Image as ImageIcon, AlertTriangle
+} from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import type { ActivityLogEntry } from '@/types';
 
 /* ── Inline Editable Field ── */
 function InlineEdit({ value, onSave, className = '', type = 'text' }: { value: string; onSave: (v: string) => void; className?: string; type?: string }) {
@@ -68,10 +73,234 @@ function InlineSelectEdit({ value, options, onSave, renderValue }: { value: stri
   );
 }
 
+/* ── Lightbox ── */
+function Lightbox({ url, type, onClose }: { url: string; type: 'image' | 'video'; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-50 bg-background/90 flex items-center justify-center" onClick={onClose}>
+      <button className="absolute top-4 right-4 text-foreground" onClick={onClose}><X className="h-6 w-6" /></button>
+      {type === 'image' ? (
+        <img src={url} alt="" className="max-w-[90vw] max-h-[90vh] rounded-lg" onClick={e => e.stopPropagation()} />
+      ) : (
+        <video src={url} controls className="max-w-[90vw] max-h-[90vh] rounded-lg" onClick={e => e.stopPropagation()} />
+      )}
+    </div>
+  );
+}
+
+/* ── Delete Confirmation ── */
+function ConfirmDelete({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
+  return (
+    <div className="flex items-center gap-2 text-xs bg-destructive/10 rounded px-2 py-1 mt-1">
+      <AlertTriangle className="h-3 w-3 text-destructive" />
+      <span className="text-destructive">Delete?</span>
+      <button onClick={onConfirm} className="text-destructive font-medium hover:underline">Yes</button>
+      <button onClick={onCancel} className="text-muted-foreground hover:text-foreground">No</button>
+    </div>
+  );
+}
+
+/* ── Timeline Message Component ── */
+function TimelineMessage({
+  log, logs, caseData, payments, onReply, onDelete, onPin, onUpdate, onScrollTo, searchQuery, onOpenLightbox
+}: {
+  log: ActivityLogEntry;
+  logs: ActivityLogEntry[];
+  caseData: any;
+  payments: any[];
+  onReply: (id: string) => void;
+  onDelete: (id: string) => void;
+  onPin: (id: string) => void;
+  onUpdate: (log: ActivityLogEntry) => void;
+  onScrollTo: (id: string) => void;
+  searchQuery: string;
+  onOpenLightbox: (url: string, type: 'image' | 'video') => void;
+}) {
+  const [showConfirmDelete, setShowConfirmDelete] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [editDraft, setEditDraft] = useState(log.message);
+
+  const replyTo = log.replyToId ? logs.find(l => l.id === log.replyToId) : null;
+  const att = log.attachmentId ? caseData.attachments.find((a: any) => a.id === log.attachmentId) : null;
+  const isSystem = log.type === 'status_change' || log.type === 'created';
+  const isNote = log.type === 'note';
+  const isPayment = log.type === 'payment';
+  const isServiceStop = log.type === 'service_stop';
+  const isAttachment = log.type === 'attachment';
+  const payment = isPayment ? payments.find(p => log.message.includes(p.amount?.toFixed(2))) : null;
+
+  const highlightMatch = (text: string) => {
+    if (!searchQuery) return text;
+    const idx = text.toLowerCase().indexOf(searchQuery.toLowerCase());
+    if (idx === -1) return text;
+    return (
+      <>{text.slice(0, idx)}<mark className="bg-primary/30 text-foreground rounded px-0.5">{text.slice(idx, idx + searchQuery.length)}</mark>{text.slice(idx + searchQuery.length)}</>
+    );
+  };
+
+  const handleSaveEdit = () => {
+    if (editDraft.trim()) {
+      onUpdate({ ...log, message: editDraft.trim(), editedAt: new Date().toISOString() });
+    }
+    setEditing(false);
+  };
+
+  const hasMapLink = (text: string) => /https?:\/\/\S+/i.test(text) || /maps/i.test(text);
+
+  // System logs: minimal
+  if (isSystem) {
+    return (
+      <div id={`msg-${log.id}`} className="flex items-center gap-2 py-1 px-3">
+        <div className="h-1 w-1 rounded-full bg-muted-foreground/40" />
+        <p className="text-[11px] text-muted-foreground/60 flex-1">{highlightMatch(log.message)}</p>
+        <span className="text-[10px] text-muted-foreground/40">{format(new Date(log.createdAt), 'h:mm a')}</span>
+      </div>
+    );
+  }
+
+  return (
+    <div id={`msg-${log.id}`} className={`group relative px-3 py-2 rounded-lg transition-colors hover:bg-accent/30 ${log.pinned ? 'ring-1 ring-primary/20 bg-primary/5' : ''}`}>
+      {/* Reply reference */}
+      {replyTo && (
+        <button
+          onClick={() => onScrollTo(replyTo.id)}
+          className="flex items-center gap-1.5 text-[11px] text-muted-foreground mb-1.5 hover:text-foreground transition-colors"
+        >
+          <Reply className="h-3 w-3 rotate-180" />
+          <span className="truncate max-w-[300px] border-l-2 border-primary/30 pl-1.5">
+            {replyTo.message.slice(0, 80)}{replyTo.message.length > 80 ? '…' : ''}
+          </span>
+        </button>
+      )}
+
+      {/* Pin badge */}
+      {log.pinned && (
+        <div className="flex items-center gap-1 text-[10px] text-primary/70 mb-1">
+          <Pin className="h-2.5 w-2.5" /> Pinned
+        </div>
+      )}
+
+      {/* Content by type */}
+      {isNote && (
+        <div>
+          {editing ? (
+            <div className="space-y-2">
+              <Textarea value={editDraft} onChange={e => setEditDraft(e.target.value)} className="min-h-[60px] text-sm" autoFocus />
+              <div className="flex gap-1">
+                <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-6 text-xs">Cancel</Button>
+                <Button size="sm" onClick={handleSaveEdit} className="h-6 text-xs">Save</Button>
+              </div>
+            </div>
+          ) : (
+            <p className="text-sm leading-relaxed whitespace-pre-wrap">{highlightMatch(log.message)}</p>
+          )}
+          {log.editedAt && !editing && <span className="text-[10px] text-muted-foreground/50 ml-1">(edited)</span>}
+        </div>
+      )}
+
+      {isAttachment && (
+        <div>
+          {att ? (
+            <div className="space-y-1.5">
+              <div
+                className="rounded-lg border border-border overflow-hidden cursor-pointer max-w-[320px] hover:border-primary/30 transition-colors"
+                onClick={() => onOpenLightbox(att.url, att.type)}
+              >
+                {att.type === 'image' ? (
+                  <img src={att.url} alt={att.name} className="w-full max-h-[240px] object-cover" />
+                ) : (
+                  <video src={att.url} className="w-full max-h-[240px] object-cover" />
+                )}
+              </div>
+              {log.caption ? (
+                editing ? (
+                  <div className="space-y-2">
+                    <Input value={editDraft} onChange={e => setEditDraft(e.target.value)} className="h-7 text-sm" autoFocus />
+                    <div className="flex gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-6 text-xs">Cancel</Button>
+                      <Button size="sm" onClick={() => { onUpdate({ ...log, caption: editDraft.trim() }); setEditing(false); }} className="h-6 text-xs">Save</Button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">{highlightMatch(log.caption)}{log.editedAt && <span className="text-[10px] text-muted-foreground/50 ml-1">(edited)</span>}</p>
+                )
+              ) : (
+                <p className="text-xs text-muted-foreground/60 flex items-center gap-1"><ImageIcon className="h-3 w-3" />{att.name}</p>
+              )}
+            </div>
+          ) : (
+            <p className="text-xs text-muted-foreground italic">{highlightMatch(log.message)}</p>
+          )}
+        </div>
+      )}
+
+      {isPayment && (
+        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 max-w-[280px]">
+          <div className="flex items-center gap-2 mb-0.5">
+            <DollarSign className="h-3.5 w-3.5 text-emerald-500" />
+            <span className="text-xs font-medium text-emerald-500/80 uppercase tracking-wider">Payment</span>
+          </div>
+          <p className="text-sm">{highlightMatch(log.message)}</p>
+        </div>
+      )}
+
+      {isServiceStop && log.metadata && (
+        <div className="rounded-lg border border-violet-500/20 bg-violet-500/5 px-3 py-2 max-w-[320px] space-y-1">
+          <div className="flex items-center gap-2">
+            <MapPin className="h-3.5 w-3.5 text-violet-500" />
+            <span className="text-sm font-medium">{highlightMatch(log.metadata.shopName || '')}</span>
+          </div>
+          <p className="text-xs text-muted-foreground pl-5">
+            {hasMapLink(log.metadata.address || '') ? (
+              <a href={log.metadata.address} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
+                {log.metadata.address} <ExternalLink className="h-3 w-3" />
+              </a>
+            ) : (
+              highlightMatch(log.metadata.address || '')
+            )}
+          </p>
+          {log.metadata.phone && (
+            <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1"><Phone className="h-3 w-3" />{log.metadata.phone}</p>
+          )}
+          {log.metadata.note && (
+            <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1"><StickyNote className="h-3 w-3" />{highlightMatch(log.metadata.note)}</p>
+          )}
+        </div>
+      )}
+
+      {/* Footer: time + actions */}
+      <div className="flex items-center gap-1.5 mt-1">
+        <span className="text-[11px] text-muted-foreground/60">{format(new Date(log.createdAt), 'MMM d, h:mm a')}</span>
+        <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 ml-1">
+          <button onClick={() => onReply(log.id)} className="p-0.5 text-muted-foreground hover:text-foreground transition-colors" title="Reply">
+            <Reply className="h-3 w-3" />
+          </button>
+          <button onClick={() => onPin(log.id)} className={`p-0.5 transition-colors ${log.pinned ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`} title={log.pinned ? 'Unpin' : 'Pin'}>
+            <Pin className="h-3 w-3" />
+          </button>
+          {(isNote || (isAttachment && log.caption)) && (
+            <button onClick={() => { setEditDraft(isNote ? log.message : (log.caption || '')); setEditing(true); }} className="p-0.5 text-muted-foreground hover:text-foreground transition-colors" title="Edit">
+              <Pencil className="h-3 w-3" />
+            </button>
+          )}
+          {!isSystem && (
+            <button onClick={() => setShowConfirmDelete(true)} className="p-0.5 text-muted-foreground hover:text-destructive transition-colors" title="Delete">
+              <Trash2 className="h-3 w-3" />
+            </button>
+          )}
+        </div>
+      </div>
+
+      {showConfirmDelete && (
+        <ConfirmDelete onConfirm={() => { onDelete(log.id); setShowConfirmDelete(false); }} onCancel={() => setShowConfirmDelete(false)} />
+      )}
+    </div>
+  );
+}
+
 export default function CaseDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachment, deleteAttachment, addServiceStop } = useFleet();
+  const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachment, deleteAttachment, addServiceStop, updateLog, deleteLog, togglePinLog } = useFleet();
   const [note, setNote] = useState('');
   const [replyToId, setReplyToId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState('');
@@ -85,7 +314,13 @@ export default function CaseDetail() {
   const [stopAddress, setStopAddress] = useState('');
   const [stopPhone, setStopPhone] = useState('');
   const [stopNote, setStopNote] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
+  const [caption, setCaption] = useState('');
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+  const [lightbox, setLightbox] = useState<{ url: string; type: 'image' | 'video' } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
 
   const caseData = state.cases.find(c => c.id === id);
   if (!caseData) return <div className="p-8 text-center text-muted-foreground">Case not found</div>;
@@ -100,6 +335,20 @@ export default function CaseDetail() {
   const paymentMethods = state.dropdowns.paymentMethods;
   const categories = state.dropdowns.categories;
   const parties = state.dropdowns.responsibleParties;
+
+  const pinnedLogs = useMemo(() => logs.filter(l => l.pinned), [logs]);
+  const reversedLogs = useMemo(() => [...logs].reverse(), [logs]);
+  const filteredLogs = useMemo(() => {
+    if (!searchQuery) return reversedLogs;
+    const q = searchQuery.toLowerCase();
+    return reversedLogs.filter(l =>
+      l.message.toLowerCase().includes(q) ||
+      l.caption?.toLowerCase().includes(q) ||
+      l.metadata?.shopName?.toLowerCase().includes(q) ||
+      l.metadata?.address?.toLowerCase().includes(q) ||
+      l.metadata?.note?.toLowerCase().includes(q)
+    );
+  }, [reversedLogs, searchQuery]);
 
   const updateField = (field: string, value: string | undefined) => {
     updateCase({ ...caseData, [field]: value });
@@ -126,14 +375,28 @@ export default function CaseDetail() {
     setEditingPaymentId(null);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
-    Array.from(files).forEach(file => {
+    setPendingFiles(Array.from(files));
+    setCaption('');
+  };
+
+  const handleUploadFiles = () => {
+    pendingFiles.forEach(file => {
       const url = URL.createObjectURL(file);
       const type = file.type.startsWith('video') ? 'video' as const : 'image' as const;
       addAttachment(caseData.id, { name: file.name, url, type });
     });
+    // Update the last attachment log with caption if provided
+    if (caption.trim()) {
+      setTimeout(() => {
+        const latestLog = state.activityLog.find(l => l.caseId === caseData.id && l.type === 'attachment');
+        if (latestLog) updateLog({ ...latestLog, caption: caption.trim() });
+      }, 50);
+    }
+    setPendingFiles([]);
+    setCaption('');
   };
 
   const handleAddServiceStop = () => {
@@ -148,10 +411,18 @@ export default function CaseDetail() {
     setShowServiceStop(false);
   };
 
+  const scrollToMessage = useCallback((logId: string) => {
+    const el = document.getElementById(`msg-${logId}`);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('ring-2', 'ring-primary/40');
+      setTimeout(() => el.classList.remove('ring-2', 'ring-primary/40'), 2000);
+    }
+  }, []);
+
   const totalPayments = payments.reduce((sum, p) => sum + p.amount, 0);
   const replyToLog = replyToId ? logs.find(l => l.id === replyToId) : null;
 
-  // Determine which categories to show (include current even if deleted from dropdowns)
   const categoryOptions = categories.includes(caseData.category)
     ? categories
     : [caseData.category, ...categories];
@@ -162,6 +433,8 @@ export default function CaseDetail() {
 
   return (
     <div className="max-w-6xl mx-auto animate-fade-in">
+      {lightbox && <Lightbox url={lightbox.url} type={lightbox.type} onClose={() => setLightbox(null)} />}
+
       <button onClick={() => navigate('/cases')} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors">
         <ArrowLeft className="h-4 w-4" /> Back to Cases
       </button>
@@ -304,7 +577,6 @@ export default function CaseDetail() {
                         <Select value={editPayMethod} onValueChange={setEditPayMethod}>
                           <SelectTrigger className="h-7 text-sm"><SelectValue /></SelectTrigger>
                           <SelectContent>
-                            {/* Show current method even if deleted */}
                             {(paymentMethods.includes(p.method) ? paymentMethods : [p.method, ...paymentMethods]).map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
                           </SelectContent>
                         </Select>
@@ -381,21 +653,21 @@ export default function CaseDetail() {
                   <Paperclip className="h-3.5 w-3.5" />
                 </Button>
               )}
-              <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={handleFileUpload} />
+              <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={handleFileSelect} />
             </div>
             {caseData.attachments.length === 0 ? (
               <p className="text-xs text-muted-foreground">No attachments</p>
             ) : (
               <div className="grid grid-cols-2 gap-2">
                 {caseData.attachments.map(att => (
-                  <div key={att.id} className="rounded border border-border overflow-hidden relative group">
+                  <div key={att.id} className="rounded border border-border overflow-hidden relative group cursor-pointer" onClick={() => setLightbox({ url: att.url, type: att.type })}>
                     {att.type === 'image' ? (
                       <img src={att.url} alt={att.name} className="w-full h-20 object-cover" />
                     ) : (
                       <video src={att.url} className="w-full h-20 object-cover" />
                     )}
                     <button
-                      onClick={() => deleteAttachment(caseData.id, att.id)}
+                      onClick={e => { e.stopPropagation(); deleteAttachment(caseData.id, att.id); }}
                       className="absolute top-1 right-1 bg-background/80 rounded p-0.5 opacity-0 group-hover:opacity-100 transition-opacity text-destructive"
                     >
                       <Trash2 className="h-3 w-3" />
@@ -410,81 +682,94 @@ export default function CaseDetail() {
 
         {/* Right: Timeline */}
         <div className="lg:col-span-2">
-          <div className="surface-1 rounded-lg border border-border flex flex-col h-[600px]">
-            <div className="px-4 py-3 border-b border-border">
+          <div className="surface-1 rounded-lg border border-border flex flex-col h-[700px]">
+            {/* Header with search */}
+            <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">Activity</h3>
+              <div className="flex items-center gap-1">
+                {showSearch && (
+                  <Input
+                    value={searchQuery}
+                    onChange={e => setSearchQuery(e.target.value)}
+                    placeholder="Search messages..."
+                    className="h-7 text-xs w-48"
+                    autoFocus
+                  />
+                )}
+                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setShowSearch(!showSearch); if (showSearch) setSearchQuery(''); }}>
+                  <Search className="h-3.5 w-3.5" />
+                </Button>
+              </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-3">
-              {logs.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-8">No activity yet</p>
-              ) : (
-                [...logs].reverse().map(log => {
-                  const replyTo = log.replyToId ? logs.find(l => l.id === log.replyToId) : null;
-                  const att = log.attachmentId ? caseData.attachments.find(a => a.id === log.attachmentId) : null;
-                  const isSystem = log.type === 'status_change' || log.type === 'created';
-                  const isServiceStop = log.type === 'service_stop';
+            {/* Pinned messages */}
+            {pinnedLogs.length > 0 && (
+              <div className="px-4 py-2 border-b border-border bg-primary/5 space-y-1">
+                <span className="text-[10px] font-semibold text-primary/70 uppercase tracking-wider flex items-center gap-1"><Pin className="h-3 w-3" /> Pinned</span>
+                {pinnedLogs.map(pl => (
+                  <button key={pl.id} onClick={() => scrollToMessage(pl.id)} className="block text-xs text-muted-foreground hover:text-foreground truncate w-full text-left transition-colors">
+                    {pl.message.slice(0, 100)}
+                  </button>
+                ))}
+              </div>
+            )}
 
-                  return (
-                    <div key={log.id} className={`flex gap-3 ${isSystem ? 'opacity-70' : ''}`}>
-                      <div className={`mt-1.5 h-2 w-2 rounded-full shrink-0 ${
-                        log.type === 'note' ? 'bg-primary' :
-                        log.type === 'payment' ? 'bg-emerald-500' :
-                        log.type === 'attachment' ? 'bg-amber-500' :
-                        log.type === 'service_stop' ? 'bg-violet-500' :
-                        'bg-border'
-                      }`} />
-                      <div className="min-w-0 flex-1">
-                        {replyTo && (
-                          <div className="text-[11px] text-muted-foreground bg-accent/30 rounded px-2 py-1 mb-1 border-l-2 border-primary/40 truncate">
-                            <Reply className="h-3 w-3 inline mr-1" />
-                            {replyTo.message}
-                          </div>
-                        )}
-                        {isServiceStop && log.metadata ? (
-                          <div className="rounded bg-accent/30 px-3 py-2 text-sm space-y-0.5">
-                            <p className="font-medium flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-violet-500" />{log.metadata.shopName}</p>
-                            <p className="text-xs text-muted-foreground">{log.metadata.address}</p>
-                            {log.metadata.phone && <p className="text-xs text-muted-foreground"><Phone className="h-3 w-3 inline mr-1" />{log.metadata.phone}</p>}
-                            {log.metadata.note && <p className="text-xs text-muted-foreground"><StickyNote className="h-3 w-3 inline mr-1" />{log.metadata.note}</p>}
-                          </div>
-                        ) : (
-                          <p className="text-sm">{log.message}</p>
-                        )}
-                        {att && (
-                          <div className="mt-1.5 rounded border border-border overflow-hidden w-32">
-                            {att.type === 'image' ? (
-                              <img src={att.url} alt={att.name} className="w-full h-16 object-cover" />
-                            ) : (
-                              <video src={att.url} className="w-full h-16 object-cover" controls />
-                            )}
-                          </div>
-                        )}
-                        <div className="flex items-center gap-2 mt-0.5">
-                          <p className="text-[11px] text-muted-foreground">
-                            {format(new Date(log.createdAt), 'MMM d, h:mm a')}
-                          </p>
-                          {log.type === 'note' && (
-                            <button
-                              onClick={() => setReplyToId(log.id)}
-                              className="text-[11px] text-muted-foreground hover:text-foreground transition-colors flex items-center gap-0.5"
-                            >
-                              <Reply className="h-3 w-3" /> Reply
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })
+            {/* Messages */}
+            <div ref={timelineRef} className="flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
+              {filteredLogs.length === 0 ? (
+                <p className="text-sm text-muted-foreground text-center py-8">
+                  {searchQuery ? 'No matches found' : 'No activity yet'}
+                </p>
+              ) : (
+                filteredLogs.map(log => (
+                  <TimelineMessage
+                    key={log.id}
+                    log={log}
+                    logs={logs}
+                    caseData={caseData}
+                    payments={payments}
+                    onReply={setReplyToId}
+                    onDelete={deleteLog}
+                    onPin={togglePinLog}
+                    onUpdate={updateLog}
+                    onScrollTo={scrollToMessage}
+                    searchQuery={searchQuery}
+                    onOpenLightbox={(url, type) => setLightbox({ url, type })}
+                  />
+                ))
               )}
             </div>
 
+            {/* Pending file upload with caption */}
+            {pendingFiles.length > 0 && (
+              <div className="px-3 py-2 border-t border-border bg-accent/20">
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="flex gap-1">
+                    {pendingFiles.map((f, i) => (
+                      <div key={i} className="rounded border border-border overflow-hidden w-12 h-12">
+                        {f.type.startsWith('image') ? (
+                          <img src={URL.createObjectURL(f)} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-accent text-[10px] text-muted-foreground">VID</div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  <button onClick={() => setPendingFiles([])} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
+                </div>
+                <div className="flex gap-2">
+                  <Input value={caption} onChange={e => setCaption(e.target.value)} placeholder="Add a caption (optional)..." className="flex-1 h-8 text-sm" onKeyDown={e => e.key === 'Enter' && handleUploadFiles()} />
+                  <Button size="sm" onClick={handleUploadFiles} className="h-8">Upload</Button>
+                </div>
+              </div>
+            )}
+
+            {/* Input bar */}
             <div className="p-3 border-t border-border">
               {replyToLog && (
                 <div className="flex items-center gap-2 mb-2 text-xs text-muted-foreground bg-accent/30 rounded px-2 py-1">
-                  <Reply className="h-3 w-3" />
-                  <span className="truncate flex-1">Replying to: {replyToLog.message}</span>
+                  <Reply className="h-3 w-3 shrink-0" />
+                  <span className="truncate flex-1">Replying to: {replyToLog.message.slice(0, 80)}</span>
                   <button onClick={() => setReplyToId(null)}><X className="h-3 w-3" /></button>
                 </div>
               )}
