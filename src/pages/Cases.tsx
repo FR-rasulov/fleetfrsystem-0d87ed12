@@ -22,11 +22,13 @@ export default function Cases() {
       if (search) {
         const q = search.toLowerCase();
         const company = state.companies.find(co => co.id === c.companyId);
+        const vehicle = state.vehicles.find(v => v.id === c.vehicleId);
         return (
           c.caseNumber.toLowerCase().includes(q) ||
           c.issueDescription.toLowerCase().includes(q) ||
           c.driverName.toLowerCase().includes(q) ||
-          (company?.name || '').toLowerCase().includes(q)
+          (company?.name || '').toLowerCase().includes(q) ||
+          (vehicle?.unitNumber || '').toLowerCase().includes(q)
         );
       }
       return true;
@@ -82,36 +84,46 @@ export default function Cases() {
             <table className="w-full">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-3">Case #</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-3">Company</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-3 hidden md:table-cell">Category</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-3">Status</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-3 hidden lg:table-cell">Agent</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-3 hidden sm:table-cell">Date</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Case #</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Vehicle</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Driver</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Company</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden lg:table-cell">Issue</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Status</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden sm:table-cell">Date</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {filtered.map(c => {
                   const status = state.statuses.find(s => s.id === c.statusId);
                   const company = state.companies.find(co => co.id === c.companyId);
-                  const agent = state.agents.find(a => a.id === c.agentId);
+                  const vehicle = state.vehicles.find(v => v.id === c.vehicleId);
                   return (
                     <tr
                       key={c.id}
                       onClick={() => navigate(`/cases/${c.id}`)}
                       className="hover:bg-accent/50 cursor-pointer transition-colors"
                     >
-                      <td className="px-4 py-3">
-                        <span className="text-xs font-mono text-muted-foreground">{c.caseNumber}</span>
-                        <p className="text-sm font-medium mt-0.5 truncate max-w-[200px]">{c.issueDescription}</p>
+                      <td className="px-4 py-2.5">
+                        <span className="text-xs font-mono font-medium">{c.caseNumber}</span>
                       </td>
-                      <td className="px-4 py-3 text-sm">{company?.name || '—'}</td>
-                      <td className="px-4 py-3 text-sm hidden md:table-cell text-muted-foreground">{c.category}</td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-2.5 text-sm">
+                        {vehicle ? (
+                          <span>
+                            <span className="text-muted-foreground text-xs">{vehicle.type}</span>{' '}
+                            <span className="font-medium">{vehicle.unitNumber}</span>
+                          </span>
+                        ) : '—'}
+                      </td>
+                      <td className="px-4 py-2.5 text-sm hidden md:table-cell">{c.driverName}</td>
+                      <td className="px-4 py-2.5 text-sm">{company?.name || '—'}</td>
+                      <td className="px-4 py-2.5 text-sm hidden lg:table-cell">
+                        <span className="truncate block max-w-[250px] text-muted-foreground">{c.issueDescription}</span>
+                      </td>
+                      <td className="px-4 py-2.5">
                         {status && <StatusBadge name={status.name} color={status.color} />}
                       </td>
-                      <td className="px-4 py-3 text-sm text-muted-foreground hidden lg:table-cell">{agent?.name || '—'}</td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground hidden sm:table-cell whitespace-nowrap">
+                      <td className="px-4 py-2.5 text-xs text-muted-foreground hidden sm:table-cell whitespace-nowrap">
                         {format(new Date(c.createdAt), 'MMM d, yyyy')}
                       </td>
                     </tr>
