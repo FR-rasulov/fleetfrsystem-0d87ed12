@@ -14,11 +14,18 @@ export interface Agent {
   name: string;
 }
 
+export type LeaseType = 'Company' | 'Owner Operator' | 'Penske' | 'Ryder' | 'Other';
+
 export interface Vehicle {
   id: string;
   type: 'Truck' | 'Trailer' | 'Truck&Trailer';
   unitNumber: string;
   companyId: string;
+  vin?: string;
+  assignedDriver?: string;
+  leaseType?: LeaseType;
+  stateRegistered?: string;
+  linkedTruckId?: string;
 }
 
 export interface WorkflowStatus {
@@ -87,6 +94,10 @@ export interface Case {
   doneDate?: string;
   createdAt: string;
 }
+
+export const LEASE_TYPES: LeaseType[] = [
+  'Company', 'Owner Operator', 'Penske', 'Ryder', 'Other'
+];
 
 export const CASE_CATEGORIES = [
   'Engine', 'Transmission', 'Brakes', 'Electrical', 'Tires',

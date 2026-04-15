@@ -1,10 +1,10 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useFleet } from '@/store/FleetContext';
-import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
+import { useState, useRef, useMemo, useCallback, useEffect, Fragment } from 'react';
 import { format } from 'date-fns';
 import {
   ArrowLeft, Send, DollarSign, Paperclip, Trash2, MapPin, Reply, Pencil,
-  Check, X, Phone, StickyNote, Pin, Search, ExternalLink, ChevronUp, Image as ImageIcon, AlertTriangle
+  Check, X, Phone, StickyNote, Pin, Search, ExternalLink, Image as ImageIcon, AlertTriangle
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
@@ -12,6 +12,43 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { ActivityLogEntry } from '@/types';
+
+/* ── Linkify: auto-detect URLs and phone numbers ── */
+function Linkify({ children }: { children: string }) {
+  const urlRegex = /(https?:\/\/[^\s]+)/g;
+  const phoneRegex = /(\+?1?[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4})/g;
+  const combined = new RegExp(`(${urlRegex.source})|(${phoneRegex.source})`, 'g');
+
+  const parts: (string | JSX.Element)[] = [];
+  let lastIndex = 0;
+  let match: RegExpExecArray | null;
+  let key = 0;
+
+  while ((match = combined.exec(children)) !== null) {
+    if (match.index > lastIndex) {
+      parts.push(children.slice(lastIndex, match.index));
+    }
+    const text = match[0];
+    if (match[1]) {
+      parts.push(
+        <a key={key++} href={text} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-0.5">
+          {text}<ExternalLink className="h-3 w-3 inline shrink-0" />
+        </a>
+      );
+    } else {
+      const digits = text.replace(/\D/g, '');
+      parts.push(
+        <a key={key++} href={`tel:${digits}`} className="text-primary hover:underline inline-flex items-center gap-0.5">
+          {text}<Phone className="h-3 w-3 inline shrink-0" />
+        </a>
+      );
+    }
+    lastIndex = match.index + text.length;
+  }
+  if (lastIndex < children.length) parts.push(children.slice(lastIndex));
+
+  return <>{parts}</>;
+}
 
 /* ── Inline Editable Field ── */
 function InlineEdit({ value, onSave, className = '', type = 'text' }: { value: string; onSave: (v: string) => void; className?: string; type?: string }) {
@@ -126,12 +163,11 @@ function TimelineMessage({
   const isPayment = log.type === 'payment';
   const isServiceStop = log.type === 'service_stop';
   const isAttachment = log.type === 'attachment';
-  const payment = isPayment ? payments.find(p => log.message.includes(p.amount?.toFixed(2))) : null;
 
   const highlightMatch = (text: string) => {
-    if (!searchQuery) return text;
+    if (!searchQuery) return <Linkify>{text}</Linkify>;
     const idx = text.toLowerCase().indexOf(searchQuery.toLowerCase());
-    if (idx === -1) return text;
+    if (idx === -1) return <Linkify>{text}</Linkify>;
     return (
       <>{text.slice(0, idx)}<mark className="bg-primary/30 text-foreground rounded px-0.5">{text.slice(idx, idx + searchQuery.length)}</mark>{text.slice(idx + searchQuery.length)}</>
     );
@@ -143,8 +179,6 @@ function TimelineMessage({
     }
     setEditing(false);
   };
-
-  const hasMapLink = (text: string) => /https?:\/\/\S+/i.test(text) || /maps/i.test(text);
 
   // System logs: minimal
   if (isSystem) {
@@ -250,16 +284,13 @@ function TimelineMessage({
             <span className="text-sm font-medium">{highlightMatch(log.metadata.shopName || '')}</span>
           </div>
           <p className="text-xs text-muted-foreground pl-5">
-            {hasMapLink(log.metadata.address || '') ? (
-              <a href={log.metadata.address} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-1">
-                {log.metadata.address} <ExternalLink className="h-3 w-3" />
-              </a>
-            ) : (
-              highlightMatch(log.metadata.address || '')
-            )}
+            <Linkify>{log.metadata.address || ''}</Linkify>
           </p>
           {log.metadata.phone && (
-            <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1"><Phone className="h-3 w-3" />{log.metadata.phone}</p>
+            <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1">
+              <Phone className="h-3 w-3" />
+              <Linkify>{log.metadata.phone}</Linkify>
+            </p>
           )}
           {log.metadata.note && (
             <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1"><StickyNote className="h-3 w-3" />{highlightMatch(log.metadata.note)}</p>
@@ -388,7 +419,6 @@ export default function CaseDetail() {
       const type = file.type.startsWith('video') ? 'video' as const : 'image' as const;
       addAttachment(caseData.id, { name: file.name, url, type });
     });
-    // Update the last attachment log with caption if provided
     if (caption.trim()) {
       setTimeout(() => {
         const latestLog = state.activityLog.find(l => l.caseId === caseData.id && l.type === 'attachment');
@@ -439,36 +469,51 @@ export default function CaseDetail() {
         <ArrowLeft className="h-4 w-4" /> Back to Cases
       </button>
 
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-6">
-        <div>
-          <div className="flex items-center gap-2">
-            <InlineEdit
-              value={caseData.caseNumber}
-              onSave={v => updateField('caseNumber', v)}
-              className="text-sm font-mono text-muted-foreground font-semibold"
-            />
-            {status && <StatusBadge name={status.name} color={status.color} size="md" />}
-          </div>
-          <h1 className="text-xl font-semibold mt-1">
-            <InlineEdit
-              value={caseData.issueDescription}
-              onSave={v => updateField('issueDescription', v)}
-            />
-          </h1>
+      {/* ── Redesigned Case Header ── */}
+      <div className="mb-6">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground mb-1.5">
+          <InlineEdit
+            value={caseData.caseNumber}
+            onSave={v => updateField('caseNumber', v)}
+            className="font-mono font-semibold text-foreground"
+          />
+          <span className="text-border">·</span>
+          {vehicle ? (
+            <span>{vehicle.type} <span className="font-medium text-foreground">{vehicle.unitNumber}</span></span>
+          ) : '—'}
+          <span className="text-border">·</span>
+          <InlineEdit value={caseData.driverName} onSave={v => updateField('driverName', v)} className="font-medium text-foreground" />
+          <span className="text-border">·</span>
+          <button
+            onClick={() => company && navigate(`/companies`)}
+            className="font-medium text-primary hover:underline cursor-pointer"
+          >
+            {company?.name || '—'}
+          </button>
+          <span className="text-border">·</span>
+          {status && <StatusBadge name={status.name} color={status.color} size="md" />}
+          <Select value={caseData.statusId} onValueChange={(val) => updateCaseStatus(caseData.id, val)}>
+            <SelectTrigger className="h-6 w-6 p-0 border-0 bg-transparent [&>svg]:h-3 [&>svg]:w-3">
+              <span />
+            </SelectTrigger>
+            <SelectContent>
+              {state.statuses.sort((a, b) => a.order - b.order).map(s => (
+                <SelectItem key={s.id} value={s.id}>
+                  <span className="flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
+                    {s.name}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-        <Select value={caseData.statusId} onValueChange={(val) => updateCaseStatus(caseData.id, val)}>
-          <SelectTrigger className="w-[180px]"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {state.statuses.sort((a, b) => a.order - b.order).map(s => (
-              <SelectItem key={s.id} value={s.id}>
-                <span className="flex items-center gap-2">
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
-                  {s.name}
-                </span>
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <h1 className="text-2xl font-bold tracking-tight leading-tight">
+          <InlineEdit
+            value={caseData.issueDescription}
+            onSave={v => updateField('issueDescription', v)}
+          />
+        </h1>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -477,10 +522,6 @@ export default function CaseDetail() {
           <div className="surface-1 rounded-lg border border-border p-4">
             <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Details</h3>
             <div className="space-y-2.5">
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">Case #</span>
-                <InlineEdit value={caseData.caseNumber} onSave={v => updateField('caseNumber', v)} className="font-medium text-right" />
-              </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Company</span>
                 <InlineSelectEdit
@@ -635,8 +676,8 @@ export default function CaseDetail() {
                 {caseData.serviceStops.map(s => (
                   <div key={s.id} className="rounded bg-accent/30 px-3 py-2 text-sm space-y-0.5">
                     <p className="font-medium">{s.shopName}</p>
-                    <p className="text-xs text-muted-foreground">{s.address}</p>
-                    {s.phone && <p className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="h-3 w-3" />{s.phone}</p>}
+                    <p className="text-xs text-muted-foreground"><Linkify>{s.address}</Linkify></p>
+                    {s.phone && <p className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="h-3 w-3" /><Linkify>{s.phone}</Linkify></p>}
                     {s.note && <p className="text-xs text-muted-foreground flex items-center gap-1"><StickyNote className="h-3 w-3" />{s.note}</p>}
                   </div>
                 ))}
