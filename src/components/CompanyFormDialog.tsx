@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -7,7 +7,9 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { US_STATES, PAYMENT_METHODS } from '@/types';
-import type { Company } from '@/types';
+import { Paperclip, Trash2, X } from 'lucide-react';
+import { v4 as uuid } from 'uuid';
+import type { Company, CompanyAttachment } from '@/types';
 
 interface CompanyFormDialogProps {
   open: boolean;
@@ -19,18 +21,26 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
   const { addCompany, updateCompany } = useFleet();
   const [name, setName] = useState('');
   const [state, setState] = useState('');
+  const [address, setAddress] = useState('');
+  const [description, setDescription] = useState('');
   const [mc, setMc] = useState('');
   const [dot, setDot] = useState('');
   const [notes, setNotes] = useState('');
   const [methods, setMethods] = useState<string[]>([]);
+  const [attachments, setAttachments] = useState<CompanyAttachment[]>([]);
+  const [pendingCaption, setPendingCaption] = useState('');
+  const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (company) {
-      setName(company.name); setState(company.state); setMc(company.mc || '');
-      setDot(company.dot || ''); setNotes(company.notes || '');
+      setName(company.name); setState(company.state); setAddress(company.address || '');
+      setDescription(company.description || '');
+      setMc(company.mc || ''); setDot(company.dot || ''); setNotes(company.notes || '');
       setMethods(company.supportedPaymentMethods);
+      setAttachments(company.attachments || []);
     } else {
-      setName(''); setState(''); setMc(''); setDot(''); setNotes(''); setMethods([]);
+      setName(''); setState(''); setAddress(''); setDescription('');
+      setMc(''); setDot(''); setNotes(''); setMethods([]); setAttachments([]);
     }
   }, [company, open]);
 
@@ -38,13 +48,36 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
     setMethods(prev => prev.includes(m) ? prev.filter(x => x !== m) : [...prev, m]);
   };
 
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = e.target.files;
+    if (!files) return;
+    Array.from(files).forEach(file => {
+      const url = URL.createObjectURL(file);
+      const type = file.type.startsWith('video') ? 'video' as const : file.type.startsWith('image') ? 'image' as const : 'file' as const;
+      setAttachments(prev => [...prev, {
+        id: uuid(), name: file.name, url, type, description: pendingCaption || undefined, createdAt: new Date().toISOString()
+      }]);
+    });
+    setPendingCaption('');
+    if (fileRef.current) fileRef.current.value = '';
+  };
+
+  const removeAttachment = (id: string) => {
+    setAttachments(prev => prev.filter(a => a.id !== id));
+  };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name || !state) return;
+    const data = {
+      name, state, address: address || undefined, description: description || undefined,
+      mc: mc || undefined, dot: dot || undefined, notes: notes || undefined,
+      supportedPaymentMethods: methods, attachments,
+    };
     if (company) {
-      updateCompany({ ...company, name, state, mc: mc || undefined, dot: dot || undefined, notes: notes || undefined, supportedPaymentMethods: methods });
+      updateCompany({ ...company, ...data });
     } else {
-      addCompany({ name, state, mc: mc || undefined, dot: dot || undefined, notes: notes || undefined, supportedPaymentMethods: methods });
+      addCompany(data);
     }
     onOpenChange(false);
   };
@@ -59,6 +92,10 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
           <div className="space-y-1.5">
             <Label className="text-xs">Company Name *</Label>
             <Input value={name} onChange={e => setName(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Address</Label>
+            <Input value={address} onChange={e => setAddress(e.target.value)} placeholder="Company address" />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
@@ -78,6 +115,10 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
           <div className="space-y-1.5">
             <Label className="text-xs">DOT #</Label>
             <Input value={dot} onChange={e => setDot(e.target.value)} />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs">Description</Label>
+            <Textarea value={description} onChange={e => setDescription(e.target.value)} rows={2} placeholder="Company description" />
           </div>
           <div className="space-y-1.5">
             <Label className="text-xs">Notes</Label>
@@ -100,6 +141,36 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
               ))}
             </div>
           </div>
+
+          {/* Attachments */}
+          <div className="space-y-1.5">
+            <Label className="text-xs">Attachments</Label>
+            <div className="flex gap-2">
+              <Input value={pendingCaption} onChange={e => setPendingCaption(e.target.value)} placeholder="Caption (optional)" className="flex-1" />
+              <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+                <Paperclip className="h-3.5 w-3.5 mr-1" /> Upload
+              </Button>
+              <input ref={fileRef} type="file" accept="image/*,video/*,.pdf,.doc,.docx" multiple className="hidden" onChange={handleFileUpload} />
+            </div>
+            {attachments.length > 0 && (
+              <div className="grid grid-cols-3 gap-2 mt-2">
+                {attachments.map(att => (
+                  <div key={att.id} className="relative rounded border border-border overflow-hidden group">
+                    {att.type === 'image' ? (
+                      <img src={att.url} alt={att.name} className="w-full h-16 object-cover" />
+                    ) : (
+                      <div className="w-full h-16 flex items-center justify-center bg-accent text-[10px] text-muted-foreground">{att.name.slice(-4)}</div>
+                    )}
+                    <button type="button" onClick={() => removeAttachment(att.id)} className="absolute top-0.5 right-0.5 bg-background/80 rounded p-0.5 opacity-0 group-hover:opacity-100 text-destructive">
+                      <X className="h-3 w-3" />
+                    </button>
+                    {att.description && <p className="text-[9px] text-muted-foreground truncate px-1">{att.description}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="flex justify-end gap-2 pt-2">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={!name || !state}>{company ? 'Update' : 'Create'}</Button>

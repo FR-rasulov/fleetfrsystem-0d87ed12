@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -28,6 +28,21 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
   const defaultStatus = state.statuses.sort((a, b) => a.order - b.order)[0];
   const categories = state.dropdowns.categories;
   const parties = state.dropdowns.responsibleParties;
+
+  // Driver auto-fill when vehicle changes
+  useEffect(() => {
+    if (!vehicleId) return;
+    const vehicle = state.vehicles.find(v => v.id === vehicleId);
+    if (vehicle?.assignedDriver) {
+      setDriverName(vehicle.assignedDriver);
+    }
+  }, [vehicleId, state.vehicles]);
+
+  const handleCompanyChange = (v: string) => {
+    setCompanyId(v);
+    setVehicleId('');
+    setDriverName('');
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,7 +82,7 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs">Company *</Label>
-              <Select value={companyId} onValueChange={v => { setCompanyId(v); setVehicleId(''); }}>
+              <Select value={companyId} onValueChange={handleCompanyChange}>
                 <SelectTrigger><SelectValue placeholder="Select company" /></SelectTrigger>
                 <SelectContent>
                   {state.companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
@@ -88,7 +103,7 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs">Driver Name *</Label>
-              <Input value={driverName} onChange={e => setDriverName(e.target.value)} />
+              <Input value={driverName} onChange={e => setDriverName(e.target.value)} placeholder="Auto-filled from vehicle" />
             </div>
             <div className="space-y-1.5">
               <Label className="text-xs">Category *</Label>

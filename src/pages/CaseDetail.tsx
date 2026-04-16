@@ -536,7 +536,13 @@ export default function CaseDetail() {
                 <InlineSelectEdit
                   value={caseData.vehicleId}
                   options={state.vehicles.filter(v => v.companyId === caseData.companyId).map(v => ({ id: v.id, label: `${v.type} — ${v.unitNumber}` }))}
-                  onSave={v => updateField('vehicleId', v)}
+                  onSave={v => {
+                    updateField('vehicleId', v);
+                    const selectedVehicle = state.vehicles.find(vh => vh.id === v);
+                    if (selectedVehicle?.assignedDriver) {
+                      updateCase({ ...caseData, vehicleId: v, driverName: selectedVehicle.assignedDriver });
+                    }
+                  }}
                   renderValue={<span className="font-medium">{vehicle ? `${vehicle.type} — ${vehicle.unitNumber}` : '—'}</span>}
                 />
               </div>

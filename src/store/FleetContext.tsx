@@ -132,6 +132,13 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         if (parsed.cases) {
           parsed.cases = parsed.cases.map((c: any) => ({ ...c, serviceStops: c.serviceStops || [] }));
         }
+        // Ensure backward compat for company/vehicle attachments
+        if (parsed.companies) {
+          parsed.companies = parsed.companies.map((c: any) => ({ ...c, attachments: c.attachments || [] }));
+        }
+        if (parsed.vehicles) {
+          parsed.vehicles = parsed.vehicles.map((v: any) => ({ ...v, attachments: v.attachments || [] }));
+        }
         dispatch({ type: 'LOAD_STATE', payload: { ...initialState, ...parsed } });
       }
     } catch {}

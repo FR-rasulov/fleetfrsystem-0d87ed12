@@ -1,11 +1,23 @@
+export interface CompanyAttachment {
+  id: string;
+  name: string;
+  url: string;
+  type: 'image' | 'video' | 'file';
+  description?: string;
+  createdAt: string;
+}
+
 export interface Company {
   id: string;
   name: string;
   state: string;
+  address?: string;
+  description?: string;
   mc?: string;
   dot?: string;
   notes?: string;
   supportedPaymentMethods: string[];
+  attachments?: CompanyAttachment[];
   createdAt: string;
 }
 
@@ -16,6 +28,15 @@ export interface Agent {
 
 export type LeaseType = 'Company' | 'Owner Operator' | 'Penske' | 'Ryder' | 'Other';
 
+export interface VehicleAttachment {
+  id: string;
+  name: string;
+  url: string;
+  type: 'image' | 'video' | 'file';
+  description?: string;
+  createdAt: string;
+}
+
 export interface Vehicle {
   id: string;
   type: 'Truck' | 'Trailer' | 'Truck&Trailer';
@@ -24,8 +45,11 @@ export interface Vehicle {
   vin?: string;
   assignedDriver?: string;
   leaseType?: LeaseType;
+  leaseCompanyName?: string;
+  domicileAddress?: string;
   stateRegistered?: string;
   linkedTruckId?: string;
+  attachments?: VehicleAttachment[];
 }
 
 export interface WorkflowStatus {
