@@ -485,7 +485,7 @@ export default function CaseDetail() {
           <InlineEdit value={caseData.driverName} onSave={v => updateField('driverName', v)} className="font-medium text-foreground" />
           <span className="text-border">·</span>
           <button
-            onClick={() => company && navigate(`/companies`)}
+            onClick={() => company && navigate(`/companies?company=${company.id}`)}
             className="font-medium text-primary hover:underline cursor-pointer"
           >
             {company?.name || '—'}
