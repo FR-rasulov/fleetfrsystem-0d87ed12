@@ -313,6 +313,8 @@ export default function Companies() {
                   <VehicleRow
                     key={v.id}
                     v={v}
+                    statusOptions={state.dropdowns.vehicleStatuses}
+                    onStatusChange={(s) => updateVehicle({ ...v, status: s })}
                     onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
                     onDelete={() => deleteVehicle(v.id)}
                   />
@@ -346,6 +348,8 @@ export default function Companies() {
                       key={v.id}
                       v={v}
                       linkedTruck={linkedTruck}
+                      statusOptions={state.dropdowns.vehicleStatuses}
+                      onStatusChange={(s) => updateVehicle({ ...v, status: s })}
                       onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
                       onDelete={() => deleteVehicle(v.id)}
                     />
