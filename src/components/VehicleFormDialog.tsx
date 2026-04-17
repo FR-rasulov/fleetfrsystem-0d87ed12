@@ -11,6 +11,7 @@ import { Paperclip } from 'lucide-react';
 import { v4 as uuid } from 'uuid';
 import type { Vehicle, VehicleAttachment, OwnershipType } from '@/types';
 import { AttachmentTile } from './AttachmentTile';
+import { fileToDataUrl, detectFileType } from '@/lib/fileUtils';
 
 interface VehicleFormDialogProps {
   open: boolean;
@@ -63,14 +64,22 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
     }
   }, [vehicle, open, defaultType]);
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
-    Array.from(files).forEach(file => {
-      const url = URL.createObjectURL(file);
-      const ft = file.type.startsWith('video') ? 'video' as const : file.type.startsWith('image') ? 'image' as const : 'file' as const;
-      setAttachments(prev => [...prev, { id: uuid(), name: file.name, url, type: ft, description: attCaption || undefined, createdAt: new Date().toISOString() }]);
-    });
+    const arr = Array.from(files);
+    const newAttachments: VehicleAttachment[] = await Promise.all(arr.map(async file => {
+      const url = await fileToDataUrl(file);
+      return {
+        id: uuid(),
+        name: file.name,
+        url,
+        type: detectFileType(file),
+        description: attCaption || undefined,
+        createdAt: new Date().toISOString(),
+      };
+    }));
+    setAttachments(prev => [...prev, ...newAttachments]);
     setAttCaption('');
     if (fileRef.current) fileRef.current.value = '';
   };
