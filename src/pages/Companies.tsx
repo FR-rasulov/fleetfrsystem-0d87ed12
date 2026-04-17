@@ -125,7 +125,7 @@ export default function Companies() {
 
         {/* Top bar */}
         <div className="flex items-center justify-between mb-5">
-          <button onClick={() => setSelectedCompanyId(null)} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+          <button onClick={() => { setSelectedCompanyId(null); setSearchParams({}); }} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
             <ArrowLeft className="h-4 w-4" /> Back to Companies
           </button>
           <div className="flex items-center gap-2">
@@ -380,7 +380,7 @@ export default function Companies() {
             return (
               <div key={company.id} className="group flex items-center gap-3 px-4 py-3 border-b border-border last:border-b-0 hover:bg-accent/40 transition-colors">
                 <button
-                  onClick={() => { setSelectedCompanyId(company.id); setActiveTab('overview'); }}
+                  onClick={() => { setSelectedCompanyId(company.id); setActiveTab('overview'); setSearchParams({ company: company.id }); }}
                   className="flex-1 min-w-0 text-left"
                 >
                   <p className="text-sm font-medium">{company.name}</p>
