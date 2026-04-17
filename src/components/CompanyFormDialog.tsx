@@ -168,6 +168,7 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
                     attachment={att}
                     onDelete={removeAttachment}
                     onRename={(id, name) => setAttachments(prev => prev.map(a => a.id === id ? { ...a, name } : a))}
+                    onReplace={(id, f) => setAttachments(prev => prev.map(a => a.id === id ? { ...a, name: f.name, url: f.url, type: f.type } : a))}
                     size="sm"
                   />
                 ))}
