@@ -126,7 +126,7 @@ export default function SettingsPage() {
     setNewAgent('');
   };
 
-  const updateDropdownList = (key: 'paymentMethods' | 'categories' | 'responsibleParties', items: string[]) => {
+  const updateDropdownList = (key: 'paymentMethods' | 'categories' | 'responsibleParties' | 'vehicleStatuses' | 'leaseProviders', items: string[]) => {
     setDropdowns({ ...state.dropdowns, [key]: items });
   };
 
@@ -233,6 +233,18 @@ export default function SettingsPage() {
         description="Manage responsible party options for cases"
         items={state.dropdowns.responsibleParties}
         onSave={items => updateDropdownList('responsibleParties', items)}
+      />
+      <DynamicListSection
+        title="Vehicle Statuses"
+        description="Manage statuses available for trucks and trailers"
+        items={state.dropdowns.vehicleStatuses}
+        onSave={items => updateDropdownList('vehicleStatuses', items)}
+      />
+      <DynamicListSection
+        title="Lease Providers"
+        description="Companies that provide leased vehicles (Penske, Ryder, etc.)"
+        items={state.dropdowns.leaseProviders}
+        onSave={items => updateDropdownList('leaseProviders', items)}
       />
     </div>
   );
