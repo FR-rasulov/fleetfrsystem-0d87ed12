@@ -11,6 +11,7 @@ import { Paperclip } from 'lucide-react';
 import { v4 as uuid } from 'uuid';
 import type { Company, CompanyAttachment } from '@/types';
 import { AttachmentTile } from './AttachmentTile';
+import { fileToDataUrl, detectFileType } from '@/lib/fileUtils';
 
 interface CompanyFormDialogProps {
   open: boolean;
@@ -49,16 +50,22 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
     setMethods(prev => prev.includes(m) ? prev.filter(x => x !== m) : [...prev, m]);
   };
 
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
-    Array.from(files).forEach(file => {
-      const url = URL.createObjectURL(file);
-      const type = file.type.startsWith('video') ? 'video' as const : file.type.startsWith('image') ? 'image' as const : 'file' as const;
-      setAttachments(prev => [...prev, {
-        id: uuid(), name: file.name, url, type, description: pendingCaption || undefined, createdAt: new Date().toISOString()
-      }]);
-    });
+    const arr = Array.from(files);
+    const newAttachments: CompanyAttachment[] = await Promise.all(arr.map(async file => {
+      const url = await fileToDataUrl(file);
+      return {
+        id: uuid(),
+        name: file.name,
+        url,
+        type: detectFileType(file),
+        description: pendingCaption || undefined,
+        createdAt: new Date().toISOString(),
+      };
+    }));
+    setAttachments(prev => [...prev, ...newAttachments]);
     setPendingCaption('');
     if (fileRef.current) fileRef.current.value = '';
   };
@@ -161,6 +168,7 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
                     attachment={att}
                     onDelete={removeAttachment}
                     onRename={(id, name) => setAttachments(prev => prev.map(a => a.id === id ? { ...a, name } : a))}
+                    onReplace={(id, f) => setAttachments(prev => prev.map(a => a.id === id ? { ...a, name: f.name, url: f.url, type: f.type } : a))}
                     size="sm"
                   />
                 ))}
