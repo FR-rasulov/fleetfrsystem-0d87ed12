@@ -293,6 +293,7 @@ export default function Companies() {
                       onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
                       onRename={renameCompanyAttachment}
                       onDelete={deleteCompanyAttachment}
+                      onReplace={replaceCompanyAttachment}
                     />
                   ))}
                 </div>
