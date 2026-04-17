@@ -127,7 +127,7 @@ function VehicleRow({
 }
 
 export default function Companies() {
-  const { state, deleteCompany, deleteVehicle, updateCompany } = useFleet();
+  const { state, deleteCompany, deleteVehicle, updateCompany, updateVehicle } = useFleet();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
