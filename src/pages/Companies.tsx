@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useFleet } from '@/store/FleetContext';
+import { useSearchParams } from 'react-router-dom';
 import { Plus, Building2, Search, ArrowLeft, Trash2, Pencil, FolderOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -69,6 +70,7 @@ function VehicleRow({ v, onEdit, onDelete, linkedTruck }: { v: Vehicle; onEdit: 
 export default function Companies() {
   const { state, deleteCompany, deleteVehicle, updateCompany } = useFleet();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [showCreate, setShowCreate] = useState(false);
   const [editCompany, setEditCompany] = useState<Company | null>(null);
@@ -77,6 +79,12 @@ export default function Companies() {
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [lightbox, setLightbox] = useState<{ url: string; type: 'image' | 'video'; name?: string } | null>(null);
+
+  // Sync ?company=ID with selection
+  useEffect(() => {
+    const cid = searchParams.get('company');
+    if (cid && cid !== selectedCompanyId) setSelectedCompanyId(cid);
+  }, [searchParams]);
 
   const filtered = state.companies.filter(c =>
     c.name.toLowerCase().includes(search.toLowerCase())
