@@ -413,12 +413,12 @@ export default function CaseDetail() {
     setCaption('');
   };
 
-  const handleUploadFiles = () => {
-    pendingFiles.forEach(file => {
-      const url = URL.createObjectURL(file);
+  const handleUploadFiles = async () => {
+    for (const file of pendingFiles) {
+      const url = await fileToDataUrl(file);
       const type = file.type.startsWith('video') ? 'video' as const : 'image' as const;
       addAttachment(caseData.id, { name: file.name, url, type });
-    });
+    }
     if (caption.trim()) {
       setTimeout(() => {
         const latestLog = state.activityLog.find(l => l.caseId === caseData.id && l.type === 'attachment');
