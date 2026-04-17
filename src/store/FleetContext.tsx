@@ -1,12 +1,14 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
 import { v4 as uuid } from 'uuid';
 import type { Company, Agent, Vehicle, Case, Payment, ActivityLogEntry, WorkflowStatus, ServiceStop, Attachment } from '@/types';
-import { DEFAULT_STATUSES, CASE_CATEGORIES, RESPONSIBLE_PARTIES, PAYMENT_METHODS } from '@/types';
+import { DEFAULT_STATUSES, CASE_CATEGORIES, RESPONSIBLE_PARTIES, PAYMENT_METHODS, DEFAULT_VEHICLE_STATUSES, DEFAULT_LEASE_PROVIDERS } from '@/types';
 
 interface DynamicDropdowns {
   paymentMethods: string[];
   categories: string[];
   responsibleParties: string[];
+  vehicleStatuses: string[];
+  leaseProviders: string[];
 }
 
 interface State {
@@ -32,6 +34,8 @@ const initialState: State = {
     paymentMethods: [...PAYMENT_METHODS],
     categories: [...CASE_CATEGORIES],
     responsibleParties: [...RESPONSIBLE_PARTIES],
+    vehicleStatuses: [...DEFAULT_VEHICLE_STATUSES],
+    leaseProviders: [...DEFAULT_LEASE_PROVIDERS],
   },
 };
 
@@ -127,6 +131,8 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         // Ensure backward compat
         if (!parsed.dropdowns) {
           parsed.dropdowns = initialState.dropdowns;
+        } else {
+          parsed.dropdowns = { ...initialState.dropdowns, ...parsed.dropdowns };
         }
         // Ensure serviceStops on cases
         if (parsed.cases) {
