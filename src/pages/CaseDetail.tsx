@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { ActivityLogEntry } from '@/types';
+import { fileToDataUrl } from '@/lib/fileUtils';
 
 /* ── Linkify: auto-detect URLs and phone numbers ── */
 function Linkify({ children }: { children: string }) {
