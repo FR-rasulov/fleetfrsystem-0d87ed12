@@ -6,10 +6,11 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { US_STATES, PAYMENT_METHODS } from '@/types';
-import { Paperclip, Trash2, X } from 'lucide-react';
+import { US_STATES } from '@/types';
+import { Paperclip } from 'lucide-react';
 import { v4 as uuid } from 'uuid';
 import type { Company, CompanyAttachment } from '@/types';
+import { AttachmentTile } from './AttachmentTile';
 
 interface CompanyFormDialogProps {
   open: boolean;
@@ -18,7 +19,7 @@ interface CompanyFormDialogProps {
 }
 
 export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDialogProps) {
-  const { addCompany, updateCompany } = useFleet();
+  const { addCompany, updateCompany, state: fleetState } = useFleet();
   const [name, setName] = useState('');
   const [state, setState] = useState('');
   const [address, setAddress] = useState('');
@@ -127,10 +128,10 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
           <div className="space-y-1.5">
             <Label className="text-xs">Payment Methods</Label>
             <div className="flex flex-wrap gap-1.5">
-              {PAYMENT_METHODS.map(m => (
+              {fleetState.dropdowns.paymentMethods.map(m => (
                 <button
                   key={m} type="button" onClick={() => toggleMethod(m)}
-                  className={`text-[11px] px-2.5 py-1 rounded-full border transition-colors ${
+                  className={`text-[11px] px-2.5 py-1 rounded-md border transition-colors ${
                     methods.includes(m)
                       ? 'bg-primary text-primary-foreground border-primary'
                       : 'border-border text-muted-foreground hover:border-foreground'
@@ -155,17 +156,13 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
             {attachments.length > 0 && (
               <div className="grid grid-cols-3 gap-2 mt-2">
                 {attachments.map(att => (
-                  <div key={att.id} className="relative rounded border border-border overflow-hidden group">
-                    {att.type === 'image' ? (
-                      <img src={att.url} alt={att.name} className="w-full h-16 object-cover" />
-                    ) : (
-                      <div className="w-full h-16 flex items-center justify-center bg-accent text-[10px] text-muted-foreground">{att.name.slice(-4)}</div>
-                    )}
-                    <button type="button" onClick={() => removeAttachment(att.id)} className="absolute top-0.5 right-0.5 bg-background/80 rounded p-0.5 opacity-0 group-hover:opacity-100 text-destructive">
-                      <X className="h-3 w-3" />
-                    </button>
-                    {att.description && <p className="text-[9px] text-muted-foreground truncate px-1">{att.description}</p>}
-                  </div>
+                  <AttachmentTile
+                    key={att.id}
+                    attachment={att}
+                    onDelete={removeAttachment}
+                    onRename={(id, name) => setAttachments(prev => prev.map(a => a.id === id ? { ...a, name } : a))}
+                    size="sm"
+                  />
                 ))}
               </div>
             )}
