@@ -26,7 +26,7 @@ export interface Agent {
   name: string;
 }
 
-export type LeaseType = 'Company' | 'Owner Operator' | 'Penske' | 'Ryder' | 'Other';
+export type OwnershipType = 'Company Owned' | 'Lease' | 'Owner Operator' | 'External Owner';
 
 export interface VehicleAttachment {
   id: string;
@@ -44,11 +44,14 @@ export interface Vehicle {
   companyId: string;
   vin?: string;
   assignedDriver?: string;
-  leaseType?: LeaseType;
-  leaseCompanyName?: string;
-  domicileAddress?: string;
+  ownershipType?: OwnershipType;
+  leaseProvider?: string;       // when ownershipType === 'Lease'
+  domicileAddress?: string;     // when ownershipType === 'Lease'
+  ownerName?: string;           // when ownershipType === 'External Owner'
   stateRegistered?: string;
   linkedTruckId?: string;
+  status?: string;              // dynamic vehicle status
+  notes?: string;               // free multiline notes
   attachments?: VehicleAttachment[];
 }
 
@@ -119,8 +122,19 @@ export interface Case {
   createdAt: string;
 }
 
-export const LEASE_TYPES: LeaseType[] = [
-  'Company', 'Owner Operator', 'Penske', 'Ryder', 'Other'
+export const OWNERSHIP_TYPES: OwnershipType[] = [
+  'Company Owned', 'Lease', 'Owner Operator', 'External Owner'
+];
+
+export const DEFAULT_LEASE_PROVIDERS = ['Penske', 'Ryder', 'Other'];
+
+export const DEFAULT_VEHICLE_STATUSES = [
+  'Active',
+  'Not Active',
+  'At Shop | Not Ready',
+  'At Shop | Ready',
+  'At Yard',
+  'At Parking',
 ];
 
 export const CASE_CATEGORIES = [
