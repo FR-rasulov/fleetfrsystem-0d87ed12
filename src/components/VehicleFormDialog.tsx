@@ -4,53 +4,64 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { LEASE_TYPES, US_STATES } from '@/types';
-import { Paperclip, X } from 'lucide-react';
+import { OWNERSHIP_TYPES, US_STATES } from '@/types';
+import { Paperclip } from 'lucide-react';
 import { v4 as uuid } from 'uuid';
-import type { Vehicle, VehicleAttachment } from '@/types';
+import type { Vehicle, VehicleAttachment, OwnershipType } from '@/types';
+import { AttachmentTile } from './AttachmentTile';
 
 interface VehicleFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   companyId: string;
   vehicle?: Vehicle | null;
+  defaultType?: 'Truck' | 'Trailer';
 }
 
-export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle }: VehicleFormDialogProps) {
+export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defaultType }: VehicleFormDialogProps) {
   const { addVehicle, updateVehicle, state } = useFleet();
   const [type, setType] = useState<'Truck' | 'Trailer' | 'Truck&Trailer'>('Truck');
   const [unitNumber, setUnitNumber] = useState('');
   const [vin, setVin] = useState('');
   const [assignedDriver, setAssignedDriver] = useState('');
-  const [leaseType, setLeaseType] = useState('');
-  const [leaseCompanyName, setLeaseCompanyName] = useState('');
+  const [ownershipType, setOwnershipType] = useState<OwnershipType | ''>('');
+  const [leaseProvider, setLeaseProvider] = useState('');
   const [domicileAddress, setDomicileAddress] = useState('');
+  const [ownerName, setOwnerName] = useState('');
   const [stateRegistered, setStateRegistered] = useState('');
   const [linkedTruckId, setLinkedTruckId] = useState('');
+  const [status, setStatus] = useState('');
+  const [notes, setNotes] = useState('');
   const [attachments, setAttachments] = useState<VehicleAttachment[]>([]);
   const [attCaption, setAttCaption] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const companyTrucks = state.vehicles.filter(v => v.companyId === companyId && v.type === 'Truck');
+  const companyTrucks = state.vehicles.filter(v => v.companyId === companyId && (v.type === 'Truck' || v.type === 'Truck&Trailer'));
   const isTruckType = type === 'Truck' || type === 'Truck&Trailer';
-  const showLeaseExtra = isTruckType && leaseType && leaseType !== 'Company';
+  const showLeaseFields = ownershipType === 'Lease';
+  const showOwnerName = ownershipType === 'External Owner';
 
   useEffect(() => {
     if (vehicle) {
       setType(vehicle.type); setUnitNumber(vehicle.unitNumber);
       setVin(vehicle.vin || ''); setAssignedDriver(vehicle.assignedDriver || '');
-      setLeaseType(vehicle.leaseType || ''); setLeaseCompanyName(vehicle.leaseCompanyName || '');
+      setOwnershipType((vehicle.ownershipType as OwnershipType) || '');
+      setLeaseProvider(vehicle.leaseProvider || '');
       setDomicileAddress(vehicle.domicileAddress || '');
+      setOwnerName(vehicle.ownerName || '');
       setStateRegistered(vehicle.stateRegistered || '');
       setLinkedTruckId(vehicle.linkedTruckId || '');
+      setStatus(vehicle.status || '');
+      setNotes(vehicle.notes || '');
       setAttachments(vehicle.attachments || []);
     } else {
-      setType('Truck'); setUnitNumber(''); setVin(''); setAssignedDriver('');
-      setLeaseType(''); setLeaseCompanyName(''); setDomicileAddress('');
-      setStateRegistered(''); setLinkedTruckId(''); setAttachments([]);
+      setType(defaultType || 'Truck'); setUnitNumber(''); setVin(''); setAssignedDriver('');
+      setOwnershipType(''); setLeaseProvider(''); setDomicileAddress(''); setOwnerName('');
+      setStateRegistered(''); setLinkedTruckId(''); setStatus(''); setNotes(''); setAttachments([]);
     }
-  }, [vehicle, open]);
+  }, [vehicle, open, defaultType]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
@@ -70,11 +81,14 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle }: Ve
     const data = {
       type, unitNumber, companyId, vin: vin || undefined,
       assignedDriver: isTruckType ? (assignedDriver || undefined) : undefined,
-      leaseType: isTruckType ? (leaseType as any || undefined) : undefined,
-      leaseCompanyName: showLeaseExtra ? (leaseCompanyName || undefined) : undefined,
-      domicileAddress: showLeaseExtra ? (domicileAddress || undefined) : undefined,
-      stateRegistered: isTruckType ? (stateRegistered || undefined) : undefined,
-      linkedTruckId: type === 'Trailer' ? (linkedTruckId || undefined) : undefined,
+      ownershipType: isTruckType ? (ownershipType || undefined) : undefined,
+      leaseProvider: showLeaseFields ? (leaseProvider || undefined) : undefined,
+      domicileAddress: showLeaseFields ? (domicileAddress || undefined) : undefined,
+      ownerName: showOwnerName ? (ownerName || undefined) : undefined,
+      stateRegistered: stateRegistered || undefined,
+      linkedTruckId: type === 'Trailer' && linkedTruckId && linkedTruckId !== 'none' ? linkedTruckId : undefined,
+      status: status || undefined,
+      notes: notes || undefined,
       attachments,
     };
     if (vehicle) {
@@ -123,20 +137,25 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle }: Ve
                   <Input value={assignedDriver} onChange={e => setAssignedDriver(e.target.value)} placeholder="Optional" />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Lease Type</Label>
-                  <Select value={leaseType} onValueChange={setLeaseType}>
+                  <Label className="text-xs">Ownership Type</Label>
+                  <Select value={ownershipType} onValueChange={v => setOwnershipType(v as OwnershipType)}>
                     <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                     <SelectContent>
-                      {LEASE_TYPES.map(l => <SelectItem key={l} value={l}>{l}</SelectItem>)}
+                      {OWNERSHIP_TYPES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
               </div>
-              {showLeaseExtra && (
+              {showLeaseFields && (
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label className="text-xs">Lease Company Name</Label>
-                    <Input value={leaseCompanyName} onChange={e => setLeaseCompanyName(e.target.value)} />
+                    <Label className="text-xs">Lease Provider</Label>
+                    <Select value={leaseProvider} onValueChange={setLeaseProvider}>
+                      <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                      <SelectContent>
+                        {state.dropdowns.leaseProviders.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs">Domicile Address</Label>
@@ -144,22 +163,40 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle }: Ve
                   </div>
                 </div>
               )}
-              <div className="space-y-1.5">
-                <Label className="text-xs">State Registered</Label>
-                <Select value={stateRegistered} onValueChange={setStateRegistered}>
-                  <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                  <SelectContent>
-                    {US_STATES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
+              {showOwnerName && (
+                <div className="space-y-1.5">
+                  <Label className="text-xs">Owner Name</Label>
+                  <Input value={ownerName} onChange={e => setOwnerName(e.target.value)} />
+                </div>
+              )}
             </>
           )}
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs">State Registered</Label>
+              <Select value={stateRegistered} onValueChange={setStateRegistered}>
+                <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                <SelectContent>
+                  {US_STATES.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Status</Label>
+              <Select value={status} onValueChange={setStatus}>
+                <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                <SelectContent>
+                  {state.dropdowns.vehicleStatuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
 
           {type === 'Trailer' && (
             <div className="space-y-1.5">
               <Label className="text-xs">Linked Truck</Label>
-              <Select value={linkedTruckId} onValueChange={setLinkedTruckId}>
+              <Select value={linkedTruckId || 'none'} onValueChange={setLinkedTruckId}>
                 <SelectTrigger><SelectValue placeholder="None" /></SelectTrigger>
                 <SelectContent>
                   <SelectItem value="none">None</SelectItem>
@@ -168,6 +205,17 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle }: Ve
               </Select>
             </div>
           )}
+
+          <div className="space-y-1.5">
+            <Label className="text-xs">Notes (one entry per line)</Label>
+            <Textarea
+              value={notes}
+              onChange={e => setNotes(e.target.value)}
+              rows={4}
+              placeholder={'12/3/25: picked from dealer\n11/29/25: at shop not ready'}
+              className="font-mono text-xs"
+            />
+          </div>
 
           {/* Vehicle Attachments */}
           <div className="space-y-1.5">
@@ -182,17 +230,13 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle }: Ve
             {attachments.length > 0 && (
               <div className="grid grid-cols-3 gap-2 mt-2">
                 {attachments.map(att => (
-                  <div key={att.id} className="relative rounded border border-border overflow-hidden group">
-                    {att.type === 'image' ? (
-                      <img src={att.url} alt={att.name} className="w-full h-14 object-cover" />
-                    ) : (
-                      <div className="w-full h-14 flex items-center justify-center bg-accent text-[10px] text-muted-foreground">{att.name.slice(-4)}</div>
-                    )}
-                    <button type="button" onClick={() => setAttachments(prev => prev.filter(a => a.id !== att.id))} className="absolute top-0.5 right-0.5 bg-background/80 rounded p-0.5 opacity-0 group-hover:opacity-100 text-destructive">
-                      <X className="h-3 w-3" />
-                    </button>
-                    {att.description && <p className="text-[9px] text-muted-foreground truncate px-1">{att.description}</p>}
-                  </div>
+                  <AttachmentTile
+                    key={att.id}
+                    attachment={att}
+                    onDelete={(id) => setAttachments(prev => prev.filter(a => a.id !== id))}
+                    onRename={(id, name) => setAttachments(prev => prev.map(a => a.id === id ? { ...a, name } : a))}
+                    size="sm"
+                  />
                 ))}
               </div>
             )}
