@@ -368,19 +368,23 @@ export default function Companies() {
               </div>
             ) : (
               <div className="surface-1 rounded-lg border border-border overflow-x-auto">
-                {trucks.map(v => (
-                  <VehicleRow
-                    key={v.id}
-                    v={v}
-                    statusOptions={state.dropdowns.vehicleStatuses}
-                    leaseProviders={state.dropdowns.leaseProviders}
-                    onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
-                    onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
-                    onDelete={() => deleteVehicle(v.id)}
-                  />
-                ))}
-                <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
-                  {trucks.length} truck{trucks.length !== 1 ? 's' : ''} total
+                <div className="min-w-[1100px]">
+                  <VehicleHeader />
+                  {trucks.map(v => (
+                    <VehicleRow
+                      key={v.id}
+                      v={v}
+                      statusOptions={state.dropdowns.vehicleStatuses}
+                      leaseProviders={state.dropdowns.leaseProviders}
+                      onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
+                      onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
+                      onDelete={() => deleteVehicle(v.id)}
+                      onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
+                    />
+                  ))}
+                  <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
+                    {trucks.length} truck{trucks.length !== 1 ? 's' : ''} total
+                  </div>
                 </div>
               </div>
             )}
@@ -401,23 +405,27 @@ export default function Companies() {
               </div>
             ) : (
               <div className="surface-1 rounded-lg border border-border overflow-x-auto">
-                {trailers.map(v => {
-                  const linkedTruck = v.linkedTruckId ? state.vehicles.find(t => t.id === v.linkedTruckId) : null;
-                  return (
-                    <VehicleRow
-                      key={v.id}
-                      v={v}
-                      linkedTruck={linkedTruck}
-                      statusOptions={state.dropdowns.vehicleStatuses}
-                      leaseProviders={state.dropdowns.leaseProviders}
-                      onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
-                      onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
-                      onDelete={() => deleteVehicle(v.id)}
-                    />
-                  );
-                })}
-                <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
-                  {trailers.length} trailer{trailers.length !== 1 ? 's' : ''} total
+                <div className="min-w-[1100px]">
+                  <VehicleHeader />
+                  {trailers.map(v => {
+                    const linkedTruck = v.linkedTruckId ? state.vehicles.find(t => t.id === v.linkedTruckId) : null;
+                    return (
+                      <VehicleRow
+                        key={v.id}
+                        v={v}
+                        linkedTruck={linkedTruck}
+                        statusOptions={state.dropdowns.vehicleStatuses}
+                        leaseProviders={state.dropdowns.leaseProviders}
+                        onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
+                        onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
+                        onDelete={() => deleteVehicle(v.id)}
+                        onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
+                      />
+                    );
+                  })}
+                  <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
+                    {trailers.length} trailer{trailers.length !== 1 ? 's' : ''} total
+                  </div>
                 </div>
               </div>
             )}
