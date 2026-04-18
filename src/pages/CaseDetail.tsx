@@ -332,7 +332,8 @@ function TimelineMessage({
 export default function CaseDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachment, deleteAttachment, addServiceStop, updateLog, deleteLog, togglePinLog } = useFleet();
+  const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachment, deleteAttachment, addServiceStop, updateLog, deleteLog, togglePinLog, deleteCase } = useFleet();
+  const [showDeleteCase, setShowDeleteCase] = useState(false);
   const [note, setNote] = useState('');
   const [replyToId, setReplyToId] = useState<string | null>(null);
   const [payAmount, setPayAmount] = useState('');
@@ -466,9 +467,32 @@ export default function CaseDetail() {
     <div className="max-w-6xl mx-auto animate-fade-in">
       {lightbox && <Lightbox url={lightbox.url} type={lightbox.type} onClose={() => setLightbox(null)} />}
 
-      <button onClick={() => navigate('/cases')} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground mb-4 transition-colors">
-        <ArrowLeft className="h-4 w-4" /> Back to Cases
-      </button>
+      <div className="flex items-center justify-between mb-4">
+        <button onClick={() => navigate('/cases')} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+          <ArrowLeft className="h-4 w-4" /> Back to Cases
+        </button>
+        <Button variant="ghost" size="sm" onClick={() => setShowDeleteCase(true)} className="text-muted-foreground hover:text-destructive">
+          <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete Case
+        </Button>
+      </div>
+
+      {showDeleteCase && (
+        <div className="fixed inset-0 z-[100] bg-background/80 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowDeleteCase(false)}>
+          <div onClick={e => e.stopPropagation()} className="surface-1 border border-border rounded-lg p-5 max-w-sm w-full shadow-xl">
+            <div className="flex items-center gap-2 mb-2">
+              <AlertTriangle className="h-4 w-4 text-destructive" />
+              <h3 className="text-base font-semibold">Delete this case?</h3>
+            </div>
+            <p className="text-sm text-muted-foreground mb-4">
+              Case <span className="font-mono text-foreground">{caseData.caseNumber}</span> and all its activity, payments, and attachments will be permanently removed.
+            </p>
+            <div className="flex justify-end gap-2">
+              <Button variant="ghost" size="sm" onClick={() => setShowDeleteCase(false)}>Cancel</Button>
+              <Button variant="destructive" size="sm" onClick={() => { deleteCase(caseData.id); navigate('/cases'); }}>Delete</Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ── Redesigned Case Header ── */}
       <div className="mb-6">
