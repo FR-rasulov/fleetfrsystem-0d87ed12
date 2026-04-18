@@ -12,7 +12,8 @@ import { AttachmentTile } from '@/components/AttachmentTile';
 import { VehicleNotesPreview } from '@/components/VehicleNotesPreview';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useNavigate } from 'react-router-dom';
-import type { Company, Vehicle } from '@/types';
+import type { Company, Vehicle, OwnershipType } from '@/types';
+import { OWNERSHIP_TYPES } from '@/types';
 
 type TabKey = 'overview' | 'trucks' | 'trailers' | 'cases';
 
@@ -46,81 +47,120 @@ function PaymentBadge({ method }: { method: string }) {
 }
 
 function VehicleRow({
-  v, onEdit, onDelete, linkedTruck, statusOptions, onStatusChange,
+  v, onEdit, onDelete, linkedTruck, statusOptions, leaseProviders, onUpdate,
 }: {
   v: Vehicle;
   onEdit: () => void;
   onDelete: () => void;
   linkedTruck?: Vehicle | null;
   statusOptions: string[];
-  onStatusChange: (status: string) => void;
+  leaseProviders: string[];
+  onUpdate: (patch: Partial<Vehicle>) => void;
 }) {
-  const ownership = v.ownershipType
+  const ownershipLabel = v.ownershipType
     ? v.ownershipType === 'Lease' && v.leaseProvider
       ? `Lease · ${v.leaseProvider}`
       : v.ownershipType === 'External Owner' && v.ownerName
         ? `External · ${v.ownerName}`
         : v.ownershipType
-    : '—';
+    : 'Set ownership';
 
   const filesCount = (v.attachments || []).length;
+  const typeLabel = v.type === 'Trailer' ? 'Trailer' : 'Truck';
 
   return (
-    <div className="group grid grid-cols-[60px_70px_1fr_180px_180px_140px_44px_56px] items-start gap-3 px-4 py-3 border-b border-border last:border-b-0 hover:bg-accent/40 transition-colors text-sm">
-      {/* Type label */}
-      <span className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground pt-0.5">
-        {v.type === 'Trailer' ? 'Trailer' : 'Truck'}
-      </span>
+    <div className="group px-4 py-3 border-b border-border last:border-b-0 hover:bg-accent/30 transition-colors">
+      {/* LINE 1 — Primary data, single dense row */}
+      <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-sm">
+        <span className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded">
+          {typeLabel}
+        </span>
+        <span className="font-mono font-semibold text-foreground">{v.unitNumber}</span>
 
-      {/* Unit */}
-      <span className="font-mono font-semibold text-foreground pt-0.5">{v.unitNumber}</span>
+        <span className="text-border">|</span>
+        {v.type === 'Trailer' ? (
+          <span className="text-xs text-muted-foreground">
+            Linked: <span className="text-foreground font-medium">{linkedTruck?.unitNumber || '—'}</span>
+          </span>
+        ) : (
+          <span className="text-xs text-muted-foreground">
+            Driver: <span className="text-foreground font-medium">{v.assignedDriver || '—'}</span>
+          </span>
+        )}
 
-      {/* Notes preview (multi-line, takes the remaining space) */}
-      <div className="min-w-0">
-        <div className="flex items-center gap-2 text-xs text-muted-foreground mb-1">
-          {v.type === 'Trailer' ? (
-            linkedTruck ? <span>Linked: <span className="text-foreground font-medium">{linkedTruck.unitNumber}</span></span> : <span>Unlinked</span>
-          ) : (
-            v.assignedDriver ? <span>Driver: <span className="text-foreground font-medium">{v.assignedDriver}</span></span> : <span>No driver</span>
-          )}
-        </div>
-        <VehicleNotesPreview notes={v.notes} maxLines={2} />
-      </div>
+        <span className="text-border">|</span>
+        <span className="text-xs text-muted-foreground font-mono truncate max-w-[140px]" title={v.vin}>
+          VIN: <span className="text-foreground">{v.vin || '—'}</span>
+        </span>
 
-      {/* VIN */}
-      <span className="text-muted-foreground truncate font-mono text-xs pt-0.5" title={v.vin}>
-        {v.vin ? `VIN: ${v.vin}` : '—'}
-      </span>
-
-      {/* Ownership */}
-      <span className={`truncate text-xs pt-0.5 ${ownershipToneClass(v.ownershipType)}`} title={ownership}>
-        {ownership}
-      </span>
-
-      {/* Inline status editor */}
-      <div onClick={e => e.stopPropagation()} className="pt-0.5">
-        <Select value={v.status || ''} onValueChange={onStatusChange}>
-          <SelectTrigger
-            className={`h-6 px-2 text-[11px] rounded-md border w-full justify-start gap-1 [&>svg]:h-3 [&>svg]:w-3 ${statusToneClass(v.status)}`}
+        <span className="text-border">|</span>
+        {/* Inline ownership editor */}
+        <div onClick={e => e.stopPropagation()} className="text-xs">
+          <Select
+            value={v.ownershipType || ''}
+            onValueChange={(val) => {
+              const next: Partial<Vehicle> = { ownershipType: val as OwnershipType };
+              if (val !== 'Lease') { next.leaseProvider = undefined; next.domicileAddress = undefined; }
+              if (val !== 'External Owner') { next.ownerName = undefined; }
+              onUpdate(next);
+            }}
           >
-            <SelectValue placeholder="Set status" />
-          </SelectTrigger>
-          <SelectContent>
-            {statusOptions.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </div>
+            <SelectTrigger className={`h-6 px-2 text-[11px] rounded-md border w-auto gap-1 [&>svg]:h-3 [&>svg]:w-3 ${ownershipToneClass(v.ownershipType)} bg-muted/40 border-border`}>
+              <span>Ownership: <span className="font-medium">{ownershipLabel}</span></span>
+            </SelectTrigger>
+            <SelectContent>
+              {OWNERSHIP_TYPES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
 
-      {/* State */}
-      <span className="text-xs text-muted-foreground pt-0.5">{v.stateRegistered || '—'}</span>
+        {/* Lease provider sub-selector (only when Lease) */}
+        {v.ownershipType === 'Lease' && (
+          <div onClick={e => e.stopPropagation()} className="text-xs">
+            <Select value={v.leaseProvider || ''} onValueChange={(val) => onUpdate({ leaseProvider: val })}>
+              <SelectTrigger className="h-6 px-2 text-[11px] rounded-md border w-auto gap-1 [&>svg]:h-3 [&>svg]:w-3 bg-amber-500/5 border-amber-500/20 text-amber-500">
+                <SelectValue placeholder="Provider" />
+              </SelectTrigger>
+              <SelectContent>
+                {leaseProviders.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+        )}
 
-      {/* Files + actions */}
-      <div className="flex items-center justify-end gap-1 pt-0.5">
-        <span className="text-[11px] text-muted-foreground">{filesCount > 0 ? `${filesCount} file${filesCount !== 1 ? 's' : ''}` : '—'}</span>
-        <div className="flex gap-0.5 ml-1 opacity-0 group-hover:opacity-100 transition-opacity">
+        <span className="text-border">|</span>
+        <span className="text-xs text-muted-foreground">
+          State: <span className="text-foreground font-medium">{v.stateRegistered || '—'}</span>
+        </span>
+
+        <span className="text-border">|</span>
+        {/* Inline status editor */}
+        <div onClick={e => e.stopPropagation()}>
+          <Select value={v.status || ''} onValueChange={(s) => onUpdate({ status: s })}>
+            <SelectTrigger className={`h-6 px-2 text-[11px] rounded-md border w-auto gap-1 [&>svg]:h-3 [&>svg]:w-3 ${statusToneClass(v.status)}`}>
+              <SelectValue placeholder="Set status" />
+            </SelectTrigger>
+            <SelectContent>
+              {statusOptions.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+
+        {/* Spacer + actions */}
+        <div className="ml-auto flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
           <button onClick={onEdit} className="text-muted-foreground hover:text-foreground p-1" title="Edit"><Pencil className="h-3.5 w-3.5" /></button>
           <button onClick={onDelete} className="text-muted-foreground hover:text-destructive p-1" title="Delete"><Trash2 className="h-3.5 w-3.5" /></button>
         </div>
+      </div>
+
+      {/* LINE 2 — Notes preview (muted) */}
+      <div className="mt-1.5 pl-1">
+        <VehicleNotesPreview notes={v.notes} maxLines={2} />
+      </div>
+
+      {/* LINE 3 — Files indicator (minimal) */}
+      <div className="mt-1 pl-1 text-[11px] text-muted-foreground/70">
+        Files: <span className={filesCount > 0 ? 'text-foreground font-medium' : ''}>{filesCount}</span>
       </div>
     </div>
   );
