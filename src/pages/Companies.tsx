@@ -9,7 +9,8 @@ import { VehicleFormDialog } from '@/components/VehicleFormDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Lightbox } from '@/components/Lightbox';
 import { AttachmentTile } from '@/components/AttachmentTile';
-import { VehicleNotesPreview } from '@/components/VehicleNotesPreview';
+import { InlineNotes } from '@/components/InlineNotes';
+import { FileStrip } from '@/components/FileStrip';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useNavigate } from 'react-router-dom';
 import type { Company, Vehicle, OwnershipType } from '@/types';
@@ -46,8 +47,26 @@ function PaymentBadge({ method }: { method: string }) {
   );
 }
 
+// Strict 8-column grid template — keep header + every row identical.
+const ROW_GRID = 'grid items-center gap-x-3 px-4 py-2 grid-cols-[60px_140px_130px_140px_50px_180px_minmax(220px,1fr)_minmax(180px,auto)]';
+
+function VehicleHeader() {
+  return (
+    <div className={`${ROW_GRID} sticky top-0 z-10 bg-muted/40 backdrop-blur border-b border-border text-[10px] uppercase tracking-wider font-medium text-muted-foreground py-2`}>
+      <div>Unit</div>
+      <div>Driver</div>
+      <div>Status</div>
+      <div>VIN</div>
+      <div>State</div>
+      <div>Ownership</div>
+      <div>Notes</div>
+      <div>Files</div>
+    </div>
+  );
+}
+
 function VehicleRow({
-  v, onEdit, onDelete, linkedTruck, statusOptions, leaseProviders, onUpdate,
+  v, onEdit, onDelete, linkedTruck, statusOptions, leaseProviders, onUpdate, onOpenLightbox,
 }: {
   v: Vehicle;
   onEdit: () => void;
@@ -56,111 +75,104 @@ function VehicleRow({
   statusOptions: string[];
   leaseProviders: string[];
   onUpdate: (patch: Partial<Vehicle>) => void;
+  onOpenLightbox: (url: string, type: 'image' | 'video', name?: string) => void;
 }) {
-  const ownershipLabel = v.ownershipType
-    ? v.ownershipType === 'Lease' && v.leaseProvider
-      ? `Lease · ${v.leaseProvider}`
-      : v.ownershipType === 'External Owner' && v.ownerName
-        ? `External · ${v.ownerName}`
-        : v.ownershipType
-    : 'Set ownership';
-
-  const filesCount = (v.attachments || []).length;
-  const typeLabel = v.type === 'Trailer' ? 'Trailer' : 'Truck';
+  const driverDisplay = v.type === 'Trailer'
+    ? (linkedTruck ? `→ ${linkedTruck.unitNumber}` : '—')
+    : (v.assignedDriver || '—');
 
   return (
-    <div className="group px-4 py-3 border-b border-border last:border-b-0 hover:bg-accent/30 transition-colors">
-      {/* LINE 1 — Primary data, single dense row */}
-      <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-sm">
-        <span className="text-[10px] uppercase tracking-wider font-semibold text-muted-foreground bg-muted/60 px-1.5 py-0.5 rounded">
-          {typeLabel}
-        </span>
-        <span className="font-mono font-semibold text-foreground">{v.unitNumber}</span>
+    <div className={`${ROW_GRID} group border-b border-border last:border-b-0 hover:bg-accent/20 transition-colors`}>
+      {/* UNIT — primary */}
+      <div className="font-mono text-sm font-semibold text-foreground truncate" title={v.unitNumber}>
+        {v.unitNumber}
+      </div>
 
-        <span className="text-border">|</span>
-        {v.type === 'Trailer' ? (
-          <span className="text-xs text-muted-foreground">
-            Linked: <span className="text-foreground font-medium">{linkedTruck?.unitNumber || '—'}</span>
-          </span>
-        ) : (
-          <span className="text-xs text-muted-foreground">
-            Driver: <span className="text-foreground font-medium">{v.assignedDriver || '—'}</span>
-          </span>
-        )}
+      {/* DRIVER */}
+      <div className="text-xs text-foreground truncate" title={driverDisplay}>
+        {driverDisplay}
+      </div>
 
-        <span className="text-border">|</span>
-        <span className="text-xs text-muted-foreground font-mono truncate max-w-[140px]" title={v.vin}>
-          VIN: <span className="text-foreground">{v.vin || '—'}</span>
-        </span>
+      {/* STATUS — minimal inline dropdown */}
+      <div onClick={e => e.stopPropagation()}>
+        <Select value={v.status || ''} onValueChange={(s) => onUpdate({ status: s })}>
+          <SelectTrigger className={`h-7 px-2 text-[11px] rounded border w-full justify-between gap-1 [&>svg]:h-3 [&>svg]:w-3 ${statusToneClass(v.status)}`}>
+            <SelectValue placeholder="Set status" />
+          </SelectTrigger>
+          <SelectContent>
+            {statusOptions.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </div>
 
-        <span className="text-border">|</span>
-        {/* Inline ownership editor */}
-        <div onClick={e => e.stopPropagation()} className="text-xs">
-          <Select
-            value={v.ownershipType || ''}
-            onValueChange={(val) => {
-              const next: Partial<Vehicle> = { ownershipType: val as OwnershipType };
-              if (val !== 'Lease') { next.leaseProvider = undefined; next.domicileAddress = undefined; }
-              if (val !== 'External Owner') { next.ownerName = undefined; }
-              onUpdate(next);
-            }}
-          >
-            <SelectTrigger className={`h-6 px-2 text-[11px] rounded-md border w-auto gap-1 [&>svg]:h-3 [&>svg]:w-3 ${ownershipToneClass(v.ownershipType)} bg-muted/40 border-border`}>
-              <span>Ownership: <span className="font-medium">{ownershipLabel}</span></span>
-            </SelectTrigger>
-            <SelectContent>
-              {OWNERSHIP_TYPES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
+      {/* VIN */}
+      <div className="text-xs font-mono text-muted-foreground truncate" title={v.vin}>
+        {v.vin || '—'}
+      </div>
 
-        {/* Lease provider sub-selector (only when Lease) */}
+      {/* STATE */}
+      <div className="text-xs text-foreground">{v.stateRegistered || '—'}</div>
+
+      {/* OWNERSHIP — value only, no label prefix; sub-selector if Lease */}
+      <div onClick={e => e.stopPropagation()} className="flex items-center gap-1 min-w-0">
+        <Select
+          value={v.ownershipType || ''}
+          onValueChange={(val) => {
+            const next: Partial<Vehicle> = { ownershipType: val as OwnershipType };
+            if (val !== 'Lease') { next.leaseProvider = undefined; next.domicileAddress = undefined; }
+            if (val !== 'External Owner') { next.ownerName = undefined; }
+            onUpdate(next);
+          }}
+        >
+          <SelectTrigger className={`h-7 px-2 text-[11px] rounded border bg-muted/30 border-border w-full min-w-0 justify-between gap-1 [&>svg]:h-3 [&>svg]:w-3 ${ownershipToneClass(v.ownershipType)}`}>
+            <SelectValue placeholder="—" />
+          </SelectTrigger>
+          <SelectContent>
+            {OWNERSHIP_TYPES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+          </SelectContent>
+        </Select>
         {v.ownershipType === 'Lease' && (
-          <div onClick={e => e.stopPropagation()} className="text-xs">
-            <Select value={v.leaseProvider || ''} onValueChange={(val) => onUpdate({ leaseProvider: val })}>
-              <SelectTrigger className="h-6 px-2 text-[11px] rounded-md border w-auto gap-1 [&>svg]:h-3 [&>svg]:w-3 bg-amber-500/5 border-amber-500/20 text-amber-500">
-                <SelectValue placeholder="Provider" />
-              </SelectTrigger>
-              <SelectContent>
-                {leaseProviders.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-        )}
-
-        <span className="text-border">|</span>
-        <span className="text-xs text-muted-foreground">
-          State: <span className="text-foreground font-medium">{v.stateRegistered || '—'}</span>
-        </span>
-
-        <span className="text-border">|</span>
-        {/* Inline status editor */}
-        <div onClick={e => e.stopPropagation()}>
-          <Select value={v.status || ''} onValueChange={(s) => onUpdate({ status: s })}>
-            <SelectTrigger className={`h-6 px-2 text-[11px] rounded-md border w-auto gap-1 [&>svg]:h-3 [&>svg]:w-3 ${statusToneClass(v.status)}`}>
-              <SelectValue placeholder="Set status" />
+          <Select value={v.leaseProvider || ''} onValueChange={(val) => onUpdate({ leaseProvider: val })}>
+            <SelectTrigger className="h-7 px-2 text-[11px] rounded border bg-muted/30 border-border w-[90px] min-w-0 justify-between gap-1 [&>svg]:h-3 [&>svg]:w-3">
+              <SelectValue placeholder="Provider" />
             </SelectTrigger>
             <SelectContent>
-              {statusOptions.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+              {leaseProviders.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
             </SelectContent>
           </Select>
-        </div>
+        )}
+        {v.ownershipType === 'External Owner' && (
+          <Input
+            defaultValue={v.ownerName || ''}
+            onBlur={e => { if (e.target.value !== (v.ownerName || '')) onUpdate({ ownerName: e.target.value || undefined }); }}
+            placeholder="Owner"
+            className="h-7 text-[11px] px-2 w-[100px] min-w-0"
+          />
+        )}
+      </div>
 
-        {/* Spacer + actions */}
-        <div className="ml-auto flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+      {/* NOTES — true inline auto-save textarea */}
+      <div className="min-w-0">
+        <InlineNotes
+          value={v.notes}
+          onSave={(next) => onUpdate({ notes: next || undefined })}
+          placeholder="Add notes…"
+        />
+      </div>
+
+      {/* FILES — thumbnail strip + actions */}
+      <div className="flex items-center justify-between gap-2 min-w-0">
+        <FileStrip
+          files={v.attachments || []}
+          ownerId={v.id}
+          scope="vehicles"
+          onChange={(next) => onUpdate({ attachments: next })}
+          onOpenLightbox={onOpenLightbox}
+        />
+        <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
           <button onClick={onEdit} className="text-muted-foreground hover:text-foreground p-1" title="Edit"><Pencil className="h-3.5 w-3.5" /></button>
           <button onClick={onDelete} className="text-muted-foreground hover:text-destructive p-1" title="Delete"><Trash2 className="h-3.5 w-3.5" /></button>
         </div>
-      </div>
-
-      {/* LINE 2 — Notes preview (muted) */}
-      <div className="mt-1.5 pl-1">
-        <VehicleNotesPreview notes={v.notes} maxLines={2} />
-      </div>
-
-      {/* LINE 3 — Files indicator (minimal) */}
-      <div className="mt-1 pl-1 text-[11px] text-muted-foreground/70">
-        Files: <span className={filesCount > 0 ? 'text-foreground font-medium' : ''}>{filesCount}</span>
       </div>
     </div>
   );
@@ -356,19 +368,23 @@ export default function Companies() {
               </div>
             ) : (
               <div className="surface-1 rounded-lg border border-border overflow-x-auto">
-                {trucks.map(v => (
-                  <VehicleRow
-                    key={v.id}
-                    v={v}
-                    statusOptions={state.dropdowns.vehicleStatuses}
-                    leaseProviders={state.dropdowns.leaseProviders}
-                    onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
-                    onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
-                    onDelete={() => deleteVehicle(v.id)}
-                  />
-                ))}
-                <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
-                  {trucks.length} truck{trucks.length !== 1 ? 's' : ''} total
+                <div className="min-w-[1100px]">
+                  <VehicleHeader />
+                  {trucks.map(v => (
+                    <VehicleRow
+                      key={v.id}
+                      v={v}
+                      statusOptions={state.dropdowns.vehicleStatuses}
+                      leaseProviders={state.dropdowns.leaseProviders}
+                      onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
+                      onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
+                      onDelete={() => deleteVehicle(v.id)}
+                      onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
+                    />
+                  ))}
+                  <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
+                    {trucks.length} truck{trucks.length !== 1 ? 's' : ''} total
+                  </div>
                 </div>
               </div>
             )}
@@ -389,23 +405,27 @@ export default function Companies() {
               </div>
             ) : (
               <div className="surface-1 rounded-lg border border-border overflow-x-auto">
-                {trailers.map(v => {
-                  const linkedTruck = v.linkedTruckId ? state.vehicles.find(t => t.id === v.linkedTruckId) : null;
-                  return (
-                    <VehicleRow
-                      key={v.id}
-                      v={v}
-                      linkedTruck={linkedTruck}
-                      statusOptions={state.dropdowns.vehicleStatuses}
-                      leaseProviders={state.dropdowns.leaseProviders}
-                      onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
-                      onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
-                      onDelete={() => deleteVehicle(v.id)}
-                    />
-                  );
-                })}
-                <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
-                  {trailers.length} trailer{trailers.length !== 1 ? 's' : ''} total
+                <div className="min-w-[1100px]">
+                  <VehicleHeader />
+                  {trailers.map(v => {
+                    const linkedTruck = v.linkedTruckId ? state.vehicles.find(t => t.id === v.linkedTruckId) : null;
+                    return (
+                      <VehicleRow
+                        key={v.id}
+                        v={v}
+                        linkedTruck={linkedTruck}
+                        statusOptions={state.dropdowns.vehicleStatuses}
+                        leaseProviders={state.dropdowns.leaseProviders}
+                        onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
+                        onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
+                        onDelete={() => deleteVehicle(v.id)}
+                        onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
+                      />
+                    );
+                  })}
+                  <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
+                    {trailers.length} trailer{trailers.length !== 1 ? 's' : ''} total
+                  </div>
                 </div>
               </div>
             )}

@@ -2,6 +2,7 @@ export interface CompanyAttachment {
   id: string;
   name: string;
   url: string;
+  storagePath?: string; // when uploaded to Supabase Storage
   type: 'image' | 'video' | 'file';
   description?: string;
   createdAt: string;
@@ -32,6 +33,7 @@ export interface VehicleAttachment {
   id: string;
   name: string;
   url: string;
+  storagePath?: string;
   type: 'image' | 'video' | 'file';
   description?: string;
   createdAt: string;
