@@ -361,7 +361,8 @@ export default function Companies() {
                     key={v.id}
                     v={v}
                     statusOptions={state.dropdowns.vehicleStatuses}
-                    onStatusChange={(s) => updateVehicle({ ...v, status: s })}
+                    leaseProviders={state.dropdowns.leaseProviders}
+                    onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
                     onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
                     onDelete={() => deleteVehicle(v.id)}
                   />
@@ -396,7 +397,8 @@ export default function Companies() {
                       v={v}
                       linkedTruck={linkedTruck}
                       statusOptions={state.dropdowns.vehicleStatuses}
-                      onStatusChange={(s) => updateVehicle({ ...v, status: s })}
+                      leaseProviders={state.dropdowns.leaseProviders}
+                      onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
                       onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
                       onDelete={() => deleteVehicle(v.id)}
                     />
