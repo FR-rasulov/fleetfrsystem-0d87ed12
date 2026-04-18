@@ -11,7 +11,7 @@ import { Paperclip } from 'lucide-react';
 import { v4 as uuid } from 'uuid';
 import type { Company, CompanyAttachment } from '@/types';
 import { AttachmentTile } from './AttachmentTile';
-import { fileToDataUrl, detectFileType } from '@/lib/fileUtils';
+import { uploadFile } from '@/lib/storage';
 
 interface CompanyFormDialogProps {
   open: boolean;
@@ -54,17 +54,24 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
     const files = e.target.files;
     if (!files) return;
     const arr = Array.from(files);
-    const newAttachments: CompanyAttachment[] = await Promise.all(arr.map(async file => {
-      const url = await fileToDataUrl(file);
-      return {
-        id: uuid(),
-        name: file.name,
-        url,
-        type: detectFileType(file),
-        description: pendingCaption || undefined,
-        createdAt: new Date().toISOString(),
-      };
-    }));
+    const ownerId = company?.id || 'new';
+    const newAttachments: CompanyAttachment[] = [];
+    for (const file of arr) {
+      try {
+        const u = await uploadFile('companies', ownerId, file);
+        newAttachments.push({
+          id: uuid(),
+          name: u.name,
+          url: u.url,
+          storagePath: u.path,
+          type: u.type,
+          description: pendingCaption || undefined,
+          createdAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        console.error('Company upload failed', err);
+      }
+    }
     setAttachments(prev => [...prev, ...newAttachments]);
     setPendingCaption('');
     if (fileRef.current) fileRef.current.value = '';
