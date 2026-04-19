@@ -97,7 +97,7 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
     const data = {
       type, unitNumber, companyId, vin: vin || undefined,
       assignedDriver: isTruckType ? (assignedDriver || undefined) : undefined,
-      ownershipType: isTruckType ? (ownershipType || undefined) : undefined,
+      ownershipType: ownershipType || undefined,
       leaseProvider: showLeaseFields ? (leaseProvider || undefined) : undefined,
       domicileAddress: showLeaseFields ? (domicileAddress || undefined) : undefined,
       ownerName: showOwnerName ? (ownerName || undefined) : undefined,
