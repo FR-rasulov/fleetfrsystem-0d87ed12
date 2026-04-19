@@ -592,6 +592,7 @@ export default function Companies() {
 
   // Company List View
   return (
+    <PullToRefresh onRefresh={onRefresh}>
     <div className="max-w-5xl mx-auto animate-fade-in">
       <div className="flex items-center justify-between mb-6">
         <div>
