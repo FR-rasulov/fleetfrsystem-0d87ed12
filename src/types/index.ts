@@ -55,6 +55,12 @@ export interface Vehicle {
   status?: string;              // dynamic vehicle status
   notes?: string;               // free multiline notes
   attachments?: VehicleAttachment[];
+  // Maintenance tracking (oil change)
+  maintenanceEnabled?: boolean;
+  oilType?: string;
+  currentMileage?: number;
+  oilChangeInterval?: number;       // miles between changes
+  lastOilChangeMileage?: number;
 }
 
 export interface WorkflowStatus {

@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { useSearchParams } from 'react-router-dom';
-import { Plus, Building2, Search, ArrowLeft, Trash2, Pencil, FolderOpen } from 'lucide-react';
+import { Plus, Building2, Search, ArrowLeft, Trash2, Pencil, FolderOpen, Wrench, ChevronDown, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CompanyFormDialog } from '@/components/CompanyFormDialog';
@@ -11,8 +11,11 @@ import { Lightbox } from '@/components/Lightbox';
 import { AttachmentTile } from '@/components/AttachmentTile';
 import { NotesPreview } from '@/components/NotesPreview';
 import { NotesEditPopover } from '@/components/NotesEditPopover';
-import { FileStrip } from '@/components/FileStrip';
 import { FilesTab } from '@/components/FilesTab';
+import { VehicleSummaryFooter } from '@/components/VehicleSummaryFooter';
+import { MaintenancePanel, computeMaintenance, remainingTone } from '@/components/MaintenancePanel';
+import { PullToRefresh } from '@/components/PullToRefresh';
+import { useDebounce } from '@/hooks/useDebounce';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useNavigate } from 'react-router-dom';
 import type { Company, Vehicle, OwnershipType } from '@/types';
@@ -64,13 +67,14 @@ function filterVehicles(list: Vehicle[], q: string): Vehicle[] {
 }
 
 // Strict 8-column grid — header + every row identical. Files column REMOVED
-// (files live in dedicated Files tab). Last column = Actions.
-const ROW_GRID = 'grid items-stretch gap-x-0 grid-cols-[70px_150px_140px_150px_60px_220px_minmax(240px,1fr)_70px]';
+// (files live in dedicated Files tab). First col = expand chevron, last = actions.
+const ROW_GRID = 'grid items-stretch gap-x-0 grid-cols-[28px_70px_150px_140px_150px_60px_220px_minmax(220px,1fr)_70px]';
 const CELL = 'px-3 py-2.5 border-r border-border/60 last:border-r-0 min-w-0';
 
 function VehicleHeader() {
   return (
     <div className={`${ROW_GRID} sticky top-0 z-10 bg-muted/40 backdrop-blur border-b border-border text-[10px] uppercase tracking-wider font-medium text-muted-foreground`}>
+      <div className={`${CELL} py-2`} />
       <div className={`${CELL} py-2`}>Unit</div>
       <div className={`${CELL} py-2`}>Driver</div>
       <div className={`${CELL} py-2`}>Status</div>
@@ -98,16 +102,38 @@ function VehicleRow({
     ? (linkedTruck ? `→ ${linkedTruck.unitNumber}` : '—')
     : (v.assignedDriver || '—');
   const [notesOpen, setNotesOpen] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+
+  // Maintenance health pill (compact, only when enabled)
+  const m = v.maintenanceEnabled ? computeMaintenance(v) : null;
+  const tone = m ? remainingTone(m.remaining) : null;
 
   return (
+    <>
     <div className={`${ROW_GRID} group border-b border-border last:border-b-0 hover:bg-accent/20 transition-colors`}>
+      {/* EXPAND */}
+      <div className={`${CELL} flex items-center justify-center`}>
+        <button
+          onClick={() => setExpanded(e => !e)}
+          className="text-muted-foreground hover:text-foreground p-0.5 rounded hover:bg-accent"
+          title={expanded ? 'Collapse' : 'Show maintenance'}
+        >
+          {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+        </button>
+      </div>
+
       {/* UNIT */}
-      <div className={`${CELL} font-mono text-sm font-semibold text-foreground truncate`} title={v.unitNumber}>
-        {v.unitNumber}
+      <div className={`${CELL} font-mono text-sm font-semibold text-foreground truncate flex items-center gap-1.5`} title={v.unitNumber}>
+        <span>{v.unitNumber}</span>
+        {tone && (
+          <span className={`text-[9px] px-1 py-0.5 rounded border ${tone.cls}`} title={`${tone.label} — ${m!.remaining.toLocaleString()} mi remaining`}>
+            <Wrench className="h-2.5 w-2.5 inline" />
+          </span>
+        )}
       </div>
 
       {/* DRIVER */}
-      <div className={`${CELL} text-xs font-medium text-foreground truncate`} title={driverDisplay}>
+      <div className={`${CELL} text-xs font-medium text-foreground truncate flex items-center`} title={driverDisplay}>
         {driverDisplay}
       </div>
 
@@ -124,12 +150,12 @@ function VehicleRow({
       </div>
 
       {/* VIN */}
-      <div className={`${CELL} text-xs font-mono text-muted-foreground truncate`} title={v.vin}>
+      <div className={`${CELL} text-xs font-mono text-muted-foreground truncate flex items-center`} title={v.vin}>
         {v.vin || '—'}
       </div>
 
       {/* STATE */}
-      <div className={`${CELL} text-xs text-muted-foreground`}>{v.stateRegistered || '—'}</div>
+      <div className={`${CELL} text-xs text-muted-foreground flex items-center`}>{v.stateRegistered || '—'}</div>
 
       {/* OWNERSHIP — stacked vertically: type → provider → domicile, or owner name */}
       <div className={CELL} onClick={e => e.stopPropagation()}>
@@ -205,6 +231,13 @@ function VehicleRow({
         <button onClick={onDelete} className="text-muted-foreground hover:text-destructive p-1 opacity-0 group-hover:opacity-100 transition-opacity" title="Delete"><Trash2 className="h-3.5 w-3.5" /></button>
       </div>
     </div>
+
+    {expanded && (
+      <div className="border-b border-border bg-muted/10 p-4">
+        <MaintenancePanel vehicle={v} onUpdate={onUpdate} />
+      </div>
+    )}
+    </>
   );
 }
 
@@ -220,8 +253,14 @@ export default function Companies() {
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [lightbox, setLightbox] = useState<{ url: string; type: 'image' | 'video'; name?: string } | null>(null);
-  const [vehicleSearch, setVehicleSearch] = useState('');
-  const [filesSearch, setFilesSearch] = useState('');
+  const [vehicleSearchInput, setVehicleSearchInput] = useState('');
+  const vehicleSearch = useDebounce(vehicleSearchInput, 300);
+  const [filesSearchInput, setFilesSearchInput] = useState('');
+  const filesSearch = useDebounce(filesSearchInput, 300);
+
+  // Pull-to-refresh — visual gesture (data lives in localStorage so refresh
+  // is effectively a re-render; will become a real Supabase refetch later).
+  const onRefresh = async () => { await new Promise(r => setTimeout(r, 350)); };
 
   // Sync ?company=ID with selection
   useEffect(() => {
@@ -271,6 +310,7 @@ export default function Companies() {
     };
 
     return (
+      <PullToRefresh onRefresh={onRefresh}>
       <div className="max-w-6xl mx-auto animate-fade-in">
         {lightbox && <Lightbox url={lightbox.url} type={lightbox.type} name={lightbox.name} onClose={() => setLightbox(null)} />}
 
@@ -397,10 +437,9 @@ export default function Companies() {
               <div className="relative flex-1">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
-                  placeholder="Search trucks — Unit, Driver, VIN, Notes…  (Enter)"
-                  defaultValue={vehicleSearch}
-                  onKeyDown={e => { if (e.key === 'Enter') setVehicleSearch((e.target as HTMLInputElement).value); }}
-                  onBlur={e => setVehicleSearch(e.target.value)}
+                  placeholder="Search trucks — Unit, Driver, VIN, Notes, files…"
+                  value={vehicleSearchInput}
+                  onChange={e => setVehicleSearchInput(e.target.value)}
                   className="pl-8 h-8 text-xs"
                 />
               </div>
@@ -427,9 +466,7 @@ export default function Companies() {
                       onDelete={() => deleteVehicle(v.id)}
                     />
                   ))}
-                  <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
-                    {filterVehicles(trucks, vehicleSearch).length} of {trucks.length} truck{trucks.length !== 1 ? 's' : ''}
-                  </div>
+                  <VehicleSummaryFooter list={filterVehicles(trucks, vehicleSearch)} label="trucks" />
                 </div>
               </div>
             )}
@@ -443,10 +480,9 @@ export default function Companies() {
               <div className="relative flex-1">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
-                  placeholder="Search trailers — Unit, VIN, Notes…  (Enter)"
-                  defaultValue={vehicleSearch}
-                  onKeyDown={e => { if (e.key === 'Enter') setVehicleSearch((e.target as HTMLInputElement).value); }}
-                  onBlur={e => setVehicleSearch(e.target.value)}
+                  placeholder="Search trailers — Unit, VIN, Notes, files…"
+                  value={vehicleSearchInput}
+                  onChange={e => setVehicleSearchInput(e.target.value)}
                   className="pl-8 h-8 text-xs"
                 />
               </div>
@@ -477,9 +513,7 @@ export default function Companies() {
                       />
                     );
                   })}
-                  <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
-                    {filterVehicles(trailers, vehicleSearch).length} of {trailers.length} trailer{trailers.length !== 1 ? 's' : ''}
-                  </div>
+                  <VehicleSummaryFooter list={filterVehicles(trailers, vehicleSearch)} label="trailers" />
                 </div>
               </div>
             )}
@@ -492,10 +526,9 @@ export default function Companies() {
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
-                placeholder="Search files — name, description, unit, driver…  (Enter)"
-                defaultValue={filesSearch}
-                onKeyDown={e => { if (e.key === 'Enter') setFilesSearch((e.target as HTMLInputElement).value); }}
-                onBlur={e => setFilesSearch(e.target.value)}
+                placeholder="Search files — name, description, unit, driver…"
+                value={filesSearchInput}
+                onChange={e => setFilesSearchInput(e.target.value)}
                 className="pl-8 h-8 text-xs"
               />
             </div>
@@ -553,11 +586,13 @@ export default function Companies() {
           defaultType={showVehicle?.defaultType}
         />
       </div>
+      </PullToRefresh>
     );
   }
 
   // Company List View
   return (
+    <PullToRefresh onRefresh={onRefresh}>
     <div className="max-w-5xl mx-auto animate-fade-in">
       <div className="flex items-center justify-between mb-6">
         <div>
@@ -612,5 +647,6 @@ export default function Companies() {
 
       <CompanyFormDialog open={showCreate || !!editCompany} onOpenChange={(v) => { setShowCreate(false); if (!v) setEditCompany(null); }} company={editCompany} />
     </div>
+    </PullToRefresh>
   );
 }

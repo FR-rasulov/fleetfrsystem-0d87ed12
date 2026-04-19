@@ -1,5 +1,8 @@
-// Convert a File to a persistent data URL (base64). LEGACY only — used by older
-// flows. New uploads MUST go through Supabase Storage (lib/storage.ts).
+// File-handling utilities. ALL new uploads go through Supabase Storage
+// (lib/storage.ts) which returns permanent public https URLs. These helpers
+// distinguish those modern URLs from legacy data:/blob: URLs that older
+// records may still hold, and route opening/downloading correctly.
+
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -26,14 +29,13 @@ export function isLegacyUrl(url: string): boolean {
 }
 
 /**
- * Open a file in a new tab. Only works reliably for HTTP(S) URLs.
- * For legacy data:/blob: URLs (which browsers now block in many contexts),
- * we fall back to a forced download so the user can still access the file.
+ * Open a file URL in a new tab. For http(s) Supabase URLs this is a clean
+ * window.open — no download attribute, no transformation. For legacy
+ * data:/blob: URLs (blocked by modern browsers) we fall back to a forced
+ * download so the user can still access the file.
  */
 export function openInNewTab(url: string, filename?: string) {
   if (isLegacyUrl(url)) {
-    // data: and blob: URLs are blocked in modern browsers when navigated to
-    // top-level. Force a download instead so the file isn't lost.
     triggerDownload(url, filename || 'file');
     return;
   }
@@ -45,9 +47,8 @@ export function openInNewTab(url: string, filename?: string) {
 }
 
 /**
- * Force a real download for any URL (Supabase public, data:, blob:).
- * Fetches as blob and uses an object URL so the browser triggers the
- * download dialog instead of navigating away.
+ * Force a real download. Fetches as blob and uses an object URL so the
+ * browser triggers the download dialog instead of navigating away.
  */
 export async function triggerDownload(url: string, filename: string) {
   try {
