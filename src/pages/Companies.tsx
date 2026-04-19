@@ -49,6 +49,20 @@ function PaymentBadge({ method }: { method: string }) {
   );
 }
 
+// Search a vehicle list by Unit, VIN, Driver, Notes, file name/description.
+function filterVehicles(list: Vehicle[], q: string): Vehicle[] {
+  const query = q.trim().toLowerCase();
+  if (!query) return list;
+  return list.filter(v => {
+    const hay = [
+      v.unitNumber, v.vin, v.assignedDriver, v.notes,
+      v.ownershipType, v.leaseProvider, v.ownerName, v.stateRegistered, v.status,
+      ...(v.attachments || []).flatMap(a => [a.name, a.description || '']),
+    ].filter(Boolean).join(' ').toLowerCase();
+    return hay.includes(query);
+  });
+}
+
 // Strict 8-column grid — header + every row identical. Files column REMOVED
 // (files live in dedicated Files tab). Last column = Actions.
 const ROW_GRID = 'grid items-stretch gap-x-0 grid-cols-[70px_150px_140px_150px_60px_220px_minmax(240px,1fr)_70px]';
