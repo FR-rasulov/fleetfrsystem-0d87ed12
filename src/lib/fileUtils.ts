@@ -1,6 +1,5 @@
-// Convert a File to a persistent data URL (base64) so it survives page reload.
-// blob: URLs from URL.createObjectURL are revoked when the page unloads, breaking
-// preview/download for PDFs and images. Data URLs persist in localStorage with state.
+// Convert a File to a persistent data URL (base64). Used as a fallback only
+// — primary path is Supabase Storage via lib/storage.ts.
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -16,24 +15,38 @@ export function detectFileType(file: File): 'image' | 'video' | 'file' {
   return 'file';
 }
 
-// Open a file in a new tab. For data URLs (PDF/docs), this works reliably
-// because the browser keeps the data URL alive in the new tab.
-export function openInNewTab(url: string, filename?: string) {
-  const win = window.open();
-  if (!win) {
-    // popup blocked — fall back to direct navigation
-    window.location.href = url;
-    return;
-  }
-  // For data URLs, embed in an iframe so the browser handles the mime type
-  if (url.startsWith('data:application/pdf')) {
-    win.document.title = filename || 'Document';
-    win.document.body.style.margin = '0';
-    const iframe = win.document.createElement('iframe');
-    iframe.src = url;
-    iframe.style.cssText = 'border:0;width:100vw;height:100vh;';
-    win.document.body.appendChild(iframe);
-  } else {
-    win.location.href = url;
+// Open a file in a new tab using the raw URL — works for Supabase public URLs
+// and data URLs alike. No iframe wrappers (those break sandboxed origins).
+export function openInNewTab(url: string, _filename?: string) {
+  window.open(url, '_blank', 'noopener,noreferrer');
+}
+
+/**
+ * Force a real download for any URL (Supabase public, data:, blob:).
+ * Fetches as blob and uses an object URL so the browser triggers the
+ * download dialog instead of navigating away.
+ */
+export async function triggerDownload(url: string, filename: string) {
+  try {
+    const res = await fetch(url, { mode: 'cors' });
+    const blob = await res.blob();
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = filename || 'download';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  } catch {
+    // Fallback: plain anchor download attribute
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'download';
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 }

@@ -4,17 +4,20 @@ import { useState, useRef, useMemo, useCallback, useEffect, Fragment } from 'rea
 import { format } from 'date-fns';
 import {
   ArrowLeft, Send, DollarSign, Paperclip, Trash2, MapPin, Reply, Pencil,
-  Check, X, Phone, StickyNote, Pin, Search, ExternalLink, Image as ImageIcon, AlertTriangle
+  Check, X, Phone, StickyNote, Pin, Search, Image as ImageIcon, AlertTriangle
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { MessageMenu } from '@/components/MessageMenu';
 import type { ActivityLogEntry } from '@/types';
 import { fileToDataUrl } from '@/lib/fileUtils';
 
-/* ── Linkify: auto-detect URLs and phone numbers ── */
+/* ── Linkify: raw <a> anchors only — no inline-flex wrapper, no icon overlay,
+      no URL transformation. This guarantees the full original URL is the
+      href and the link text, so Google Maps / external sites open cleanly. ── */
 function Linkify({ children }: { children: string }) {
   const urlRegex = /(https?:\/\/[^\s]+)/g;
   const phoneRegex = /(\+?1?[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4})/g;
@@ -26,21 +29,25 @@ function Linkify({ children }: { children: string }) {
   let key = 0;
 
   while ((match = combined.exec(children)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push(children.slice(lastIndex, match.index));
-    }
+    if (match.index > lastIndex) parts.push(children.slice(lastIndex, match.index));
     const text = match[0];
     if (match[1]) {
       parts.push(
-        <a key={key++} href={text} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-0.5">
-          {text}<ExternalLink className="h-3 w-3 inline shrink-0" />
+        <a
+          key={key++}
+          href={text}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary hover:underline break-all"
+        >
+          {text}
         </a>
       );
     } else {
       const digits = text.replace(/\D/g, '');
       parts.push(
-        <a key={key++} href={`tel:${digits}`} className="text-primary hover:underline inline-flex items-center gap-0.5">
-          {text}<Phone className="h-3 w-3 inline shrink-0" />
+        <a key={key++} href={`tel:${digits}`} className="text-primary hover:underline">
+          {text}
         </a>
       );
     }
@@ -192,140 +199,146 @@ function TimelineMessage({
     );
   }
 
+  const copyText = () => {
+    let text = log.message;
+    if (isAttachment && log.caption) text = log.caption;
+    if (isServiceStop && log.metadata) {
+      text = [log.metadata.shopName, log.metadata.address, log.metadata.phone, log.metadata.note]
+        .filter(Boolean).join('\n');
+    }
+    navigator.clipboard?.writeText(text).catch(() => {});
+  };
+
   return (
-    <div id={`msg-${log.id}`} className={`group relative px-3 py-2 rounded-lg transition-colors hover:bg-accent/30 ${log.pinned ? 'ring-1 ring-primary/20 bg-primary/5' : ''}`}>
-      {/* Reply reference */}
-      {replyTo && (
-        <button
-          onClick={() => onScrollTo(replyTo.id)}
-          className="flex items-center gap-1.5 text-[11px] text-muted-foreground mb-1.5 hover:text-foreground transition-colors"
-        >
-          <Reply className="h-3 w-3 rotate-180" />
-          <span className="truncate max-w-[300px] border-l-2 border-primary/30 pl-1.5">
-            {replyTo.message.slice(0, 80)}{replyTo.message.length > 80 ? '…' : ''}
-          </span>
-        </button>
-      )}
+    <MessageMenu
+      onReply={() => onReply(log.id)}
+      onPin={() => onPin(log.id)}
+      onEdit={(isNote || (isAttachment && log.caption)) ? () => { setEditDraft(isNote ? log.message : (log.caption || '')); setEditing(true); } : undefined}
+      onCopy={copyText}
+      onDelete={!isSystem ? () => setShowConfirmDelete(true) : undefined}
+      pinned={log.pinned}
+      canEdit={isNote || (isAttachment && !!log.caption)}
+      canDelete={!isSystem}
+    >
+      <div
+        id={`msg-${log.id}`}
+        className={`group relative px-3 py-2 rounded-lg transition-colors hover:bg-accent/30 max-w-[70%] [overflow-wrap:anywhere] [word-break:break-word] ${log.pinned ? 'ring-1 ring-primary/20 bg-primary/5' : ''}`}
+      >
+        {/* Reply reference */}
+        {replyTo && (
+          <button
+            onClick={() => onScrollTo(replyTo.id)}
+            className="flex items-center gap-1.5 text-[11px] text-muted-foreground mb-1.5 hover:text-foreground transition-colors"
+          >
+            <Reply className="h-3 w-3 rotate-180" />
+            <span className="truncate max-w-[300px] border-l-2 border-primary/30 pl-1.5">
+              {replyTo.message.slice(0, 80)}{replyTo.message.length > 80 ? '…' : ''}
+            </span>
+          </button>
+        )}
 
-      {/* Pin badge */}
-      {log.pinned && (
-        <div className="flex items-center gap-1 text-[10px] text-primary/70 mb-1">
-          <Pin className="h-2.5 w-2.5" /> Pinned
-        </div>
-      )}
+        {/* Pin badge */}
+        {log.pinned && (
+          <div className="flex items-center gap-1 text-[10px] text-primary/70 mb-1">
+            <Pin className="h-2.5 w-2.5" /> Pinned
+          </div>
+        )}
 
-      {/* Content by type */}
-      {isNote && (
-        <div>
-          {editing ? (
-            <div className="space-y-2">
-              <Textarea value={editDraft} onChange={e => setEditDraft(e.target.value)} className="min-h-[60px] text-sm" autoFocus />
-              <div className="flex gap-1">
-                <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-6 text-xs">Cancel</Button>
-                <Button size="sm" onClick={handleSaveEdit} className="h-6 text-xs">Save</Button>
+        {/* Content by type */}
+        {isNote && (
+          <div>
+            {editing ? (
+              <div className="space-y-2">
+                <Textarea value={editDraft} onChange={e => setEditDraft(e.target.value)} className="min-h-[60px] text-sm" autoFocus />
+                <div className="flex gap-1">
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-6 text-xs">Cancel</Button>
+                  <Button size="sm" onClick={handleSaveEdit} className="h-6 text-xs">Save</Button>
+                </div>
               </div>
-            </div>
-          ) : (
-            <p className="text-sm leading-relaxed whitespace-pre-wrap">{highlightMatch(log.message)}</p>
-          )}
-          {log.editedAt && !editing && <span className="text-[10px] text-muted-foreground/50 ml-1">(edited)</span>}
-        </div>
-      )}
+            ) : (
+              <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{highlightMatch(log.message)}</p>
+            )}
+            {log.editedAt && !editing && <span className="text-[10px] text-muted-foreground/50 ml-1">(edited)</span>}
+          </div>
+        )}
 
-      {isAttachment && (
-        <div>
-          {att ? (
-            <div className="space-y-1.5">
-              <div
-                className="rounded-lg border border-border overflow-hidden cursor-pointer max-w-[320px] hover:border-primary/30 transition-colors"
-                onClick={() => onOpenLightbox(att.url, att.type)}
-              >
-                {att.type === 'image' ? (
-                  <img src={att.url} alt={att.name} className="w-full max-h-[240px] object-cover" />
+        {isAttachment && (
+          <div>
+            {att ? (
+              <div className="space-y-1.5">
+                <div
+                  className="rounded-lg border border-border overflow-hidden cursor-pointer max-w-[320px] hover:border-primary/30 transition-colors"
+                  onClick={() => onOpenLightbox(att.url, att.type)}
+                >
+                  {att.type === 'image' ? (
+                    <img src={att.url} alt={att.name} className="w-full max-h-[240px] object-cover" />
+                  ) : (
+                    <video src={att.url} className="w-full max-h-[240px] object-cover" />
+                  )}
+                </div>
+                {log.caption ? (
+                  editing ? (
+                    <div className="space-y-2">
+                      <Input value={editDraft} onChange={e => setEditDraft(e.target.value)} className="h-7 text-sm" autoFocus />
+                      <div className="flex gap-1">
+                        <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-6 text-xs">Cancel</Button>
+                        <Button size="sm" onClick={() => { onUpdate({ ...log, caption: editDraft.trim() }); setEditing(false); }} className="h-6 text-xs">Save</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{highlightMatch(log.caption)}{log.editedAt && <span className="text-[10px] text-muted-foreground/50 ml-1">(edited)</span>}</p>
+                  )
                 ) : (
-                  <video src={att.url} className="w-full max-h-[240px] object-cover" />
+                  <p className="text-xs text-muted-foreground/60 flex items-center gap-1"><ImageIcon className="h-3 w-3" />{att.name}</p>
                 )}
               </div>
-              {log.caption ? (
-                editing ? (
-                  <div className="space-y-2">
-                    <Input value={editDraft} onChange={e => setEditDraft(e.target.value)} className="h-7 text-sm" autoFocus />
-                    <div className="flex gap-1">
-                      <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-6 text-xs">Cancel</Button>
-                      <Button size="sm" onClick={() => { onUpdate({ ...log, caption: editDraft.trim() }); setEditing(false); }} className="h-6 text-xs">Save</Button>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs text-muted-foreground">{highlightMatch(log.caption)}{log.editedAt && <span className="text-[10px] text-muted-foreground/50 ml-1">(edited)</span>}</p>
-                )
-              ) : (
-                <p className="text-xs text-muted-foreground/60 flex items-center gap-1"><ImageIcon className="h-3 w-3" />{att.name}</p>
-              )}
+            ) : (
+              <p className="text-xs text-muted-foreground italic">{highlightMatch(log.message)}</p>
+            )}
+          </div>
+        )}
+
+        {isPayment && (
+          <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 max-w-[280px]">
+            <div className="flex items-center gap-2 mb-0.5">
+              <DollarSign className="h-3.5 w-3.5 text-emerald-500" />
+              <span className="text-xs font-medium text-emerald-500/80 uppercase tracking-wider">Payment</span>
             </div>
-          ) : (
-            <p className="text-xs text-muted-foreground italic">{highlightMatch(log.message)}</p>
-          )}
-        </div>
-      )}
-
-      {isPayment && (
-        <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 max-w-[280px]">
-          <div className="flex items-center gap-2 mb-0.5">
-            <DollarSign className="h-3.5 w-3.5 text-emerald-500" />
-            <span className="text-xs font-medium text-emerald-500/80 uppercase tracking-wider">Payment</span>
+            <p className="text-sm">{highlightMatch(log.message)}</p>
           </div>
-          <p className="text-sm">{highlightMatch(log.message)}</p>
-        </div>
-      )}
+        )}
 
-      {isServiceStop && log.metadata && (
-        <div className="rounded-lg border border-violet-500/20 bg-violet-500/5 px-3 py-2 max-w-[320px] space-y-1">
-          <div className="flex items-center gap-2">
-            <MapPin className="h-3.5 w-3.5 text-violet-500" />
-            <span className="text-sm font-medium">{highlightMatch(log.metadata.shopName || '')}</span>
-          </div>
-          <p className="text-xs text-muted-foreground pl-5">
-            <Linkify>{log.metadata.address || ''}</Linkify>
-          </p>
-          {log.metadata.phone && (
-            <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1">
-              <Phone className="h-3 w-3" />
-              <Linkify>{log.metadata.phone}</Linkify>
+        {isServiceStop && log.metadata && (
+          <div className="rounded-lg border border-violet-500/20 bg-violet-500/5 px-3 py-2 max-w-[320px] space-y-1 [overflow-wrap:anywhere]">
+            <div className="flex items-center gap-2">
+              <MapPin className="h-3.5 w-3.5 text-violet-500" />
+              <span className="text-sm font-medium">{highlightMatch(log.metadata.shopName || '')}</span>
+            </div>
+            <p className="text-xs text-muted-foreground pl-5">
+              <Linkify>{log.metadata.address || ''}</Linkify>
             </p>
-          )}
-          {log.metadata.note && (
-            <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1"><StickyNote className="h-3 w-3" />{highlightMatch(log.metadata.note)}</p>
-          )}
-        </div>
-      )}
+            {log.metadata.phone && (
+              <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1">
+                <Phone className="h-3 w-3" />
+                <Linkify>{log.metadata.phone}</Linkify>
+              </p>
+            )}
+            {log.metadata.note && (
+              <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1"><StickyNote className="h-3 w-3" />{highlightMatch(log.metadata.note)}</p>
+            )}
+          </div>
+        )}
 
-      {/* Footer: time + actions */}
-      <div className="flex items-center gap-1.5 mt-1">
-        <span className="text-[11px] text-muted-foreground/60">{format(new Date(log.createdAt), 'MMM d, h:mm a')}</span>
-        <div className="opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 ml-1">
-          <button onClick={() => onReply(log.id)} className="p-0.5 text-muted-foreground hover:text-foreground transition-colors" title="Reply">
-            <Reply className="h-3 w-3" />
-          </button>
-          <button onClick={() => onPin(log.id)} className={`p-0.5 transition-colors ${log.pinned ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`} title={log.pinned ? 'Unpin' : 'Pin'}>
-            <Pin className="h-3 w-3" />
-          </button>
-          {(isNote || (isAttachment && log.caption)) && (
-            <button onClick={() => { setEditDraft(isNote ? log.message : (log.caption || '')); setEditing(true); }} className="p-0.5 text-muted-foreground hover:text-foreground transition-colors" title="Edit">
-              <Pencil className="h-3 w-3" />
-            </button>
-          )}
-          {!isSystem && (
-            <button onClick={() => setShowConfirmDelete(true)} className="p-0.5 text-muted-foreground hover:text-destructive transition-colors" title="Delete">
-              <Trash2 className="h-3 w-3" />
-            </button>
-          )}
+        {/* Footer: time only — full actions live in the right-click / long-press menu */}
+        <div className="flex items-center gap-1.5 mt-1">
+          <span className="text-[11px] text-muted-foreground/60">{format(new Date(log.createdAt), 'MMM d, h:mm a')}</span>
         </div>
+
+        {showConfirmDelete && (
+          <ConfirmDelete onConfirm={() => { onDelete(log.id); setShowConfirmDelete(false); }} onCancel={() => setShowConfirmDelete(false)} />
+        )}
       </div>
-
-      {showConfirmDelete && (
-        <ConfirmDelete onConfirm={() => { onDelete(log.id); setShowConfirmDelete(false); }} onCancel={() => setShowConfirmDelete(false)} />
-      )}
-    </div>
+    </MessageMenu>
   );
 }
 
@@ -354,8 +367,35 @@ export default function CaseDetail() {
   const [lightbox, setLightbox] = useState<{ url: string; type: 'image' | 'video' } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
+  const wasNearBottomRef = useRef(true);
 
   const caseData = state.cases.find(c => c.id === id);
+  const logsForAutoScroll = state.activityLog.filter(l => l.caseId === id);
+
+  // Track scroll position so we know if user is near bottom BEFORE new messages arrive
+  useEffect(() => {
+    const el = timelineRef.current;
+    if (!el) return;
+    const onScroll = () => {
+      const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+      wasNearBottomRef.current = distance < 100;
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Auto-scroll to newest message ONLY if user was already near bottom
+  useEffect(() => {
+    const el = timelineRef.current;
+    if (!el) return;
+    if (wasNearBottomRef.current) {
+      // Defer to after paint so layout includes the new message
+      requestAnimationFrame(() => {
+        el.scrollTop = el.scrollHeight;
+      });
+    }
+  }, [logsForAutoScroll.length]);
+
   if (!caseData) return <div className="p-8 text-center text-muted-foreground">Case not found</div>;
 
   const company = state.companies.find(c => c.id === caseData.companyId);

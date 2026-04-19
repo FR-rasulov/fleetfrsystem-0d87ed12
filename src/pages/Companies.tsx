@@ -9,14 +9,16 @@ import { VehicleFormDialog } from '@/components/VehicleFormDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Lightbox } from '@/components/Lightbox';
 import { AttachmentTile } from '@/components/AttachmentTile';
-import { InlineNotes } from '@/components/InlineNotes';
+import { NotesPreview } from '@/components/NotesPreview';
+import { NotesEditPopover } from '@/components/NotesEditPopover';
 import { FileStrip } from '@/components/FileStrip';
+import { FilesTab } from '@/components/FilesTab';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useNavigate } from 'react-router-dom';
 import type { Company, Vehicle, OwnershipType } from '@/types';
 import { OWNERSHIP_TYPES } from '@/types';
 
-type TabKey = 'overview' | 'trucks' | 'trailers' | 'cases';
+type TabKey = 'overview' | 'trucks' | 'trailers' | 'files' | 'cases';
 
 // Subtle, professional color mapping for vehicle status (HSL semantic).
 function statusToneClass(status?: string): string {
@@ -48,11 +50,12 @@ function PaymentBadge({ method }: { method: string }) {
 }
 
 // Strict 8-column grid template — keep header + every row identical.
-const ROW_GRID = 'grid items-center gap-x-3 px-4 py-2 grid-cols-[60px_140px_130px_140px_50px_180px_minmax(220px,1fr)_minmax(180px,auto)]';
+// FILES column is intentionally narrow now (only [thumb] +N + add).
+const ROW_GRID = 'grid items-start gap-x-3 px-4 py-2 grid-cols-[60px_140px_130px_140px_50px_180px_minmax(220px,1fr)_120px]';
 
 function VehicleHeader() {
   return (
-    <div className={`${ROW_GRID} sticky top-0 z-10 bg-muted/40 backdrop-blur border-b border-border text-[10px] uppercase tracking-wider font-medium text-muted-foreground py-2`}>
+    <div className={`${ROW_GRID} sticky top-0 z-10 bg-muted/40 backdrop-blur border-b border-border text-[10px] uppercase tracking-wider font-medium text-muted-foreground py-2 items-center`}>
       <div>Unit</div>
       <div>Driver</div>
       <div>Status</div>
@@ -80,21 +83,22 @@ function VehicleRow({
   const driverDisplay = v.type === 'Trailer'
     ? (linkedTruck ? `→ ${linkedTruck.unitNumber}` : '—')
     : (v.assignedDriver || '—');
+  const [notesOpen, setNotesOpen] = useState(false);
 
   return (
     <div className={`${ROW_GRID} group border-b border-border last:border-b-0 hover:bg-accent/20 transition-colors`}>
-      {/* UNIT — primary */}
-      <div className="font-mono text-sm font-semibold text-foreground truncate" title={v.unitNumber}>
+      {/* UNIT — primary, bold */}
+      <div className="font-mono text-sm font-semibold text-foreground truncate pt-1" title={v.unitNumber}>
         {v.unitNumber}
       </div>
 
-      {/* DRIVER */}
-      <div className="text-xs text-foreground truncate" title={driverDisplay}>
+      {/* DRIVER — semi-bold */}
+      <div className="text-xs font-medium text-foreground truncate pt-1" title={driverDisplay}>
         {driverDisplay}
       </div>
 
       {/* STATUS — minimal inline dropdown */}
-      <div onClick={e => e.stopPropagation()}>
+      <div onClick={e => e.stopPropagation()} className="pt-0.5">
         <Select value={v.status || ''} onValueChange={(s) => onUpdate({ status: s })}>
           <SelectTrigger className={`h-7 px-2 text-[11px] rounded border w-full justify-between gap-1 [&>svg]:h-3 [&>svg]:w-3 ${statusToneClass(v.status)}`}>
             <SelectValue placeholder="Set status" />
@@ -105,16 +109,16 @@ function VehicleRow({
         </Select>
       </div>
 
-      {/* VIN */}
-      <div className="text-xs font-mono text-muted-foreground truncate" title={v.vin}>
+      {/* VIN — muted secondary */}
+      <div className="text-xs font-mono text-muted-foreground truncate pt-1" title={v.vin}>
         {v.vin || '—'}
       </div>
 
-      {/* STATE */}
-      <div className="text-xs text-foreground">{v.stateRegistered || '—'}</div>
+      {/* STATE — muted secondary */}
+      <div className="text-xs text-muted-foreground pt-1">{v.stateRegistered || '—'}</div>
 
-      {/* OWNERSHIP — value only, no label prefix; sub-selector if Lease */}
-      <div onClick={e => e.stopPropagation()} className="flex items-center gap-1 min-w-0">
+      {/* OWNERSHIP — value only, no label prefix; sub-selector if Lease/External */}
+      <div onClick={e => e.stopPropagation()} className="flex items-center gap-1 min-w-0 pt-0.5">
         <Select
           value={v.ownershipType || ''}
           onValueChange={(val) => {
@@ -151,17 +155,24 @@ function VehicleRow({
         )}
       </div>
 
-      {/* NOTES — true inline auto-save textarea */}
-      <div className="min-w-0">
-        <InlineNotes
+      {/* NOTES — preview + popover editor (no textarea inside row) */}
+      <div className="min-w-0 pt-0.5">
+        <NotesEditPopover
+          open={notesOpen}
+          onOpenChange={setNotesOpen}
           value={v.notes}
           onSave={(next) => onUpdate({ notes: next || undefined })}
-          placeholder="Add notes…"
+          title={`Notes — Unit ${v.unitNumber}`}
+          anchor={
+            <span>
+              <NotesPreview notes={v.notes} maxLines={5} onEdit={() => setNotesOpen(true)} />
+            </span>
+          }
         />
       </div>
 
-      {/* FILES — thumbnail strip + actions */}
-      <div className="flex items-center justify-between gap-2 min-w-0">
+      {/* FILES — slim: first thumb + count + add (full management in Files tab) */}
+      <div className="flex items-center justify-between gap-1 min-w-0 pt-0.5">
         <FileStrip
           files={v.attachments || []}
           ownerId={v.id}
@@ -210,10 +221,12 @@ export default function Companies() {
     const trailers = vehicles.filter(v => v.type === 'Trailer');
     const cases = state.cases.filter(c => c.companyId === selectedCompany.id);
 
+    const fileCount = vehicles.reduce((n, v) => n + ((v.attachments || []).length), 0);
     const tabs: { key: TabKey; label: string; count?: number }[] = [
       { key: 'overview', label: 'Overview' },
       { key: 'trucks', label: 'Trucks', count: trucks.length },
       { key: 'trailers', label: 'Trailers', count: trailers.length },
+      { key: 'files', label: 'Files', count: fileCount },
       { key: 'cases', label: 'Cases', count: cases.length },
     ];
 
@@ -430,6 +443,14 @@ export default function Companies() {
               </div>
             )}
           </div>
+        )}
+
+        {/* FILES */}
+        {activeTab === 'files' && (
+          <FilesTab
+            companyId={selectedCompany.id}
+            onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
+          />
         )}
 
         {/* CASES */}
