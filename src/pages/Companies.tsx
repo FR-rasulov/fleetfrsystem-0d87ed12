@@ -263,10 +263,10 @@ export default function Companies() {
         attachments: (selectedCompany.attachments || []).filter(a => a.id !== id),
       });
     };
-    const replaceCompanyAttachment = (id: string, f: { name: string; url: string; type: 'image' | 'video' | 'file' }) => {
+    const replaceCompanyAttachment = (id: string, f: { name: string; url: string; type: 'image' | 'video' | 'file'; storagePath?: string }) => {
       updateCompany({
         ...selectedCompany,
-        attachments: (selectedCompany.attachments || []).map(a => a.id === id ? { ...a, name: f.name, url: f.url, type: f.type } : a),
+        attachments: (selectedCompany.attachments || []).map(a => a.id === id ? { ...a, name: f.name, url: f.url, type: f.type, storagePath: f.storagePath } : a),
       });
     };
 
