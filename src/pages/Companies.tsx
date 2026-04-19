@@ -376,6 +376,8 @@ export default function Companies() {
                     <AttachmentTile
                       key={att.id}
                       attachment={att}
+                      scope="companies"
+                      ownerId={selectedCompany.id}
                       onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
                       onRename={renameCompanyAttachment}
                       onDelete={deleteCompanyAttachment}
