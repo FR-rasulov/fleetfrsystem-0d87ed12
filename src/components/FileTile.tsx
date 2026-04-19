@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { FileText, Play, Download, Pencil, RefreshCw, Trash2, ExternalLink, Check, X } from 'lucide-react';
-import { openInNewTab, triggerDownload } from '@/lib/fileUtils';
+import { openInNewTab, triggerDownload, isLegacyUrl } from '@/lib/fileUtils';
 import { uploadFile } from '@/lib/storage';
 import type { VehicleAttachment } from '@/types';
 
@@ -21,11 +21,12 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
   const [editing, setEditing] = useState<'name' | 'desc' | null>(null);
   const [draft, setDraft] = useState('');
   const replaceRef = useRef<HTMLInputElement>(null);
+  const legacy = isLegacyUrl(file.url);
 
   const open = () => {
+    if (legacy) { triggerDownload(file.url, file.name); return; }
     if (file.type === 'image' || file.type === 'video') onOpenLightbox(file.url, file.type, file.name);
-    else if (/\.pdf$/i.test(file.name) || file.url.includes('pdf')) openInNewTab(file.url, file.name);
-    else triggerDownload(file.url, file.name);
+    else openInNewTab(file.url, file.name);
   };
 
   const ext = (file.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 5);

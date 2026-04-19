@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { FileText, Play, Plus } from 'lucide-react';
-import { openInNewTab } from '@/lib/fileUtils';
+import { openInNewTab, triggerDownload, isLegacyUrl } from '@/lib/fileUtils';
 import { uploadFile } from '@/lib/storage';
 import type { VehicleAttachment } from '@/types';
 
@@ -48,6 +48,7 @@ export function FileStrip({ files, ownerId, scope, onChange, onOpenLightbox }: F
 
   const openFirst = () => {
     if (!first) return;
+    if (isLegacyUrl(first.url)) { triggerDownload(first.url, first.name); return; }
     if (first.type === 'image' || first.type === 'video') onOpenLightbox(first.url, first.type, first.name);
     else openInNewTab(first.url, first.name);
   };
