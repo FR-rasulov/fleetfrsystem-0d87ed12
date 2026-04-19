@@ -436,10 +436,9 @@ export default function Companies() {
               <div className="relative flex-1">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
-                  placeholder="Search trucks — Unit, Driver, VIN, Notes…  (Enter)"
-                  defaultValue={vehicleSearch}
-                  onKeyDown={e => { if (e.key === 'Enter') setVehicleSearch((e.target as HTMLInputElement).value); }}
-                  onBlur={e => setVehicleSearch(e.target.value)}
+                  placeholder="Search trucks — Unit, Driver, VIN, Notes, files…"
+                  value={vehicleSearchInput}
+                  onChange={e => setVehicleSearchInput(e.target.value)}
                   className="pl-8 h-8 text-xs"
                 />
               </div>
@@ -466,9 +465,7 @@ export default function Companies() {
                       onDelete={() => deleteVehicle(v.id)}
                     />
                   ))}
-                  <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
-                    {filterVehicles(trucks, vehicleSearch).length} of {trucks.length} truck{trucks.length !== 1 ? 's' : ''}
-                  </div>
+                  <VehicleSummaryFooter list={filterVehicles(trucks, vehicleSearch)} label="trucks" />
                 </div>
               </div>
             )}
@@ -482,10 +479,9 @@ export default function Companies() {
               <div className="relative flex-1">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
-                  placeholder="Search trailers — Unit, VIN, Notes…  (Enter)"
-                  defaultValue={vehicleSearch}
-                  onKeyDown={e => { if (e.key === 'Enter') setVehicleSearch((e.target as HTMLInputElement).value); }}
-                  onBlur={e => setVehicleSearch(e.target.value)}
+                  placeholder="Search trailers — Unit, VIN, Notes, files…"
+                  value={vehicleSearchInput}
+                  onChange={e => setVehicleSearchInput(e.target.value)}
                   className="pl-8 h-8 text-xs"
                 />
               </div>
@@ -516,9 +512,7 @@ export default function Companies() {
                       />
                     );
                   })}
-                  <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
-                    {filterVehicles(trailers, vehicleSearch).length} of {trailers.length} trailer{trailers.length !== 1 ? 's' : ''}
-                  </div>
+                  <VehicleSummaryFooter list={filterVehicles(trailers, vehicleSearch)} label="trailers" />
                 </div>
               </div>
             )}
@@ -531,10 +525,9 @@ export default function Companies() {
             <div className="relative">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
-                placeholder="Search files — name, description, unit, driver…  (Enter)"
-                defaultValue={filesSearch}
-                onKeyDown={e => { if (e.key === 'Enter') setFilesSearch((e.target as HTMLInputElement).value); }}
-                onBlur={e => setFilesSearch(e.target.value)}
+                placeholder="Search files — name, description, unit, driver…"
+                value={filesSearchInput}
+                onChange={e => setFilesSearchInput(e.target.value)}
                 className="pl-8 h-8 text-xs"
               />
             </div>
