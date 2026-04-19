@@ -253,8 +253,14 @@ export default function Companies() {
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [lightbox, setLightbox] = useState<{ url: string; type: 'image' | 'video'; name?: string } | null>(null);
-  const [vehicleSearch, setVehicleSearch] = useState('');
-  const [filesSearch, setFilesSearch] = useState('');
+  const [vehicleSearchInput, setVehicleSearchInput] = useState('');
+  const vehicleSearch = useDebounce(vehicleSearchInput, 300);
+  const [filesSearchInput, setFilesSearchInput] = useState('');
+  const filesSearch = useDebounce(filesSearchInput, 300);
+
+  // Pull-to-refresh — visual gesture (data lives in localStorage so refresh
+  // is effectively a re-render; will become a real Supabase refetch later).
+  const onRefresh = async () => { await new Promise(r => setTimeout(r, 350)); };
 
   // Sync ?company=ID with selection
   useEffect(() => {
