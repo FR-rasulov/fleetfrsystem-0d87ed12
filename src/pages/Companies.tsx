@@ -647,5 +647,6 @@ export default function Companies() {
 
       <CompanyFormDialog open={showCreate || !!editCompany} onOpenChange={(v) => { setShowCreate(false); if (!v) setEditCompany(null); }} company={editCompany} />
     </div>
+    </PullToRefresh>
   );
 }
