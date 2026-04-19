@@ -4,17 +4,20 @@ import { useState, useRef, useMemo, useCallback, useEffect, Fragment } from 'rea
 import { format } from 'date-fns';
 import {
   ArrowLeft, Send, DollarSign, Paperclip, Trash2, MapPin, Reply, Pencil,
-  Check, X, Phone, StickyNote, Pin, Search, ExternalLink, Image as ImageIcon, AlertTriangle
+  Check, X, Phone, StickyNote, Pin, Search, Image as ImageIcon, AlertTriangle
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { MessageMenu } from '@/components/MessageMenu';
 import type { ActivityLogEntry } from '@/types';
 import { fileToDataUrl } from '@/lib/fileUtils';
 
-/* ── Linkify: auto-detect URLs and phone numbers ── */
+/* ── Linkify: raw <a> anchors only — no inline-flex wrapper, no icon overlay,
+      no URL transformation. This guarantees the full original URL is the
+      href and the link text, so Google Maps / external sites open cleanly. ── */
 function Linkify({ children }: { children: string }) {
   const urlRegex = /(https?:\/\/[^\s]+)/g;
   const phoneRegex = /(\+?1?[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4})/g;
@@ -26,21 +29,25 @@ function Linkify({ children }: { children: string }) {
   let key = 0;
 
   while ((match = combined.exec(children)) !== null) {
-    if (match.index > lastIndex) {
-      parts.push(children.slice(lastIndex, match.index));
-    }
+    if (match.index > lastIndex) parts.push(children.slice(lastIndex, match.index));
     const text = match[0];
     if (match[1]) {
       parts.push(
-        <a key={key++} href={text} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline inline-flex items-center gap-0.5">
-          {text}<ExternalLink className="h-3 w-3 inline shrink-0" />
+        <a
+          key={key++}
+          href={text}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary hover:underline break-all"
+        >
+          {text}
         </a>
       );
     } else {
       const digits = text.replace(/\D/g, '');
       parts.push(
-        <a key={key++} href={`tel:${digits}`} className="text-primary hover:underline inline-flex items-center gap-0.5">
-          {text}<Phone className="h-3 w-3 inline shrink-0" />
+        <a key={key++} href={`tel:${digits}`} className="text-primary hover:underline">
+          {text}
         </a>
       );
     }
