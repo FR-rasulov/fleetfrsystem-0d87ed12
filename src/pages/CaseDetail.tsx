@@ -367,8 +367,35 @@ export default function CaseDetail() {
   const [lightbox, setLightbox] = useState<{ url: string; type: 'image' | 'video' } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
+  const wasNearBottomRef = useRef(true);
 
   const caseData = state.cases.find(c => c.id === id);
+  const logsForAutoScroll = state.activityLog.filter(l => l.caseId === id);
+
+  // Track scroll position so we know if user is near bottom BEFORE new messages arrive
+  useEffect(() => {
+    const el = timelineRef.current;
+    if (!el) return;
+    const onScroll = () => {
+      const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
+      wasNearBottomRef.current = distance < 100;
+    };
+    el.addEventListener('scroll', onScroll, { passive: true });
+    return () => el.removeEventListener('scroll', onScroll);
+  }, []);
+
+  // Auto-scroll to newest message ONLY if user was already near bottom
+  useEffect(() => {
+    const el = timelineRef.current;
+    if (!el) return;
+    if (wasNearBottomRef.current) {
+      // Defer to after paint so layout includes the new message
+      requestAnimationFrame(() => {
+        el.scrollTop = el.scrollHeight;
+      });
+    }
+  }, [logsForAutoScroll.length]);
+
   if (!caseData) return <div className="p-8 text-center text-muted-foreground">Case not found</div>;
 
   const company = state.companies.find(c => c.id === caseData.companyId);
