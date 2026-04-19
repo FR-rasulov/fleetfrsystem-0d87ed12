@@ -445,6 +445,14 @@ export default function Companies() {
           </div>
         )}
 
+        {/* FILES */}
+        {activeTab === 'files' && (
+          <FilesTab
+            companyId={selectedCompany.id}
+            onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
+          />
+        )}
+
         {/* CASES */}
         {activeTab === 'cases' && (
           cases.length === 0 ? (
