@@ -375,20 +375,30 @@ export default function Companies() {
         {/* TRUCKS */}
         {activeTab === 'trucks' && (
           <div className="space-y-3">
-            <div className="flex justify-end">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  placeholder="Search trucks — Unit, Driver, VIN, Notes…  (Enter)"
+                  defaultValue={vehicleSearch}
+                  onKeyDown={e => { if (e.key === 'Enter') setVehicleSearch((e.target as HTMLInputElement).value); }}
+                  onBlur={e => setVehicleSearch(e.target.value)}
+                  className="pl-8 h-8 text-xs"
+                />
+              </div>
               <Button size="sm" onClick={() => { setEditVehicle(null); setShowVehicle({ companyId: selectedCompany.id, defaultType: 'Truck' }); }}>
                 <Plus className="h-3.5 w-3.5 mr-1" /> Add Truck
               </Button>
             </div>
-            {trucks.length === 0 ? (
+            {filterVehicles(trucks, vehicleSearch).length === 0 ? (
               <div className="surface-1 rounded-lg border border-border p-8 text-center">
-                <p className="text-sm text-muted-foreground">No trucks</p>
+                <p className="text-sm text-muted-foreground">{vehicleSearch ? 'No trucks match your search' : 'No trucks'}</p>
               </div>
             ) : (
               <div className="surface-1 rounded-lg border border-border overflow-x-auto">
                 <div className="min-w-[1100px]">
                   <VehicleHeader />
-                  {trucks.map(v => (
+                  {filterVehicles(trucks, vehicleSearch).map(v => (
                     <VehicleRow
                       key={v.id}
                       v={v}
@@ -397,11 +407,10 @@ export default function Companies() {
                       onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
                       onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
                       onDelete={() => deleteVehicle(v.id)}
-                      onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
                     />
                   ))}
                   <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
-                    {trucks.length} truck{trucks.length !== 1 ? 's' : ''} total
+                    {filterVehicles(trucks, vehicleSearch).length} of {trucks.length} truck{trucks.length !== 1 ? 's' : ''}
                   </div>
                 </div>
               </div>
@@ -412,20 +421,30 @@ export default function Companies() {
         {/* TRAILERS */}
         {activeTab === 'trailers' && (
           <div className="space-y-3">
-            <div className="flex justify-end">
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+                <Input
+                  placeholder="Search trailers — Unit, VIN, Notes…  (Enter)"
+                  defaultValue={vehicleSearch}
+                  onKeyDown={e => { if (e.key === 'Enter') setVehicleSearch((e.target as HTMLInputElement).value); }}
+                  onBlur={e => setVehicleSearch(e.target.value)}
+                  className="pl-8 h-8 text-xs"
+                />
+              </div>
               <Button size="sm" onClick={() => { setEditVehicle(null); setShowVehicle({ companyId: selectedCompany.id, defaultType: 'Trailer' }); }}>
                 <Plus className="h-3.5 w-3.5 mr-1" /> Add Trailer
               </Button>
             </div>
-            {trailers.length === 0 ? (
+            {filterVehicles(trailers, vehicleSearch).length === 0 ? (
               <div className="surface-1 rounded-lg border border-border p-8 text-center">
-                <p className="text-sm text-muted-foreground">No trailers</p>
+                <p className="text-sm text-muted-foreground">{vehicleSearch ? 'No trailers match your search' : 'No trailers'}</p>
               </div>
             ) : (
               <div className="surface-1 rounded-lg border border-border overflow-x-auto">
                 <div className="min-w-[1100px]">
                   <VehicleHeader />
-                  {trailers.map(v => {
+                  {filterVehicles(trailers, vehicleSearch).map(v => {
                     const linkedTruck = v.linkedTruckId ? state.vehicles.find(t => t.id === v.linkedTruckId) : null;
                     return (
                       <VehicleRow
@@ -437,12 +456,11 @@ export default function Companies() {
                         onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
                         onEdit={() => { setEditVehicle(v); setShowVehicle({ companyId: selectedCompany.id }); }}
                         onDelete={() => deleteVehicle(v.id)}
-                        onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
                       />
                     );
                   })}
                   <div className="px-4 py-2 text-[11px] text-muted-foreground border-t border-border">
-                    {trailers.length} trailer{trailers.length !== 1 ? 's' : ''} total
+                    {filterVehicles(trailers, vehicleSearch).length} of {trailers.length} trailer{trailers.length !== 1 ? 's' : ''}
                   </div>
                 </div>
               </div>
