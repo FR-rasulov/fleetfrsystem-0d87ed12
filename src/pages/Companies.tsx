@@ -310,6 +310,7 @@ export default function Companies() {
     };
 
     return (
+      <PullToRefresh onRefresh={onRefresh}>
       <div className="max-w-6xl mx-auto animate-fade-in">
         {lightbox && <Lightbox url={lightbox.url} type={lightbox.type} name={lightbox.name} onClose={() => setLightbox(null)} />}
 
