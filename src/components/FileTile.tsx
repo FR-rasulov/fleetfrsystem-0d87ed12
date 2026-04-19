@@ -14,8 +14,16 @@ interface FileTileProps {
 }
 
 /**
- * Full file tile with visible name + description + hover actions.
- * Used in the Files tab (NOT inside the vehicle table row).
+ * Premium file tile.
+ * Visual hierarchy:
+ *   • Description = primary (semibold, larger)
+ *   • Filename    = secondary (muted, truncated)
+ * Falls back to "No description" placeholder so every tile reads consistently.
+ *
+ * Open behavior:
+ *   • image/video → lightbox
+ *   • other (PDF etc.) → window.open in new tab (Supabase public URL)
+ *   • Download is a SEPARATE explicit action — Open never downloads.
  */
 export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLightbox }: FileTileProps) {
   const [editing, setEditing] = useState<'name' | 'desc' | null>(null);
@@ -54,12 +62,14 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
     setEditing(null);
   };
 
+  const hasDesc = !!file.description?.trim();
+
   return (
-    <div className="group relative rounded-md border border-border bg-card overflow-hidden flex flex-col">
+    <div className="group relative rounded-lg border border-border bg-card overflow-hidden flex flex-col hover:border-foreground/20 transition-colors">
       <button
         type="button"
         onClick={open}
-        className="block w-full h-24 bg-muted/40 overflow-hidden relative"
+        className="block w-full h-28 bg-muted/40 overflow-hidden relative"
         title={`Open ${file.name}`}
       >
         {file.type === 'image' ? (
@@ -77,25 +87,8 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
         )}
       </button>
 
-      {/* Body: name + description */}
-      <div className="px-2 py-1.5 text-[11px] flex flex-col gap-0.5 min-h-[44px]">
-        {editing === 'name' ? (
-          <div className="flex items-center gap-1">
-            <input
-              autoFocus
-              value={draft}
-              onChange={(e) => setDraft(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditing(null); }}
-              className="flex-1 bg-transparent border-b border-border focus:outline-none focus:border-primary text-foreground"
-            />
-            <button onClick={saveEdit} className="text-primary"><Check className="h-3 w-3" /></button>
-            <button onClick={() => setEditing(null)} className="text-muted-foreground"><X className="h-3 w-3" /></button>
-          </div>
-        ) : (
-          <button onClick={() => startEdit('name')} className="text-left truncate text-foreground hover:text-primary transition-colors" title={file.name}>
-            {file.name}
-          </button>
-        )}
+      {/* Body — DESCRIPTION primary, FILENAME secondary */}
+      <div className="px-2.5 py-2 flex flex-col gap-0.5 min-h-[52px]">
         {editing === 'desc' ? (
           <div className="flex items-center gap-1">
             <input
@@ -104,7 +97,7 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditing(null); }}
               placeholder="Description…"
-              className="flex-1 bg-transparent border-b border-border focus:outline-none focus:border-primary text-[10px]"
+              className="flex-1 bg-transparent border-b border-border focus:outline-none focus:border-primary text-[13px] font-semibold text-foreground"
             />
             <button onClick={saveEdit} className="text-primary"><Check className="h-3 w-3" /></button>
             <button onClick={() => setEditing(null)} className="text-muted-foreground"><X className="h-3 w-3" /></button>
@@ -112,23 +105,46 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
         ) : (
           <button
             onClick={() => startEdit('desc')}
-            className="text-left text-[10px] text-muted-foreground hover:text-foreground transition-colors truncate"
-            title={file.description || 'Add description…'}
+            className={`text-left truncate transition-colors hover:text-primary text-[13px] leading-tight ${
+              hasDesc ? 'font-semibold text-foreground' : 'font-normal text-muted-foreground/60 italic'
+            }`}
+            title={file.description || 'Add description'}
           >
-            {file.description || <span className="italic text-muted-foreground/60">add description</span>}
+            {file.description || 'No description'}
+          </button>
+        )}
+        {editing === 'name' ? (
+          <div className="flex items-center gap-1">
+            <input
+              autoFocus
+              value={draft}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditing(null); }}
+              className="flex-1 bg-transparent border-b border-border focus:outline-none focus:border-primary text-[10px] text-muted-foreground"
+            />
+            <button onClick={saveEdit} className="text-primary"><Check className="h-3 w-3" /></button>
+            <button onClick={() => setEditing(null)} className="text-muted-foreground"><X className="h-3 w-3" /></button>
+          </div>
+        ) : (
+          <button
+            onClick={() => startEdit('name')}
+            className="text-left text-[10px] text-muted-foreground hover:text-foreground transition-colors truncate font-mono"
+            title={file.name}
+          >
+            {file.name}
           </button>
         )}
       </div>
 
       {/* Hover actions */}
-      <div className="absolute top-1 right-1 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="absolute top-1.5 right-1.5 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
         <button onClick={open} title="Open" className="bg-background/90 border border-border rounded p-1 hover:bg-accent">
           <ExternalLink className="h-3 w-3" />
         </button>
         <button onClick={() => triggerDownload(file.url, file.name)} title="Download" className="bg-background/90 border border-border rounded p-1 hover:bg-accent">
           <Download className="h-3 w-3" />
         </button>
-        <button onClick={() => startEdit('name')} title="Rename" className="bg-background/90 border border-border rounded p-1 hover:bg-accent">
+        <button onClick={() => startEdit('desc')} title="Edit description" className="bg-background/90 border border-border rounded p-1 hover:bg-accent">
           <Pencil className="h-3 w-3" />
         </button>
         <button onClick={() => replaceRef.current?.click()} title="Replace" className="bg-background/90 border border-border rounded p-1 hover:bg-accent">
