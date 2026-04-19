@@ -128,7 +128,7 @@ export const OWNERSHIP_TYPES: OwnershipType[] = [
   'Company Owned', 'Lease', 'Owner Operator', 'External Owner'
 ];
 
-export const DEFAULT_LEASE_PROVIDERS = ['Penske', 'Ryder', 'Other'];
+export const DEFAULT_LEASE_PROVIDERS = ['Penske', 'Ryder', 'Compass', 'Idealease', 'Other'];
 
 export const DEFAULT_VEHICLE_STATUSES = [
   'Active',

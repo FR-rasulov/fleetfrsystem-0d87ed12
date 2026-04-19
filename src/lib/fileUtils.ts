@@ -1,5 +1,5 @@
-// Convert a File to a persistent data URL (base64). Used as a fallback only
-// — primary path is Supabase Storage via lib/storage.ts.
+// Convert a File to a persistent data URL (base64). LEGACY only — used by older
+// flows. New uploads MUST go through Supabase Storage (lib/storage.ts).
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -15,10 +15,33 @@ export function detectFileType(file: File): 'image' | 'video' | 'file' {
   return 'file';
 }
 
-// Open a file in a new tab using the raw URL — works for Supabase public URLs
-// and data URLs alike. No iframe wrappers (those break sandboxed origins).
-export function openInNewTab(url: string, _filename?: string) {
-  window.open(url, '_blank', 'noopener,noreferrer');
+/** True if URL is a real fetchable HTTP(S) URL (Supabase public URL etc.). */
+export function isHttpUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url);
+}
+
+/** True if URL is a legacy unsupported scheme (data:, blob:). */
+export function isLegacyUrl(url: string): boolean {
+  return /^(data:|blob:)/i.test(url);
+}
+
+/**
+ * Open a file in a new tab. Only works reliably for HTTP(S) URLs.
+ * For legacy data:/blob: URLs (which browsers now block in many contexts),
+ * we fall back to a forced download so the user can still access the file.
+ */
+export function openInNewTab(url: string, filename?: string) {
+  if (isLegacyUrl(url)) {
+    // data: and blob: URLs are blocked in modern browsers when navigated to
+    // top-level. Force a download instead so the file isn't lost.
+    triggerDownload(url, filename || 'file');
+    return;
+  }
+  const win = window.open(url, '_blank', 'noopener,noreferrer');
+  if (!win) {
+    // Popup blocked — fall back to download.
+    triggerDownload(url, filename || 'file');
+  }
 }
 
 /**
@@ -39,7 +62,6 @@ export async function triggerDownload(url: string, filename: string) {
     a.remove();
     setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
   } catch {
-    // Fallback: plain anchor download attribute
     const a = document.createElement('a');
     a.href = url;
     a.download = filename || 'download';
