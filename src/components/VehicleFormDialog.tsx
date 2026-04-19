@@ -146,46 +146,46 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
           </div>
 
           {isTruckType && (
-            <>
-              <div className="grid grid-cols-2 gap-4">
-                <div className="space-y-1.5">
-                  <Label className="text-xs">Assigned Driver</Label>
-                  <Input value={assignedDriver} onChange={e => setAssignedDriver(e.target.value)} placeholder="Optional" />
-                </div>
-                <div className="space-y-1.5">
-                  <Label className="text-xs">Ownership Type</Label>
-                  <Select value={ownershipType} onValueChange={v => setOwnershipType(v as OwnershipType)}>
-                    <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                    <SelectContent>
-                      {OWNERSHIP_TYPES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Assigned Driver</Label>
+              <Input value={assignedDriver} onChange={e => setAssignedDriver(e.target.value)} placeholder="Optional" />
+            </div>
+          )}
+
+          {/* Ownership — applies to both Trucks and Trailers */}
+          <div className="space-y-1.5">
+            <Label className="text-xs">Ownership Type</Label>
+            <Select value={ownershipType} onValueChange={v => setOwnershipType(v as OwnershipType)}>
+              <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+              <SelectContent>
+                {OWNERSHIP_TYPES.map(o => <SelectItem key={o} value={o}>{o}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          {showLeaseFields && (
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label className="text-xs">Lease Provider</Label>
+                <Select value={leaseProvider} onValueChange={setLeaseProvider}>
+                  <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
+                  <SelectContent>
+                    {state.dropdowns.leaseProviders.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
+                  </SelectContent>
+                </Select>
               </div>
-              {showLeaseFields && (
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Lease Provider</Label>
-                    <Select value={leaseProvider} onValueChange={setLeaseProvider}>
-                      <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-                      <SelectContent>
-                        {state.dropdowns.leaseProviders.map(p => <SelectItem key={p} value={p}>{p}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs">Domicile Address</Label>
-                    <Input value={domicileAddress} onChange={e => setDomicileAddress(e.target.value)} />
-                  </div>
-                </div>
-              )}
-              {showOwnerName && (
+              {leaseProvider && (
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Owner Name</Label>
-                  <Input value={ownerName} onChange={e => setOwnerName(e.target.value)} />
+                  <Label className="text-xs">Domicile Address</Label>
+                  <Input value={domicileAddress} onChange={e => setDomicileAddress(e.target.value)} placeholder="Optional" />
                 </div>
               )}
-            </>
+            </div>
+          )}
+          {showOwnerName && (
+            <div className="space-y-1.5">
+              <Label className="text-xs">Owner Name</Label>
+              <Input value={ownerName} onChange={e => setOwnerName(e.target.value)} />
+            </div>
           )}
 
           <div className="grid grid-cols-2 gap-4">
