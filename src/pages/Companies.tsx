@@ -221,10 +221,12 @@ export default function Companies() {
     const trailers = vehicles.filter(v => v.type === 'Trailer');
     const cases = state.cases.filter(c => c.companyId === selectedCompany.id);
 
+    const fileCount = vehicles.reduce((n, v) => n + ((v.attachments || []).length), 0);
     const tabs: { key: TabKey; label: string; count?: number }[] = [
       { key: 'overview', label: 'Overview' },
       { key: 'trucks', label: 'Trucks', count: trucks.length },
       { key: 'trailers', label: 'Trailers', count: trailers.length },
+      { key: 'files', label: 'Files', count: fileCount },
       { key: 'cases', label: 'Cases', count: cases.length },
     ];
 
