@@ -8,13 +8,15 @@ import type { Vehicle, VehicleAttachment } from '@/types';
 interface FilesTabProps {
   companyId: string;
   onOpenLightbox: (url: string, type: 'image' | 'video', name?: string) => void;
+  /** Optional case-insensitive search across file name/description + unit/driver. */
+  search?: string;
 }
 
 /**
  * Files tab — groups every file by vehicle for the company.
  * Mirrors the row layout from the Trucks/Trailers tabs but at full size.
  */
-export function FilesTab({ companyId, onOpenLightbox }: FilesTabProps) {
+export function FilesTab({ companyId, onOpenLightbox, search = '' }: FilesTabProps) {
   const { state, updateVehicle } = useFleet();
   const vehicles = state.vehicles.filter(v => v.companyId === companyId);
 
@@ -32,12 +34,41 @@ export function FilesTab({ companyId, onOpenLightbox }: FilesTabProps) {
     return a.type === 'Trailer' ? 1 : -1;
   });
 
+  const q = search.trim().toLowerCase();
+
+  // When searching, filter vehicles to only those that match (by metadata or any file).
+  const visible = q
+    ? sorted
+        .map(v => {
+          const matchVehicle =
+            (v.unitNumber || '').toLowerCase().includes(q) ||
+            (v.assignedDriver || '').toLowerCase().includes(q) ||
+            (v.vin || '').toLowerCase().includes(q);
+          const matchedFiles = (v.attachments || []).filter(a =>
+            a.name.toLowerCase().includes(q) || (a.description || '').toLowerCase().includes(q)
+          );
+          if (matchVehicle) return { v, files: v.attachments || [] };
+          if (matchedFiles.length > 0) return { v, files: matchedFiles };
+          return null;
+        })
+        .filter((x): x is { v: Vehicle; files: VehicleAttachment[] } => x !== null)
+    : sorted.map(v => ({ v, files: v.attachments || [] }));
+
+  if (visible.length === 0) {
+    return (
+      <div className="surface-1 rounded-lg border border-border p-8 text-center">
+        <p className="text-sm text-muted-foreground">No files match your search.</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
-      {sorted.map(v => (
+      {visible.map(({ v, files }) => (
         <VehicleFilesGroup
           key={v.id}
           vehicle={v}
+          visibleFiles={files}
           onChange={(next) => updateVehicle({ ...v, attachments: next })}
           onOpenLightbox={onOpenLightbox}
         />
@@ -47,14 +78,15 @@ export function FilesTab({ companyId, onOpenLightbox }: FilesTabProps) {
 }
 
 function VehicleFilesGroup({
-  vehicle, onChange, onOpenLightbox,
+  vehicle, visibleFiles, onChange, onOpenLightbox,
 }: {
   vehicle: Vehicle;
+  visibleFiles: VehicleAttachment[];
   onChange: (next: VehicleAttachment[]) => void;
   onOpenLightbox: (url: string, type: 'image' | 'video', name?: string) => void;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const files = vehicle.attachments || [];
+  const allFiles = vehicle.attachments || [];
   const Icon = vehicle.type === 'Trailer' ? Container : Truck;
 
   const handleAdd = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -76,7 +108,7 @@ function VehicleFilesGroup({
         console.error('Upload failed', err);
       }
     }
-    if (uploaded.length) onChange([...files, ...uploaded]);
+    if (uploaded.length) onChange([...allFiles, ...uploaded]);
     if (inputRef.current) inputRef.current.value = '';
   };
 
@@ -90,7 +122,7 @@ function VehicleFilesGroup({
           {vehicle.assignedDriver && vehicle.type !== 'Trailer' && (
             <span className="text-xs text-muted-foreground truncate">— {vehicle.assignedDriver}</span>
           )}
-          <span className="text-[10px] text-muted-foreground/70 ml-1">({files.length})</span>
+          <span className="text-[10px] text-muted-foreground/70 ml-1">({visibleFiles.length}{visibleFiles.length !== allFiles.length ? `/${allFiles.length}` : ''})</span>
         </div>
         <button
           type="button"
@@ -102,18 +134,18 @@ function VehicleFilesGroup({
         <input ref={inputRef} type="file" multiple className="hidden" onChange={handleAdd} accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" />
       </div>
       <div className="p-3">
-        {files.length === 0 ? (
+        {visibleFiles.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">No files</p>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
-            {files.map(f => (
+            {visibleFiles.map(f => (
               <FileTile
                 key={f.id}
                 file={f}
                 ownerId={vehicle.id}
                 scope="vehicles"
-                onUpdate={(next) => onChange(files.map(x => x.id === next.id ? next : x))}
-                onDelete={() => onChange(files.filter(x => x.id !== f.id))}
+                onUpdate={(next) => onChange(allFiles.map(x => x.id === next.id ? next : x))}
+                onDelete={() => onChange(allFiles.filter(x => x.id !== f.id))}
                 onOpenLightbox={onOpenLightbox}
               />
             ))}
