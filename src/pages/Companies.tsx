@@ -586,6 +586,7 @@ export default function Companies() {
           defaultType={showVehicle?.defaultType}
         />
       </div>
+      </PullToRefresh>
     );
   }
 
