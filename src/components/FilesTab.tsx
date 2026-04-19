@@ -1,0 +1,125 @@
+import { useRef } from 'react';
+import { Plus, Truck, Container } from 'lucide-react';
+import { useFleet } from '@/store/FleetContext';
+import { FileTile } from './FileTile';
+import { uploadFile } from '@/lib/storage';
+import type { Vehicle, VehicleAttachment } from '@/types';
+
+interface FilesTabProps {
+  companyId: string;
+  onOpenLightbox: (url: string, type: 'image' | 'video', name?: string) => void;
+}
+
+/**
+ * Files tab — groups every file by vehicle for the company.
+ * Mirrors the row layout from the Trucks/Trailers tabs but at full size.
+ */
+export function FilesTab({ companyId, onOpenLightbox }: FilesTabProps) {
+  const { state, updateVehicle } = useFleet();
+  const vehicles = state.vehicles.filter(v => v.companyId === companyId);
+
+  if (vehicles.length === 0) {
+    return (
+      <div className="surface-1 rounded-lg border border-border p-8 text-center">
+        <p className="text-sm text-muted-foreground">No vehicles yet — add a truck or trailer to attach files.</p>
+      </div>
+    );
+  }
+
+  // Sort: trucks first, then trailers
+  const sorted = [...vehicles].sort((a, b) => {
+    if (a.type === b.type) return a.unitNumber.localeCompare(b.unitNumber);
+    return a.type === 'Trailer' ? 1 : -1;
+  });
+
+  return (
+    <div className="space-y-5">
+      {sorted.map(v => (
+        <VehicleFilesGroup
+          key={v.id}
+          vehicle={v}
+          onChange={(next) => updateVehicle({ ...v, attachments: next })}
+          onOpenLightbox={onOpenLightbox}
+        />
+      ))}
+    </div>
+  );
+}
+
+function VehicleFilesGroup({
+  vehicle, onChange, onOpenLightbox,
+}: {
+  vehicle: Vehicle;
+  onChange: (next: VehicleAttachment[]) => void;
+  onOpenLightbox: (url: string, type: 'image' | 'video', name?: string) => void;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const files = vehicle.attachments || [];
+  const Icon = vehicle.type === 'Trailer' ? Container : Truck;
+
+  const handleAdd = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const list = e.target.files;
+    if (!list || list.length === 0) return;
+    const uploaded: VehicleAttachment[] = [];
+    for (const file of Array.from(list)) {
+      try {
+        const u = await uploadFile('vehicles', vehicle.id, file);
+        uploaded.push({
+          id: crypto.randomUUID(),
+          name: u.name,
+          url: u.url,
+          storagePath: u.path,
+          type: u.type,
+          createdAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        console.error('Upload failed', err);
+      }
+    }
+    if (uploaded.length) onChange([...files, ...uploaded]);
+    if (inputRef.current) inputRef.current.value = '';
+  };
+
+  return (
+    <div className="surface-1 rounded-lg border border-border">
+      <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
+        <div className="flex items-center gap-2 min-w-0">
+          <Icon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{vehicle.type === 'Trailer' ? 'Trailer' : 'Truck'}</span>
+          <span className="text-sm font-mono font-semibold text-foreground">Unit {vehicle.unitNumber}</span>
+          {vehicle.assignedDriver && vehicle.type !== 'Trailer' && (
+            <span className="text-xs text-muted-foreground truncate">— {vehicle.assignedDriver}</span>
+          )}
+          <span className="text-[10px] text-muted-foreground/70 ml-1">({files.length})</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 px-2 py-1 rounded border border-border hover:bg-accent transition-colors"
+        >
+          <Plus className="h-3 w-3" /> Add file
+        </button>
+        <input ref={inputRef} type="file" multiple className="hidden" onChange={handleAdd} accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" />
+      </div>
+      <div className="p-3">
+        {files.length === 0 ? (
+          <p className="text-xs text-muted-foreground text-center py-4">No files</p>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
+            {files.map(f => (
+              <FileTile
+                key={f.id}
+                file={f}
+                ownerId={vehicle.id}
+                scope="vehicles"
+                onUpdate={(next) => onChange(files.map(x => x.id === next.id ? next : x))}
+                onDelete={() => onChange(files.filter(x => x.id !== f.id))}
+                onOpenLightbox={onOpenLightbox}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
