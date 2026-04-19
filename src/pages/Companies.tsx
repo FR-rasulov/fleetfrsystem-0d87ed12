@@ -488,10 +488,23 @@ export default function Companies() {
 
         {/* FILES */}
         {activeTab === 'files' && (
-          <FilesTab
-            companyId={selectedCompany.id}
-            onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
-          />
+          <div className="space-y-3">
+            <div className="relative">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
+              <Input
+                placeholder="Search files — name, description, unit, driver…  (Enter)"
+                defaultValue={filesSearch}
+                onKeyDown={e => { if (e.key === 'Enter') setFilesSearch((e.target as HTMLInputElement).value); }}
+                onBlur={e => setFilesSearch(e.target.value)}
+                className="pl-8 h-8 text-xs"
+              />
+            </div>
+            <FilesTab
+              companyId={selectedCompany.id}
+              search={filesSearch}
+              onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
+            />
+          </div>
         )}
 
         {/* CASES */}
