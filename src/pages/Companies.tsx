@@ -9,14 +9,16 @@ import { VehicleFormDialog } from '@/components/VehicleFormDialog';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Lightbox } from '@/components/Lightbox';
 import { AttachmentTile } from '@/components/AttachmentTile';
-import { InlineNotes } from '@/components/InlineNotes';
+import { NotesPreview } from '@/components/NotesPreview';
+import { NotesEditPopover } from '@/components/NotesEditPopover';
 import { FileStrip } from '@/components/FileStrip';
+import { FilesTab } from '@/components/FilesTab';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useNavigate } from 'react-router-dom';
 import type { Company, Vehicle, OwnershipType } from '@/types';
 import { OWNERSHIP_TYPES } from '@/types';
 
-type TabKey = 'overview' | 'trucks' | 'trailers' | 'cases';
+type TabKey = 'overview' | 'trucks' | 'trailers' | 'files' | 'cases';
 
 // Subtle, professional color mapping for vehicle status (HSL semantic).
 function statusToneClass(status?: string): string {
