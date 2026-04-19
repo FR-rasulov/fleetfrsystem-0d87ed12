@@ -206,6 +206,8 @@ export default function Companies() {
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<TabKey>('overview');
   const [lightbox, setLightbox] = useState<{ url: string; type: 'image' | 'video'; name?: string } | null>(null);
+  const [vehicleSearch, setVehicleSearch] = useState('');
+  const [filesSearch, setFilesSearch] = useState('');
 
   // Sync ?company=ID with selection
   useEffect(() => {
