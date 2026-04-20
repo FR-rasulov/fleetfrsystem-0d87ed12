@@ -153,7 +153,7 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
         <button onClick={onDelete} title="Delete" className="bg-background/90 border border-border rounded p-1 hover:bg-destructive/10 text-destructive">
           <Trash2 className="h-3 w-3" />
         </button>
-        <input ref={replaceRef} type="file" className="hidden" onChange={handleReplace} />
+        <input ref={replaceRef} type="file" accept="*/*" className="hidden" onChange={handleReplace} />
       </div>
     </div>
   );

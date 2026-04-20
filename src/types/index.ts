@@ -61,6 +61,8 @@ export interface Vehicle {
   currentMileage?: number;
   oilChangeInterval?: number;       // miles between changes
   lastOilChangeMileage?: number;
+  currentMileageDate?: string;      // ISO date when currentMileage was recorded
+  lastOilChangeDate?: string;       // ISO date of last oil change
 }
 
 export interface WorkflowStatus {

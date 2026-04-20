@@ -130,7 +130,7 @@ export function AttachmentTile({ attachment, onOpenLightbox, onRename, onDelete,
             <button type="button" onClick={e => { e.stopPropagation(); fileRef.current?.click(); }} className="bg-background/90 border border-border rounded p-1 hover:bg-accent" title="Replace">
               <RefreshCw className="h-3 w-3" />
             </button>
-            <input ref={fileRef} type="file" className="hidden" onChange={handleReplace} />
+            <input ref={fileRef} type="file" accept="*/*" className="hidden" onChange={handleReplace} />
           </>
         )}
         {onDelete && (
