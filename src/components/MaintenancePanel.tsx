@@ -1,8 +1,12 @@
 import { useState } from 'react';
-import { Wrench, Droplet, Gauge, RotateCcw, Power } from 'lucide-react';
+import { Wrench, Droplet, Gauge, RotateCcw, Power, Calendar as CalendarIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
+import { Calendar } from '@/components/ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { format } from 'date-fns';
+import { cn } from '@/lib/utils';
 import type { Vehicle } from '@/types';
 
 interface Props {
@@ -82,7 +86,7 @@ export function MaintenancePanel({ vehicle, onUpdate }: Props) {
               label="Current Mileage"
               value={currentMileage}
               onChange={setCurrentMileage}
-              onBlur={() => persist({ currentMileage: Number(currentMileage) || undefined })}
+              onBlur={() => persist({ currentMileage: Number(currentMileage) || undefined, currentMileageDate: new Date().toISOString() })}
             />
             <NumField
               icon={<RotateCcw className="h-3 w-3" />}
@@ -99,6 +103,20 @@ export function MaintenancePanel({ vehicle, onUpdate }: Props) {
               onChange={setLastMileage}
               onBlur={() => persist({ lastOilChangeMileage: Number(lastMileage) || undefined })}
               suffix="mi"
+            />
+          </div>
+
+          {/* Date pickers */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <DateField
+              label="Current Mileage Recorded"
+              value={vehicle.currentMileageDate}
+              onChange={(d) => persist({ currentMileageDate: d })}
+            />
+            <DateField
+              label="Last Oil Change Date"
+              value={vehicle.lastOilChangeDate}
+              onChange={(d) => persist({ lastOilChangeDate: d })}
             />
           </div>
 
@@ -130,8 +148,54 @@ export function MaintenancePanel({ vehicle, onUpdate }: Props) {
             size="sm"
             onClick={() => {
               const cm = Number(currentMileage) || vehicle.currentMileage || 0;
-              persist({ lastOilChangeMileage: cm });
+              persist({ lastOilChangeMileage: cm, lastOilChangeDate: new Date().toISOString() });
               setLastMileage(String(cm));
+            }}
+            className="w-full sm:w-auto"
+          >
+            <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
+            Mark Oil Changed (set to current mileage)
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DateField({ label, value, onChange }: { label: string; value?: string; onChange: (iso: string | undefined) => void }) {
+  const date = value ? new Date(value) : undefined;
+  return (
+    <div>
+      <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium flex items-center gap-1.5">
+        <CalendarIcon className="h-3 w-3" /> {label}
+      </label>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="outline"
+            className={cn(
+              'mt-1 h-9 w-full justify-start text-left font-normal text-sm',
+              !date && 'text-muted-foreground'
+            )}
+          >
+            <CalendarIcon className="h-3.5 w-3.5 mr-2 opacity-60" />
+            {date ? format(date, 'PPP') : <span>Pick a date</span>}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-auto p-0" align="start">
+          <Calendar
+            mode="single"
+            selected={date}
+            onSelect={(d) => onChange(d ? d.toISOString() : undefined)}
+            initialFocus
+            className={cn('p-3 pointer-events-auto')}
+          />
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
             }}
             className="w-full sm:w-auto"
           >
