@@ -1,8 +1,8 @@
 import { useFleet } from '@/store/FleetContext';
-import { FolderOpen, Building2, Truck, AlertCircle, BarChart3, Wrench, Briefcase, ChevronRight } from 'lucide-react';
+import { FolderOpen, Building2, Truck, AlertCircle, BarChart3, Wrench, Briefcase, ChevronRight, Flame, DollarSign } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { StatusBadge } from '@/components/StatusBadge';
-import { format } from 'date-fns';
+import { format, subDays } from 'date-fns';
 import { useMemo } from 'react';
 import { computeMaintenance, remainingTone } from '@/components/MaintenancePanel';
 import { PullToRefresh } from '@/components/PullToRefresh';
@@ -72,6 +72,33 @@ export default function Dashboard() {
       .sort((a, b) => a.m.remaining - b.m.remaining)
       .slice(0, 5);
   }, [state.vehicles, state.companies]);
+
+  // Analytics — last 30 days, completed cases only
+  const analytics = useMemo(() => {
+    const finalIds = new Set(state.statuses.filter(s => s.isFinal).map(s => s.id));
+    const cutoff = subDays(new Date(), 30);
+    const completed = state.cases.filter(c => {
+      if (!finalIds.has(c.statusId)) return false;
+      const d = c.doneDate ? new Date(c.doneDate) : new Date(c.createdAt);
+      return d >= cutoff;
+    });
+    const issueCounts: Record<string, number> = {};
+    const costByCat: Record<string, number> = {};
+    const paySum: Record<string, number> = {};
+    state.payments.forEach(p => { paySum[p.caseId] = (paySum[p.caseId] || 0) + p.amount; });
+    completed.forEach(c => {
+      const cat = c.category || 'Uncategorized';
+      issueCounts[cat] = (issueCounts[cat] || 0) + 1;
+      costByCat[cat] = (costByCat[cat] || 0) + (paySum[c.id] || 0);
+    });
+    const issueRanked = Object.entries(issueCounts).sort((a, b) => b[1] - a[1]);
+    const costRanked = Object.entries(costByCat).sort((a, b) => b[1] - a[1]);
+    return {
+      mostCommon: issueRanked[0] || null,
+      mostExpensive: costRanked[0] || null,
+      completedCount: completed.length,
+    };
+  }, [state.cases, state.statuses, state.payments]);
 
   const stats = [
     { label: 'Open Cases', value: openCases, icon: AlertCircle, accent: 'text-primary' },
