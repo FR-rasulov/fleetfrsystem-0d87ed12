@@ -196,17 +196,6 @@ function DateField({ label, value, onChange }: { label: string; value?: string; 
     </div>
   );
 }
-            }}
-            className="w-full sm:w-auto"
-          >
-            <RotateCcw className="h-3.5 w-3.5 mr-1.5" />
-            Mark Oil Changed (set to current mileage)
-          </Button>
-        </div>
-      )}
-    </div>
-  );
-}
 
 function NumField({
   label, value, onChange, onBlur, suffix, icon,
