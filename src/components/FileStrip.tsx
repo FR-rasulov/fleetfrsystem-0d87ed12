@@ -87,7 +87,7 @@ export function FileStrip({ files, ownerId, scope, onChange, onOpenLightbox }: F
       >
         <Plus className="h-3.5 w-3.5" />
       </button>
-      <input ref={addRef} type="file" multiple accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" className="hidden" onChange={handleAdd} />
+      <input ref={addRef} type="file" multiple accept="*/*" className="hidden" onChange={handleAdd} />
     </div>
   );
 }

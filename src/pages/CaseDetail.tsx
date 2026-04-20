@@ -14,6 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { MessageMenu } from '@/components/MessageMenu';
 import type { ActivityLogEntry } from '@/types';
 import { fileToDataUrl } from '@/lib/fileUtils';
+import { uploadFile } from '@/lib/storage';
+import { supabase } from '@/integrations/supabase/client';
 
 /* ── Linkify: raw <a> anchors only — no inline-flex wrapper, no icon overlay,
       no URL transformation. This guarantees the full original URL is the
@@ -457,9 +459,24 @@ export default function CaseDetail() {
 
   const handleUploadFiles = async () => {
     for (const file of pendingFiles) {
-      const url = await fileToDataUrl(file);
-      const type = file.type.startsWith('video') ? 'video' as const : 'image' as const;
-      addAttachment(caseData.id, { name: file.name, url, type });
+      try {
+        const u = await uploadFile('cases', caseData.id, file);
+        // Persist to attachments table (single source of truth)
+        await supabase.from('attachments').insert({
+          entity_type: 'case',
+          entity_id: caseData.id,
+          name: u.name,
+          url: u.url,
+          storage_path: u.path,
+          file_type: u.type,
+          description: caption.trim() || null,
+        });
+        // Mirror in case.attachments + activity log for backward compat
+        const lightType = u.type === 'video' ? 'video' as const : 'image' as const;
+        addAttachment(caseData.id, { name: u.name, url: u.url, type: lightType });
+      } catch (err) {
+        console.error('Case upload failed', err);
+      }
     }
     if (caption.trim()) {
       setTimeout(() => {
@@ -765,7 +782,7 @@ export default function CaseDetail() {
                   <Paperclip className="h-3.5 w-3.5" />
                 </Button>
               )}
-              <input ref={fileRef} type="file" accept="image/*,video/*" multiple className="hidden" onChange={handleFileSelect} />
+              <input ref={fileRef} type="file" accept="*/*" multiple className="hidden" onChange={handleFileSelect} />
             </div>
             {caseData.attachments.length === 0 ? (
               <p className="text-xs text-muted-foreground">No attachments</p>

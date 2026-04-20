@@ -1,8 +1,8 @@
 import { useFleet } from '@/store/FleetContext';
-import { FolderOpen, Building2, Truck, AlertCircle, BarChart3, Wrench, Briefcase, ChevronRight } from 'lucide-react';
+import { FolderOpen, Building2, Truck, AlertCircle, BarChart3, Wrench, Briefcase, ChevronRight, Flame, DollarSign } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { StatusBadge } from '@/components/StatusBadge';
-import { format } from 'date-fns';
+import { format, subDays } from 'date-fns';
 import { useMemo } from 'react';
 import { computeMaintenance, remainingTone } from '@/components/MaintenancePanel';
 import { PullToRefresh } from '@/components/PullToRefresh';
@@ -73,6 +73,33 @@ export default function Dashboard() {
       .slice(0, 5);
   }, [state.vehicles, state.companies]);
 
+  // Analytics — last 30 days, completed cases only
+  const analytics = useMemo(() => {
+    const finalIds = new Set(state.statuses.filter(s => s.isFinal).map(s => s.id));
+    const cutoff = subDays(new Date(), 30);
+    const completed = state.cases.filter(c => {
+      if (!finalIds.has(c.statusId)) return false;
+      const d = c.doneDate ? new Date(c.doneDate) : new Date(c.createdAt);
+      return d >= cutoff;
+    });
+    const issueCounts: Record<string, number> = {};
+    const costByCat: Record<string, number> = {};
+    const paySum: Record<string, number> = {};
+    state.payments.forEach(p => { paySum[p.caseId] = (paySum[p.caseId] || 0) + p.amount; });
+    completed.forEach(c => {
+      const cat = c.category || 'Uncategorized';
+      issueCounts[cat] = (issueCounts[cat] || 0) + 1;
+      costByCat[cat] = (costByCat[cat] || 0) + (paySum[c.id] || 0);
+    });
+    const issueRanked = Object.entries(issueCounts).sort((a, b) => b[1] - a[1]);
+    const costRanked = Object.entries(costByCat).sort((a, b) => b[1] - a[1]);
+    return {
+      mostCommon: issueRanked[0] || null,
+      mostExpensive: costRanked[0] || null,
+      completedCount: completed.length,
+    };
+  }, [state.cases, state.statuses, state.payments]);
+
   const stats = [
     { label: 'Open Cases', value: openCases, icon: AlertCircle, accent: 'text-primary' },
     { label: 'Total Cases', value: totalCases, icon: FolderOpen, accent: 'text-muted-foreground' },
@@ -103,7 +130,38 @@ export default function Dashboard() {
         ))}
       </div>
 
-      {/* Maintenance Alerts — full-width hero card */}
+      {/* Analytics — completed cases, last 30 days */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+        <div className="surface-1 rounded-lg border border-border p-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Most Common Issue · 30d</span>
+            <Flame className="h-4 w-4 text-amber-500" />
+          </div>
+          {analytics.mostCommon ? (
+            <>
+              <p className="text-lg font-semibold truncate">{analytics.mostCommon[0]}</p>
+              <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">{analytics.mostCommon[1]} completed case{analytics.mostCommon[1] === 1 ? '' : 's'}</p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">No completed cases yet</p>
+          )}
+        </div>
+        <div className="surface-1 rounded-lg border border-border p-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Most Expensive Category · 30d</span>
+            <DollarSign className="h-4 w-4 text-emerald-500" />
+          </div>
+          {analytics.mostExpensive && analytics.mostExpensive[1] > 0 ? (
+            <>
+              <p className="text-lg font-semibold truncate">{analytics.mostExpensive[0]}</p>
+              <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">${analytics.mostExpensive[1].toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">No payment data yet</p>
+          )}
+        </div>
+      </div>
+
       <div className="surface-1 rounded-lg border border-border mb-6">
         <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">

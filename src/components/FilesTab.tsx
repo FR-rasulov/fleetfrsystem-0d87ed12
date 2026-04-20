@@ -3,6 +3,7 @@ import { Plus, Truck, Container } from 'lucide-react';
 import { useFleet } from '@/store/FleetContext';
 import { FileTile } from './FileTile';
 import { uploadFile } from '@/lib/storage';
+import { supabase } from '@/integrations/supabase/client';
 import type { Vehicle, VehicleAttachment } from '@/types';
 
 interface FilesTabProps {
@@ -96,13 +97,23 @@ function VehicleFilesGroup({
     for (const file of Array.from(list)) {
       try {
         const u = await uploadFile('vehicles', vehicle.id, file);
+        const id = crypto.randomUUID();
         uploaded.push({
-          id: crypto.randomUUID(),
+          id,
           name: u.name,
           url: u.url,
           storagePath: u.path,
           type: u.type,
           createdAt: new Date().toISOString(),
+        });
+        // Persist metadata to attachments table for analytics + future migration
+        await supabase.from('attachments').insert({
+          entity_type: 'vehicle',
+          entity_id: vehicle.id,
+          name: u.name,
+          url: u.url,
+          storage_path: u.path,
+          file_type: u.type,
         });
       } catch (err) {
         console.error('Upload failed', err);
@@ -131,7 +142,7 @@ function VehicleFilesGroup({
         >
           <Plus className="h-3 w-3" /> Add file
         </button>
-        <input ref={inputRef} type="file" multiple className="hidden" onChange={handleAdd} accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" />
+        <input ref={inputRef} type="file" multiple className="hidden" onChange={handleAdd} accept="*/*" />
       </div>
       <div className="p-3">
         {visibleFiles.length === 0 ? (
