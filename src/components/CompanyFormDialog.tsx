@@ -165,7 +165,7 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
               <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
                 <Paperclip className="h-3.5 w-3.5 mr-1" /> Upload
               </Button>
-              <input ref={fileRef} type="file" accept="image/*,video/*,.pdf,.doc,.docx" multiple className="hidden" onChange={handleFileUpload} />
+              <input ref={fileRef} type="file" accept="*/*" multiple className="hidden" onChange={handleFileUpload} />
             </div>
             {attachments.length > 0 && (
               <div className="grid grid-cols-3 gap-2 mt-2">

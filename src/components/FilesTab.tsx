@@ -131,7 +131,7 @@ function VehicleFilesGroup({
         >
           <Plus className="h-3 w-3" /> Add file
         </button>
-        <input ref={inputRef} type="file" multiple className="hidden" onChange={handleAdd} accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx" />
+        <input ref={inputRef} type="file" multiple className="hidden" onChange={handleAdd} accept="*/*" />
       </div>
       <div className="p-3">
         {visibleFiles.length === 0 ? (
