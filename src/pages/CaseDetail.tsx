@@ -14,6 +14,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { MessageMenu } from '@/components/MessageMenu';
 import type { ActivityLogEntry } from '@/types';
 import { fileToDataUrl } from '@/lib/fileUtils';
+import { uploadFile } from '@/lib/storage';
+import { supabase } from '@/integrations/supabase/client';
 
 /* ── Linkify: raw <a> anchors only — no inline-flex wrapper, no icon overlay,
       no URL transformation. This guarantees the full original URL is the
