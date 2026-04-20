@@ -130,7 +130,38 @@ export default function Dashboard() {
         ))}
       </div>
 
-      {/* Maintenance Alerts — full-width hero card */}
+      {/* Analytics — completed cases, last 30 days */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+        <div className="surface-1 rounded-lg border border-border p-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Most Common Issue · 30d</span>
+            <Flame className="h-4 w-4 text-amber-500" />
+          </div>
+          {analytics.mostCommon ? (
+            <>
+              <p className="text-lg font-semibold truncate">{analytics.mostCommon[0]}</p>
+              <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">{analytics.mostCommon[1]} completed case{analytics.mostCommon[1] === 1 ? '' : 's'}</p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">No completed cases yet</p>
+          )}
+        </div>
+        <div className="surface-1 rounded-lg border border-border p-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Most Expensive Category · 30d</span>
+            <DollarSign className="h-4 w-4 text-emerald-500" />
+          </div>
+          {analytics.mostExpensive && analytics.mostExpensive[1] > 0 ? (
+            <>
+              <p className="text-lg font-semibold truncate">{analytics.mostExpensive[0]}</p>
+              <p className="text-xs text-muted-foreground mt-0.5 tabular-nums">${analytics.mostExpensive[1].toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">No payment data yet</p>
+          )}
+        </div>
+      </div>
+
       <div className="surface-1 rounded-lg border border-border mb-6">
         <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
