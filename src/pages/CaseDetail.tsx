@@ -102,9 +102,67 @@ function InlineSelectEdit({ value, options, onSave, renderValue }: { value: stri
   );
 }
 
-      no URL transformation. This guarantees the full original URL is the
-      href and the link text, so Google Maps / external sites open cleanly. ── */
-function Linkify({ children }: { children: string }) {
+/* ── Inline system log row (status changes, case created) ── */
+function SystemLog({ log }: { log: ActivityLogEntry }) {
+  return (
+    <div id={`msg-${log.id}`} className="flex items-center gap-2 py-1 px-3">
+      <div className="h-1 w-1 rounded-full bg-muted-foreground/40" />
+      <p className="text-[11px] text-muted-foreground/60 flex-1">{log.message}</p>
+      <span className="text-[10px] text-muted-foreground/40">{format(new Date(log.createdAt), 'h:mm a')}</span>
+    </div>
+  );
+}
+
+/* ── Payment / service-stop bubble (right-aligned, distinct color) ── */
+function MetaBubble({ log, searchQuery }: { log: ActivityLogEntry; searchQuery: string }) {
+  const isPayment = log.type === 'payment';
+  const md = log.metadata;
+  const hl = (s: string) => {
+    if (!searchQuery) return <Linkify>{s}</Linkify>;
+    const idx = s.toLowerCase().indexOf(searchQuery.toLowerCase());
+    if (idx === -1) return <Linkify>{s}</Linkify>;
+    return <>{s.slice(0, idx)}<mark className="bg-primary/30 text-foreground rounded px-0.5">{s.slice(idx, idx + searchQuery.length)}</mark>{s.slice(idx + searchQuery.length)}</>;
+  };
+  return (
+    <div className="flex justify-end px-2 py-1">
+      <div
+        id={`msg-${log.id}`}
+        className={`max-w-[70%] rounded-2xl px-3 py-2 border ${isPayment ? 'bg-emerald-500/10 border-emerald-500/25' : 'bg-violet-500/10 border-violet-500/25'} [overflow-wrap:anywhere]`}
+      >
+        {isPayment ? (
+          <>
+            <div className="flex items-center gap-2 mb-0.5">
+              <DollarSign className="h-3.5 w-3.5 text-emerald-500" />
+              <span className="text-[10px] font-medium text-emerald-500/80 uppercase tracking-wider">Payment</span>
+            </div>
+            <p className="text-sm">{hl(log.message)}</p>
+          </>
+        ) : md ? (
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <MapPin className="h-3.5 w-3.5 text-violet-500" />
+              <span className="text-sm font-medium">{hl(md.shopName || '')}</span>
+            </div>
+            <p className="text-xs text-muted-foreground pl-5"><Linkify>{md.address || ''}</Linkify></p>
+            {md.phone && (
+              <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1">
+                <Phone className="h-3 w-3" /><Linkify>{md.phone}</Linkify>
+              </p>
+            )}
+            {md.note && (
+              <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1"><StickyNote className="h-3 w-3" />{hl(md.note)}</p>
+            )}
+          </div>
+        ) : null}
+        <div className="flex items-center justify-end gap-1.5 mt-1">
+          <span className="text-[10px] text-muted-foreground/70">{format(new Date(log.createdAt), 'h:mm a')}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+
   const urlRegex = /(https?:\/\/[^\s]+)/g;
   const phoneRegex = /(\+?1?[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4})/g;
   const combined = new RegExp(`(${urlRegex.source})|(${phoneRegex.source})`, 'g');
