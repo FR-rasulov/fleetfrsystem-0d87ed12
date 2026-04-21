@@ -104,6 +104,7 @@ interface FleetContextValue {
   deleteCase: (id: string) => void;
   updateCaseStatus: (caseId: string, statusId: string) => void;
   addAttachment: (caseId: string, attachment: Omit<Attachment, 'id' | 'createdAt'>) => void;
+  addAttachmentGroup: (caseId: string, attachments: Omit<Attachment, 'id' | 'createdAt'>[], caption?: string) => void;
   deleteAttachment: (caseId: string, attachmentId: string) => void;
   addPayment: (data: Omit<Payment, 'id' | 'createdAt'>) => Payment;
   updatePayment: (payment: Payment) => void;
