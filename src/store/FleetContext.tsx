@@ -207,6 +207,25 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       dispatch({ type: 'UPDATE_CASE', payload: { ...c, attachments: [...c.attachments, attachment] } });
       addLog(caseId, 'attachment', `Attachment "${att.name}" added`, undefined, undefined, attachment.id);
     },
+    addAttachmentGroup: (caseId, atts, caption) => {
+      const c = state.cases.find(x => x.id === caseId);
+      if (!c || atts.length === 0) return;
+      const now = new Date().toISOString();
+      const created = atts.map(a => ({ ...a, id: uuid(), createdAt: now }));
+      dispatch({ type: 'UPDATE_CASE', payload: { ...c, attachments: [...c.attachments, ...created] } });
+      const ids = created.map(x => x.id);
+      const log: ActivityLogEntry = {
+        id: uuid(),
+        caseId,
+        type: 'attachment',
+        message: created.length === 1 ? `Attachment "${created[0].name}" added` : `${created.length} attachments added`,
+        createdAt: now,
+        attachmentId: ids[0],
+        attachmentIds: ids,
+        caption: caption?.trim() || undefined,
+      };
+      dispatch({ type: 'ADD_LOG', payload: log });
+    },
     deleteAttachment: (caseId, attachmentId) => {
       const c = state.cases.find(x => x.id === caseId);
       if (!c) return;
