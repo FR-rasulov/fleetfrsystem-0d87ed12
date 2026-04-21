@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
-import { FileText, Play, Download, Pencil, RefreshCw, Trash2, ExternalLink, Check, X } from 'lucide-react';
-import { openInNewTab, triggerDownload, isLegacyUrl } from '@/lib/fileUtils';
+import { FileText, Play, Download, Pencil, RefreshCw, Trash2, ExternalLink, Check, X, FileType2 } from 'lucide-react';
+import { openInNewTab, triggerDownload, isLegacyUrl, getFileType } from '@/lib/fileUtils';
 import { uploadFile } from '@/lib/storage';
 import type { VehicleAttachment } from '@/types';
 
@@ -30,11 +30,16 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
   const [draft, setDraft] = useState('');
   const replaceRef = useRef<HTMLInputElement>(null);
   const legacy = isLegacyUrl(file.url);
+  // URL-based kind is the source of truth — never trust legacy `file.type`
+  // alone, since old records may have 'file' for everything.
+  const kind = getFileType(file.url || file.name);
 
-  const open = () => {
+  const open = (e?: React.MouseEvent) => {
+    e?.stopPropagation();
     if (legacy) { triggerDownload(file.url, file.name); return; }
-    if (file.type === 'image' || file.type === 'video') onOpenLightbox(file.url, file.type, file.name);
-    else openInNewTab(file.url, file.name);
+    if (kind === 'image' || kind === 'video') onOpenLightbox(file.url, kind, file.name);
+    else if (kind === 'pdf') openInNewTab(file.url, file.name);
+    else triggerDownload(file.url, file.name);
   };
 
   const ext = (file.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 5);
@@ -72,12 +77,23 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
         className="block w-full h-28 bg-muted/40 overflow-hidden relative"
         title={`Open ${file.name}`}
       >
-        {file.type === 'image' ? (
-          <img src={file.url} alt={file.name} className="w-full h-full object-cover" />
-        ) : file.type === 'video' ? (
+        {kind === 'image' && !legacy ? (
+          <img
+            src={file.url}
+            alt={file.name}
+            loading="lazy"
+            className="w-full h-full object-cover"
+            onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+          />
+        ) : kind === 'video' && !legacy ? (
           <div className="relative w-full h-full bg-black">
-            <video src={file.url} className="w-full h-full object-cover opacity-80" />
+            <video src={file.url} className="w-full h-full object-cover opacity-80" preload="metadata" />
             <Play className="absolute inset-0 m-auto h-6 w-6 text-white drop-shadow" fill="currentColor" />
+          </div>
+        ) : kind === 'pdf' ? (
+          <div className="w-full h-full flex flex-col items-center justify-center gap-1 bg-rose-500/5">
+            <FileType2 className="h-7 w-7 text-rose-500/80" />
+            <span className="text-[10px] font-mono text-rose-500/80">PDF</span>
           </div>
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center gap-1">
