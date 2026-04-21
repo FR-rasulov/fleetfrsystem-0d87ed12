@@ -761,20 +761,6 @@ export default function CaseDetail() {
                     />
                   );
                 })
-                    key={log.id}
-                    log={log}
-                    logs={logs}
-                    caseData={caseData}
-                    payments={payments}
-                    onReply={setReplyToId}
-                    onDelete={deleteLog}
-                    onPin={togglePinLog}
-                    onUpdate={updateLog}
-                    onScrollTo={scrollToMessage}
-                    searchQuery={searchQuery}
-                    onOpenLightbox={(url, type) => setLightbox({ url, type })}
-                  />
-                ))
               )}
             </div>
 
