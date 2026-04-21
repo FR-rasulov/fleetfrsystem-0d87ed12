@@ -249,6 +249,20 @@ export default function CaseDetail() {
     );
   }, [reversedLogs, searchQuery]);
 
+  // Every image/video attached to this case, in display order — used by the
+  // gallery lightbox so prev/next navigates across all media.
+  const galleryItems = useMemo(() => {
+    return caseData
+      ? caseData.attachments
+          .map(a => {
+            const kind = getFileType(a.url || a.name);
+            if (kind !== 'image' && kind !== 'video') return null;
+            return { id: a.id, url: a.url, name: a.name, type: kind as 'image' | 'video' };
+          })
+          .filter((x): x is { id: string; url: string; name: string; type: 'image' | 'video' } => !!x)
+      : [];
+  }, [caseData?.attachments]);
+
   const updateField = (field: string, value: string | undefined) => {
     updateCase({ ...caseData, [field]: value });
   };
@@ -648,7 +662,10 @@ export default function CaseDetail() {
                 {caseData.attachments.map(att => {
                   const kind = getFileType(att.url || att.name);
                   const handleClick = () => {
-                    if (kind === 'image' || kind === 'video') setLightbox({ url: att.url, type: kind });
+                    if (kind === 'image' || kind === 'video') {
+                      const idx = galleryItems.findIndex(g => g.id === att.id);
+                      setLightbox({ items: galleryItems.map(g => ({ url: g.url, type: g.type, name: g.name })), startIndex: Math.max(0, idx) });
+                    }
                     else if (kind === 'pdf') openInNewTab(att.url, att.name);
                     else triggerDownload(att.url, att.name);
                   };
