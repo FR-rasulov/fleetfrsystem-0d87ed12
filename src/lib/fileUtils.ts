@@ -23,6 +23,23 @@ export function isHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url);
 }
 
+/**
+ * Detect file kind from a URL or filename. This is the source of truth for
+ * UI rendering — never trust legacy `type` fields alone, since old data may
+ * have generic 'file' for everything.
+ */
+export type FileKind = 'image' | 'video' | 'pdf' | 'other';
+export function getFileType(urlOrName: string): FileKind {
+  // Strip query string, then take extension
+  const clean = urlOrName.split('?')[0].split('#')[0];
+  const ext = clean.split('.').pop()?.toLowerCase();
+  if (!ext) return 'other';
+  if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'svg', 'avif', 'heic'].includes(ext)) return 'image';
+  if (['mp4', 'webm', 'mov', 'm4v', 'mkv'].includes(ext)) return 'video';
+  if (ext === 'pdf') return 'pdf';
+  return 'other';
+}
+
 /** True if URL is a legacy unsupported scheme (data:, blob:). */
 export function isLegacyUrl(url: string): boolean {
   return /^(data:|blob:)/i.test(url);
@@ -40,10 +57,16 @@ export function openInNewTab(url: string, filename?: string) {
     return;
   }
   const win = window.open(url, '_blank', 'noopener,noreferrer');
-  if (!win) {
-    // Popup blocked — fall back to download.
-    triggerDownload(url, filename || 'file');
+  if (win) return;
+  // Popup blocked — try blank-then-redirect (Chrome/Brave workaround).
+  const blank = window.open();
+  if (blank) {
+    blank.opener = null;
+    blank.location.href = url;
+    return;
   }
+  // Final fallback — force download so the user still gets the file.
+  triggerDownload(url, filename || 'file');
 }
 
 /**

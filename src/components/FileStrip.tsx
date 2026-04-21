@@ -1,6 +1,6 @@
 import { useRef } from 'react';
-import { FileText, Play, Plus } from 'lucide-react';
-import { openInNewTab, triggerDownload, isLegacyUrl } from '@/lib/fileUtils';
+import { FileText, Play, Plus, FileType2 } from 'lucide-react';
+import { openInNewTab, triggerDownload, isLegacyUrl, getFileType } from '@/lib/fileUtils';
 import { uploadFile } from '@/lib/storage';
 import type { VehicleAttachment } from '@/types';
 
@@ -46,11 +46,14 @@ export function FileStrip({ files, ownerId, scope, onChange, onOpenLightbox }: F
     if (addRef.current) addRef.current.value = '';
   };
 
+  const firstKind = first ? getFileType(first.url || first.name) : 'other';
+
   const openFirst = () => {
     if (!first) return;
     if (isLegacyUrl(first.url)) { triggerDownload(first.url, first.name); return; }
-    if (first.type === 'image' || first.type === 'video') onOpenLightbox(first.url, first.type, first.name);
-    else openInNewTab(first.url, first.name);
+    if (firstKind === 'image' || firstKind === 'video') onOpenLightbox(first.url, firstKind, first.name);
+    else if (firstKind === 'pdf') openInNewTab(first.url, first.name);
+    else triggerDownload(first.url, first.name);
   };
 
   return (
@@ -62,12 +65,16 @@ export function FileStrip({ files, ownerId, scope, onChange, onOpenLightbox }: F
           className="relative w-9 h-9 rounded border border-border bg-muted/40 overflow-hidden flex-shrink-0"
           title={first.name}
         >
-          {first.type === 'image' ? (
-            <img src={first.url} alt={first.name} className="w-full h-full object-cover" />
-          ) : first.type === 'video' ? (
+          {firstKind === 'image' ? (
+            <img src={first.url} alt={first.name} loading="lazy" className="w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+          ) : firstKind === 'video' ? (
             <div className="relative w-full h-full bg-black">
-              <video src={first.url} className="w-full h-full object-cover opacity-70" />
+              <video src={first.url} className="w-full h-full object-cover opacity-70" preload="metadata" />
               <Play className="absolute inset-0 m-auto h-3 w-3 text-white" fill="currentColor" />
+            </div>
+          ) : firstKind === 'pdf' ? (
+            <div className="w-full h-full flex items-center justify-center bg-destructive/5">
+              <FileType2 className="h-3.5 w-3.5 text-destructive/80" />
             </div>
           ) : (
             <div className="w-full h-full flex items-center justify-center">

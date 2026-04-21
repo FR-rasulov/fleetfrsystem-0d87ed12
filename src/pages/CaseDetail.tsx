@@ -13,8 +13,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { MessageMenu } from '@/components/MessageMenu';
 import type { ActivityLogEntry } from '@/types';
-import { fileToDataUrl } from '@/lib/fileUtils';
+import { fileToDataUrl, getFileType, openInNewTab, triggerDownload } from '@/lib/fileUtils';
 import { uploadFile } from '@/lib/storage';
+import { FileType2, FileText as FileTextIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 
 /* ── Linkify: raw <a> anchors only — no inline-flex wrapper, no icon overlay,
@@ -266,35 +267,59 @@ function TimelineMessage({
 
         {isAttachment && (
           <div>
-            {att ? (
-              <div className="space-y-1.5">
-                <div
-                  className="rounded-lg border border-border overflow-hidden cursor-pointer max-w-[320px] hover:border-primary/30 transition-colors"
-                  onClick={() => onOpenLightbox(att.url, att.type)}
-                >
-                  {att.type === 'image' ? (
-                    <img src={att.url} alt={att.name} className="w-full max-h-[240px] object-cover" />
+            {att ? (() => {
+              const kind = getFileType(att.url || att.name);
+              const handleAttClick = () => {
+                if (kind === 'image' || kind === 'video') onOpenLightbox(att.url, kind);
+                else if (kind === 'pdf') openInNewTab(att.url, att.name);
+                else triggerDownload(att.url, att.name);
+              };
+              return (
+                <div className="space-y-1.5">
+                  <div
+                    className="rounded-lg border border-border overflow-hidden cursor-pointer max-w-[320px] hover:border-primary/30 transition-colors"
+                    onClick={handleAttClick}
+                  >
+                    {kind === 'image' ? (
+                      <img src={att.url} alt={att.name} loading="lazy" className="w-full max-h-[240px] object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+                    ) : kind === 'video' ? (
+                      <video src={att.url} preload="metadata" className="w-full max-h-[240px] object-cover" />
+                    ) : kind === 'pdf' ? (
+                      <div className="flex items-center gap-3 p-3 bg-destructive/5">
+                        <FileType2 className="h-8 w-8 text-destructive/80 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium truncate">{att.name}</p>
+                          <p className="text-[11px] text-muted-foreground">PDF · click to open</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-3 p-3 bg-muted/30">
+                        <FileTextIcon className="h-8 w-8 text-muted-foreground shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium truncate">{att.name}</p>
+                          <p className="text-[11px] text-muted-foreground">File · click to download</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                  {log.caption ? (
+                    editing ? (
+                      <div className="space-y-2">
+                        <Input value={editDraft} onChange={e => setEditDraft(e.target.value)} className="h-7 text-sm" autoFocus />
+                        <div className="flex gap-1">
+                          <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-6 text-xs">Cancel</Button>
+                          <Button size="sm" onClick={() => { onUpdate({ ...log, caption: editDraft.trim() }); setEditing(false); }} className="h-6 text-xs">Save</Button>
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{highlightMatch(log.caption)}{log.editedAt && <span className="text-[10px] text-muted-foreground/50 ml-1">(edited)</span>}</p>
+                    )
                   ) : (
-                    <video src={att.url} className="w-full max-h-[240px] object-cover" />
+                    <p className="text-xs text-muted-foreground/60 flex items-center gap-1"><ImageIcon className="h-3 w-3" />{att.name}</p>
                   )}
                 </div>
-                {log.caption ? (
-                  editing ? (
-                    <div className="space-y-2">
-                      <Input value={editDraft} onChange={e => setEditDraft(e.target.value)} className="h-7 text-sm" autoFocus />
-                      <div className="flex gap-1">
-                        <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-6 text-xs">Cancel</Button>
-                        <Button size="sm" onClick={() => { onUpdate({ ...log, caption: editDraft.trim() }); setEditing(false); }} className="h-6 text-xs">Save</Button>
-                      </div>
-                    </div>
-                  ) : (
-                    <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{highlightMatch(log.caption)}{log.editedAt && <span className="text-[10px] text-muted-foreground/50 ml-1">(edited)</span>}</p>
-                  )
-                ) : (
-                  <p className="text-xs text-muted-foreground/60 flex items-center gap-1"><ImageIcon className="h-3 w-3" />{att.name}</p>
-                )}
-              </div>
-            ) : (
+              );
+            })() : (
               <p className="text-xs text-muted-foreground italic">{highlightMatch(log.message)}</p>
             )}
           </div>
@@ -788,22 +813,38 @@ export default function CaseDetail() {
               <p className="text-xs text-muted-foreground">No attachments</p>
             ) : (
               <div className="grid grid-cols-2 gap-2">
-                {caseData.attachments.map(att => (
-                  <div key={att.id} className="rounded border border-border overflow-hidden relative group cursor-pointer" onClick={() => setLightbox({ url: att.url, type: att.type })}>
-                    {att.type === 'image' ? (
-                      <img src={att.url} alt={att.name} className="w-full h-20 object-cover" />
-                    ) : (
-                      <video src={att.url} className="w-full h-20 object-cover" />
-                    )}
-                    <button
-                      onClick={e => { e.stopPropagation(); deleteAttachment(caseData.id, att.id); }}
-                      className="absolute top-1 right-1 bg-background/80 rounded p-0.5 opacity-0 group-hover:opacity-100 transition-opacity text-destructive"
-                    >
-                      <Trash2 className="h-3 w-3" />
-                    </button>
-                    <p className="text-[10px] text-muted-foreground truncate px-1.5 py-1">{att.name}</p>
-                  </div>
-                ))}
+                {caseData.attachments.map(att => {
+                  const kind = getFileType(att.url || att.name);
+                  const handleClick = () => {
+                    if (kind === 'image' || kind === 'video') setLightbox({ url: att.url, type: kind });
+                    else if (kind === 'pdf') openInNewTab(att.url, att.name);
+                    else triggerDownload(att.url, att.name);
+                  };
+                  return (
+                    <div key={att.id} className="rounded border border-border overflow-hidden relative group cursor-pointer" onClick={handleClick}>
+                      {kind === 'image' ? (
+                        <img src={att.url} alt={att.name} loading="lazy" className="w-full h-20 object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+                      ) : kind === 'video' ? (
+                        <video src={att.url} preload="metadata" className="w-full h-20 object-cover" />
+                      ) : kind === 'pdf' ? (
+                        <div className="w-full h-20 flex items-center justify-center bg-destructive/5">
+                          <FileType2 className="h-6 w-6 text-destructive/80" />
+                        </div>
+                      ) : (
+                        <div className="w-full h-20 flex items-center justify-center bg-muted/30">
+                          <FileTextIcon className="h-6 w-6 text-muted-foreground" />
+                        </div>
+                      )}
+                      <button
+                        onClick={e => { e.stopPropagation(); deleteAttachment(caseData.id, att.id); }}
+                        className="absolute top-1 right-1 bg-background/80 rounded p-0.5 opacity-0 group-hover:opacity-100 transition-opacity text-destructive"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                      <p className="text-[10px] text-muted-foreground truncate px-1.5 py-1">{att.name}</p>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
