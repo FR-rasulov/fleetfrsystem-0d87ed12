@@ -723,8 +723,44 @@ export default function CaseDetail() {
                   {searchQuery ? 'No matches found' : 'No activity yet'}
                 </p>
               ) : (
-                filteredLogs.map(log => (
-                  <TimelineMessage
+                filteredLogs.map(log => {
+                  if (log.type === 'status_change' || log.type === 'created') {
+                    return <SystemLog key={log.id} log={log} />;
+                  }
+                  if (log.type === 'payment' || log.type === 'service_stop') {
+                    return <MetaBubble key={log.id} log={log} searchQuery={searchQuery} />;
+                  }
+                  const ids = log.attachmentIds && log.attachmentIds.length > 0
+                    ? log.attachmentIds
+                    : (log.attachmentId ? [log.attachmentId] : []);
+                  const atts: BubbleAttachment[] = ids
+                    .map(aid => {
+                      const a = caseData.attachments.find(x => x.id === aid);
+                      if (!a) return null;
+                      const pending = pendingMap[a.id];
+                      return { id: a.id, url: a.url, name: a.name, status: pending?.status };
+                    })
+                    .filter((x): x is BubbleAttachment => !!x);
+                  const replyTo = log.replyToId ? logs.find(l => l.id === log.replyToId) : null;
+                  return (
+                    <MessageBubble
+                      key={log.id}
+                      log={log}
+                      attachments={atts}
+                      replyTo={replyTo}
+                      searchQuery={searchQuery}
+                      onReply={setReplyToId}
+                      onPin={togglePinLog}
+                      onDelete={deleteLog}
+                      onUpdate={updateLog}
+                      onScrollTo={scrollToMessage}
+                      onOpenMedia={(attId) => {
+                        const idx = galleryItems.findIndex(g => g.id === attId);
+                        setLightbox({ items: galleryItems.map(g => ({ url: g.url, type: g.type, name: g.name })), startIndex: Math.max(0, idx) });
+                      }}
+                    />
+                  );
+                })
                     key={log.id}
                     log={log}
                     logs={logs}
