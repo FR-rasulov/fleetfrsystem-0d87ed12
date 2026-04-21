@@ -108,6 +108,8 @@ export interface ActivityLogEntry {
   metadata?: Record<string, string>;
   replyToId?: string;
   attachmentId?: string;
+  /** Multi-file upload: many attachments share one bubble. */
+  attachmentIds?: string[];
   pinned?: boolean;
   caption?: string;
   editedAt?: string;

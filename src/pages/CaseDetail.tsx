@@ -1,63 +1,44 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useFleet } from '@/store/FleetContext';
-import { useState, useRef, useMemo, useCallback, useEffect, Fragment } from 'react';
+import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { format } from 'date-fns';
 import {
   ArrowLeft, Send, DollarSign, Paperclip, Trash2, MapPin, Reply, Pencil,
-  Check, X, Phone, StickyNote, Pin, Search, Image as ImageIcon, AlertTriangle
+  Check, X, Phone, StickyNote, Pin, Search, AlertTriangle, Loader2
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { MessageMenu } from '@/components/MessageMenu';
 import type { ActivityLogEntry } from '@/types';
-import { fileToDataUrl, getFileType, openInNewTab, triggerDownload } from '@/lib/fileUtils';
+import { getFileType, openInNewTab, triggerDownload } from '@/lib/fileUtils';
 import { uploadFile } from '@/lib/storage';
 import { FileType2, FileText as FileTextIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { MessageBubble, type BubbleAttachment } from '@/components/MessageBubble';
+import { LightboxGallery, type LightboxItem } from '@/components/LightboxGallery';
 
-/* ── Linkify: raw <a> anchors only — no inline-flex wrapper, no icon overlay,
-      no URL transformation. This guarantees the full original URL is the
-      href and the link text, so Google Maps / external sites open cleanly. ── */
+/* ── Linkify (used by service stop / address fields) ── */
 function Linkify({ children }: { children: string }) {
   const urlRegex = /(https?:\/\/[^\s]+)/g;
   const phoneRegex = /(\+?1?[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4})/g;
   const combined = new RegExp(`(${urlRegex.source})|(${phoneRegex.source})`, 'g');
-
   const parts: (string | JSX.Element)[] = [];
   let lastIndex = 0;
-  let match: RegExpExecArray | null;
+  let m: RegExpExecArray | null;
   let key = 0;
-
-  while ((match = combined.exec(children)) !== null) {
-    if (match.index > lastIndex) parts.push(children.slice(lastIndex, match.index));
-    const text = match[0];
-    if (match[1]) {
-      parts.push(
-        <a
-          key={key++}
-          href={text}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="text-primary hover:underline break-all"
-        >
-          {text}
-        </a>
-      );
+  while ((m = combined.exec(children)) !== null) {
+    if (m.index > lastIndex) parts.push(children.slice(lastIndex, m.index));
+    const text = m[0];
+    if (m[1]) {
+      parts.push(<a key={key++} href={text} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-all">{text}</a>);
     } else {
-      const digits = text.replace(/\D/g, '');
-      parts.push(
-        <a key={key++} href={`tel:${digits}`} className="text-primary hover:underline">
-          {text}
-        </a>
-      );
+      parts.push(<a key={key++} href={`tel:${text.replace(/\D/g, '')}`} className="text-primary hover:underline">{text}</a>);
     }
-    lastIndex = match.index + text.length;
+    lastIndex = m.index + text.length;
   }
   if (lastIndex < children.length) parts.push(children.slice(lastIndex));
-
   return <>{parts}</>;
 }
 
@@ -121,258 +102,74 @@ function InlineSelectEdit({ value, options, onSave, renderValue }: { value: stri
   );
 }
 
-/* ── Lightbox ── */
-function Lightbox({ url, type, onClose }: { url: string; type: 'image' | 'video'; onClose: () => void }) {
+/* ── Inline system log row (status changes, case created) ── */
+function SystemLog({ log }: { log: ActivityLogEntry }) {
   return (
-    <div className="fixed inset-0 z-50 bg-background/90 flex items-center justify-center" onClick={onClose}>
-      <button className="absolute top-4 right-4 text-foreground" onClick={onClose}><X className="h-6 w-6" /></button>
-      {type === 'image' ? (
-        <img src={url} alt="" className="max-w-[90vw] max-h-[90vh] rounded-lg" onClick={e => e.stopPropagation()} />
-      ) : (
-        <video src={url} controls className="max-w-[90vw] max-h-[90vh] rounded-lg" onClick={e => e.stopPropagation()} />
-      )}
+    <div id={`msg-${log.id}`} className="flex items-center gap-2 py-1 px-3">
+      <div className="h-1 w-1 rounded-full bg-muted-foreground/40" />
+      <p className="text-[11px] text-muted-foreground/60 flex-1">{log.message}</p>
+      <span className="text-[10px] text-muted-foreground/40">{format(new Date(log.createdAt), 'h:mm a')}</span>
     </div>
   );
 }
 
-/* ── Delete Confirmation ── */
-function ConfirmDelete({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
-  return (
-    <div className="flex items-center gap-2 text-xs bg-destructive/10 rounded px-2 py-1 mt-1">
-      <AlertTriangle className="h-3 w-3 text-destructive" />
-      <span className="text-destructive">Delete?</span>
-      <button onClick={onConfirm} className="text-destructive font-medium hover:underline">Yes</button>
-      <button onClick={onCancel} className="text-muted-foreground hover:text-foreground">No</button>
-    </div>
-  );
-}
-
-/* ── Timeline Message Component ── */
-function TimelineMessage({
-  log, logs, caseData, payments, onReply, onDelete, onPin, onUpdate, onScrollTo, searchQuery, onOpenLightbox
-}: {
-  log: ActivityLogEntry;
-  logs: ActivityLogEntry[];
-  caseData: any;
-  payments: any[];
-  onReply: (id: string) => void;
-  onDelete: (id: string) => void;
-  onPin: (id: string) => void;
-  onUpdate: (log: ActivityLogEntry) => void;
-  onScrollTo: (id: string) => void;
-  searchQuery: string;
-  onOpenLightbox: (url: string, type: 'image' | 'video') => void;
-}) {
-  const [showConfirmDelete, setShowConfirmDelete] = useState(false);
-  const [editing, setEditing] = useState(false);
-  const [editDraft, setEditDraft] = useState(log.message);
-
-  const replyTo = log.replyToId ? logs.find(l => l.id === log.replyToId) : null;
-  const att = log.attachmentId ? caseData.attachments.find((a: any) => a.id === log.attachmentId) : null;
-  const isSystem = log.type === 'status_change' || log.type === 'created';
-  const isNote = log.type === 'note';
+/* ── Payment / service-stop bubble (right-aligned, distinct color) ── */
+function MetaBubble({ log, searchQuery }: { log: ActivityLogEntry; searchQuery: string }) {
   const isPayment = log.type === 'payment';
-  const isServiceStop = log.type === 'service_stop';
-  const isAttachment = log.type === 'attachment';
-
-  const highlightMatch = (text: string) => {
-    if (!searchQuery) return <Linkify>{text}</Linkify>;
-    const idx = text.toLowerCase().indexOf(searchQuery.toLowerCase());
-    if (idx === -1) return <Linkify>{text}</Linkify>;
-    return (
-      <>{text.slice(0, idx)}<mark className="bg-primary/30 text-foreground rounded px-0.5">{text.slice(idx, idx + searchQuery.length)}</mark>{text.slice(idx + searchQuery.length)}</>
-    );
+  const md = log.metadata;
+  const hl = (s: string) => {
+    if (!searchQuery) return <Linkify>{s}</Linkify>;
+    const idx = s.toLowerCase().indexOf(searchQuery.toLowerCase());
+    if (idx === -1) return <Linkify>{s}</Linkify>;
+    return <>{s.slice(0, idx)}<mark className="bg-primary/30 text-foreground rounded px-0.5">{s.slice(idx, idx + searchQuery.length)}</mark>{s.slice(idx + searchQuery.length)}</>;
   };
-
-  const handleSaveEdit = () => {
-    if (editDraft.trim()) {
-      onUpdate({ ...log, message: editDraft.trim(), editedAt: new Date().toISOString() });
-    }
-    setEditing(false);
-  };
-
-  // System logs: minimal
-  if (isSystem) {
-    return (
-      <div id={`msg-${log.id}`} className="flex items-center gap-2 py-1 px-3">
-        <div className="h-1 w-1 rounded-full bg-muted-foreground/40" />
-        <p className="text-[11px] text-muted-foreground/60 flex-1">{highlightMatch(log.message)}</p>
-        <span className="text-[10px] text-muted-foreground/40">{format(new Date(log.createdAt), 'h:mm a')}</span>
-      </div>
-    );
-  }
-
-  const copyText = () => {
-    let text = log.message;
-    if (isAttachment && log.caption) text = log.caption;
-    if (isServiceStop && log.metadata) {
-      text = [log.metadata.shopName, log.metadata.address, log.metadata.phone, log.metadata.note]
-        .filter(Boolean).join('\n');
-    }
-    navigator.clipboard?.writeText(text).catch(() => {});
-  };
-
   return (
-    <MessageMenu
-      onReply={() => onReply(log.id)}
-      onPin={() => onPin(log.id)}
-      onEdit={(isNote || (isAttachment && log.caption)) ? () => { setEditDraft(isNote ? log.message : (log.caption || '')); setEditing(true); } : undefined}
-      onCopy={copyText}
-      onDelete={!isSystem ? () => setShowConfirmDelete(true) : undefined}
-      pinned={log.pinned}
-      canEdit={isNote || (isAttachment && !!log.caption)}
-      canDelete={!isSystem}
-    >
+    <div className="flex justify-end px-2 py-1">
       <div
         id={`msg-${log.id}`}
-        className={`group relative px-3 py-2 rounded-lg transition-colors hover:bg-accent/30 max-w-[70%] [overflow-wrap:anywhere] [word-break:break-word] ${log.pinned ? 'ring-1 ring-primary/20 bg-primary/5' : ''}`}
+        className={`max-w-[70%] rounded-2xl px-3 py-2 border ${isPayment ? 'bg-emerald-500/10 border-emerald-500/25' : 'bg-violet-500/10 border-violet-500/25'} [overflow-wrap:anywhere]`}
       >
-        {/* Reply reference */}
-        {replyTo && (
-          <button
-            onClick={() => onScrollTo(replyTo.id)}
-            className="flex items-center gap-1.5 text-[11px] text-muted-foreground mb-1.5 hover:text-foreground transition-colors"
-          >
-            <Reply className="h-3 w-3 rotate-180" />
-            <span className="truncate max-w-[300px] border-l-2 border-primary/30 pl-1.5">
-              {replyTo.message.slice(0, 80)}{replyTo.message.length > 80 ? '…' : ''}
-            </span>
-          </button>
-        )}
-
-        {/* Pin badge */}
-        {log.pinned && (
-          <div className="flex items-center gap-1 text-[10px] text-primary/70 mb-1">
-            <Pin className="h-2.5 w-2.5" /> Pinned
-          </div>
-        )}
-
-        {/* Content by type */}
-        {isNote && (
-          <div>
-            {editing ? (
-              <div className="space-y-2">
-                <Textarea value={editDraft} onChange={e => setEditDraft(e.target.value)} className="min-h-[60px] text-sm" autoFocus />
-                <div className="flex gap-1">
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-6 text-xs">Cancel</Button>
-                  <Button size="sm" onClick={handleSaveEdit} className="h-6 text-xs">Save</Button>
-                </div>
-              </div>
-            ) : (
-              <p className="text-sm leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{highlightMatch(log.message)}</p>
-            )}
-            {log.editedAt && !editing && <span className="text-[10px] text-muted-foreground/50 ml-1">(edited)</span>}
-          </div>
-        )}
-
-        {isAttachment && (
-          <div>
-            {att ? (() => {
-              const kind = getFileType(att.url || att.name);
-              const handleAttClick = () => {
-                if (kind === 'image' || kind === 'video') onOpenLightbox(att.url, kind);
-                else if (kind === 'pdf') openInNewTab(att.url, att.name);
-                else triggerDownload(att.url, att.name);
-              };
-              return (
-                <div className="space-y-1.5">
-                  <div
-                    className="rounded-lg border border-border overflow-hidden cursor-pointer max-w-[320px] hover:border-primary/30 transition-colors"
-                    onClick={handleAttClick}
-                  >
-                    {kind === 'image' ? (
-                      <img src={att.url} alt={att.name} loading="lazy" className="w-full max-h-[240px] object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-                    ) : kind === 'video' ? (
-                      <video src={att.url} preload="metadata" className="w-full max-h-[240px] object-cover" />
-                    ) : kind === 'pdf' ? (
-                      <div className="flex items-center gap-3 p-3 bg-destructive/5">
-                        <FileType2 className="h-8 w-8 text-destructive/80 shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium truncate">{att.name}</p>
-                          <p className="text-[11px] text-muted-foreground">PDF · click to open</p>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-3 p-3 bg-muted/30">
-                        <FileTextIcon className="h-8 w-8 text-muted-foreground shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium truncate">{att.name}</p>
-                          <p className="text-[11px] text-muted-foreground">File · click to download</p>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                  {log.caption ? (
-                    editing ? (
-                      <div className="space-y-2">
-                        <Input value={editDraft} onChange={e => setEditDraft(e.target.value)} className="h-7 text-sm" autoFocus />
-                        <div className="flex gap-1">
-                          <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-6 text-xs">Cancel</Button>
-                          <Button size="sm" onClick={() => { onUpdate({ ...log, caption: editDraft.trim() }); setEditing(false); }} className="h-6 text-xs">Save</Button>
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{highlightMatch(log.caption)}{log.editedAt && <span className="text-[10px] text-muted-foreground/50 ml-1">(edited)</span>}</p>
-                    )
-                  ) : (
-                    <p className="text-xs text-muted-foreground/60 flex items-center gap-1"><ImageIcon className="h-3 w-3" />{att.name}</p>
-                  )}
-                </div>
-              );
-            })() : (
-              <p className="text-xs text-muted-foreground italic">{highlightMatch(log.message)}</p>
-            )}
-          </div>
-        )}
-
-        {isPayment && (
-          <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 max-w-[280px]">
+        {isPayment ? (
+          <>
             <div className="flex items-center gap-2 mb-0.5">
               <DollarSign className="h-3.5 w-3.5 text-emerald-500" />
-              <span className="text-xs font-medium text-emerald-500/80 uppercase tracking-wider">Payment</span>
+              <span className="text-[10px] font-medium text-emerald-500/80 uppercase tracking-wider">Payment</span>
             </div>
-            <p className="text-sm">{highlightMatch(log.message)}</p>
-          </div>
-        )}
-
-        {isServiceStop && log.metadata && (
-          <div className="rounded-lg border border-violet-500/20 bg-violet-500/5 px-3 py-2 max-w-[320px] space-y-1 [overflow-wrap:anywhere]">
+            <p className="text-sm">{hl(log.message)}</p>
+          </>
+        ) : md ? (
+          <div className="space-y-1">
             <div className="flex items-center gap-2">
               <MapPin className="h-3.5 w-3.5 text-violet-500" />
-              <span className="text-sm font-medium">{highlightMatch(log.metadata.shopName || '')}</span>
+              <span className="text-sm font-medium">{hl(md.shopName || '')}</span>
             </div>
-            <p className="text-xs text-muted-foreground pl-5">
-              <Linkify>{log.metadata.address || ''}</Linkify>
-            </p>
-            {log.metadata.phone && (
+            <p className="text-xs text-muted-foreground pl-5"><Linkify>{md.address || ''}</Linkify></p>
+            {md.phone && (
               <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1">
-                <Phone className="h-3 w-3" />
-                <Linkify>{log.metadata.phone}</Linkify>
+                <Phone className="h-3 w-3" /><Linkify>{md.phone}</Linkify>
               </p>
             )}
-            {log.metadata.note && (
-              <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1"><StickyNote className="h-3 w-3" />{highlightMatch(log.metadata.note)}</p>
+            {md.note && (
+              <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1"><StickyNote className="h-3 w-3" />{hl(md.note)}</p>
             )}
           </div>
-        )}
-
-        {/* Footer: time only — full actions live in the right-click / long-press menu */}
-        <div className="flex items-center gap-1.5 mt-1">
-          <span className="text-[11px] text-muted-foreground/60">{format(new Date(log.createdAt), 'MMM d, h:mm a')}</span>
+        ) : null}
+        <div className="flex items-center justify-end gap-1.5 mt-1">
+          <span className="text-[10px] text-muted-foreground/70">{format(new Date(log.createdAt), 'h:mm a')}</span>
         </div>
-
-        {showConfirmDelete && (
-          <ConfirmDelete onConfirm={() => { onDelete(log.id); setShowConfirmDelete(false); }} onCancel={() => setShowConfirmDelete(false)} />
-        )}
       </div>
-    </MessageMenu>
+    </div>
   );
 }
+
+
+
+
 
 export default function CaseDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachment, deleteAttachment, addServiceStop, updateLog, deleteLog, togglePinLog, deleteCase } = useFleet();
+  const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachment, addAttachmentGroup, deleteAttachment, addServiceStop, updateLog, deleteLog, togglePinLog, deleteCase } = useFleet();
   const [showDeleteCase, setShowDeleteCase] = useState(false);
   const [note, setNote] = useState('');
   const [replyToId, setReplyToId] = useState<string | null>(null);
@@ -391,7 +188,9 @@ export default function CaseDetail() {
   const [showSearch, setShowSearch] = useState(false);
   const [caption, setCaption] = useState('');
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
-  const [lightbox, setLightbox] = useState<{ url: string; type: 'image' | 'video' } | null>(null);
+  const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; startIndex: number } | null>(null);
+  /** Per-attachment-id ephemeral state: object-URL preview + status while uploading. */
+  const [pendingMap, setPendingMap] = useState<Record<string, { url: string; status: 'uploading' | 'error' }>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const wasNearBottomRef = useRef(true);
@@ -450,6 +249,20 @@ export default function CaseDetail() {
     );
   }, [reversedLogs, searchQuery]);
 
+  // Every image/video attached to this case, in display order — used by the
+  // gallery lightbox so prev/next navigates across all media.
+  const galleryItems = useMemo(() => {
+    return caseData
+      ? caseData.attachments
+          .map(a => {
+            const kind = getFileType(a.url || a.name);
+            if (kind !== 'image' && kind !== 'video') return null;
+            return { id: a.id, url: a.url, name: a.name, type: kind as 'image' | 'video' };
+          })
+          .filter((x): x is { id: string; url: string; name: string; type: 'image' | 'video' } => !!x)
+      : [];
+  }, [caseData?.attachments]);
+
   const updateField = (field: string, value: string | undefined) => {
     updateCase({ ...caseData, [field]: value });
   };
@@ -482,11 +295,41 @@ export default function CaseDetail() {
     setCaption('');
   };
 
+  // Telegram-style upload: one bubble with N attachments, instant preview,
+  // background upload that swaps each preview URL with the real Supabase URL.
   const handleUploadFiles = async () => {
-    for (const file of pendingFiles) {
+    if (pendingFiles.length === 0) return;
+    const files = pendingFiles;
+    const cap = caption.trim();
+    setPendingFiles([]);
+    setCaption('');
+
+    // 1) Build optimistic attachments with object-URL previews + uploading status.
+    const optimistic = files.map(f => {
+      const id = crypto.randomUUID();
+      const url = URL.createObjectURL(f);
+      const isVideo = f.type.startsWith('video');
+      return { id, file: f, name: f.name, url, type: (isVideo ? 'video' : 'image') as 'image' | 'video' };
+    });
+
+    // 2) Insert into case + create ONE grouped log immediately.
+    addAttachmentGroup(
+      caseData.id,
+      optimistic.map(o => ({ id: o.id, name: o.name, url: o.url, type: o.type } as any)),
+      cap,
+    );
+
+    // Mark each as uploading so the bubble overlays a spinner.
+    setPendingMap(prev => {
+      const next = { ...prev };
+      optimistic.forEach(o => { next[o.id] = { url: o.url, status: 'uploading' }; });
+      return next;
+    });
+
+    // 3) Upload each in background; swap URL on success, mark error on fail.
+    await Promise.all(optimistic.map(async (o) => {
       try {
-        const u = await uploadFile('cases', caseData.id, file);
-        // Persist to attachments table (single source of truth)
+        const u = await uploadFile('cases', caseData.id, o.file);
         await supabase.from('attachments').insert({
           entity_type: 'case',
           entity_id: caseData.id,
@@ -494,23 +337,26 @@ export default function CaseDetail() {
           url: u.url,
           storage_path: u.path,
           file_type: u.type,
-          description: caption.trim() || null,
+          description: cap || null,
         });
-        // Mirror in case.attachments + activity log for backward compat
-        const lightType = u.type === 'video' ? 'video' as const : 'image' as const;
-        addAttachment(caseData.id, { name: u.name, url: u.url, type: lightType });
+        // Swap the optimistic attachment URL on the case record.
+        const fresh = state.cases.find(c => c.id === caseData.id);
+        if (fresh) {
+          updateCase({
+            ...fresh,
+            attachments: fresh.attachments.map(a =>
+              a.id === o.id ? { ...a, url: u.url, name: u.name, type: u.type === 'video' ? 'video' : 'image' } : a
+            ),
+          });
+        }
+        setPendingMap(prev => { const n = { ...prev }; delete n[o.id]; return n; });
+        // Release the object URL — Supabase URL is now in place.
+        setTimeout(() => URL.revokeObjectURL(o.url), 1000);
       } catch (err) {
         console.error('Case upload failed', err);
+        setPendingMap(prev => ({ ...prev, [o.id]: { url: o.url, status: 'error' } }));
       }
-    }
-    if (caption.trim()) {
-      setTimeout(() => {
-        const latestLog = state.activityLog.find(l => l.caseId === caseData.id && l.type === 'attachment');
-        if (latestLog) updateLog({ ...latestLog, caption: caption.trim() });
-      }, 50);
-    }
-    setPendingFiles([]);
-    setCaption('');
+    }));
   };
 
   const handleAddServiceStop = () => {
@@ -547,7 +393,7 @@ export default function CaseDetail() {
 
   return (
     <div className="max-w-6xl mx-auto animate-fade-in">
-      {lightbox && <Lightbox url={lightbox.url} type={lightbox.type} onClose={() => setLightbox(null)} />}
+      {lightbox && <LightboxGallery items={lightbox.items} startIndex={lightbox.startIndex} onClose={() => setLightbox(null)} />}
 
       <div className="flex items-center justify-between mb-4">
         <button onClick={() => navigate('/cases')} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
@@ -816,7 +662,10 @@ export default function CaseDetail() {
                 {caseData.attachments.map(att => {
                   const kind = getFileType(att.url || att.name);
                   const handleClick = () => {
-                    if (kind === 'image' || kind === 'video') setLightbox({ url: att.url, type: kind });
+                    if (kind === 'image' || kind === 'video') {
+                      const idx = galleryItems.findIndex(g => g.id === att.id);
+                      setLightbox({ items: galleryItems.map(g => ({ url: g.url, type: g.type, name: g.name })), startIndex: Math.max(0, idx) });
+                    }
                     else if (kind === 'pdf') openInNewTab(att.url, att.name);
                     else triggerDownload(att.url, att.name);
                   };
@@ -891,22 +740,44 @@ export default function CaseDetail() {
                   {searchQuery ? 'No matches found' : 'No activity yet'}
                 </p>
               ) : (
-                filteredLogs.map(log => (
-                  <TimelineMessage
-                    key={log.id}
-                    log={log}
-                    logs={logs}
-                    caseData={caseData}
-                    payments={payments}
-                    onReply={setReplyToId}
-                    onDelete={deleteLog}
-                    onPin={togglePinLog}
-                    onUpdate={updateLog}
-                    onScrollTo={scrollToMessage}
-                    searchQuery={searchQuery}
-                    onOpenLightbox={(url, type) => setLightbox({ url, type })}
-                  />
-                ))
+                filteredLogs.map(log => {
+                  if (log.type === 'status_change' || log.type === 'created') {
+                    return <SystemLog key={log.id} log={log} />;
+                  }
+                  if (log.type === 'payment' || log.type === 'service_stop') {
+                    return <MetaBubble key={log.id} log={log} searchQuery={searchQuery} />;
+                  }
+                  const ids = log.attachmentIds && log.attachmentIds.length > 0
+                    ? log.attachmentIds
+                    : (log.attachmentId ? [log.attachmentId] : []);
+                  const atts: BubbleAttachment[] = ids
+                    .map(aid => {
+                      const a = caseData.attachments.find(x => x.id === aid);
+                      if (!a) return null;
+                      const pending = pendingMap[a.id];
+                      return { id: a.id, url: a.url, name: a.name, status: pending?.status } as BubbleAttachment;
+                    })
+                    .filter((x: BubbleAttachment | null): x is BubbleAttachment => x !== null);
+                  const replyTo = log.replyToId ? logs.find(l => l.id === log.replyToId) : null;
+                  return (
+                    <MessageBubble
+                      key={log.id}
+                      log={log}
+                      attachments={atts}
+                      replyTo={replyTo}
+                      searchQuery={searchQuery}
+                      onReply={setReplyToId}
+                      onPin={togglePinLog}
+                      onDelete={deleteLog}
+                      onUpdate={updateLog}
+                      onScrollTo={scrollToMessage}
+                      onOpenMedia={(attId) => {
+                        const idx = galleryItems.findIndex(g => g.id === attId);
+                        setLightbox({ items: galleryItems.map(g => ({ url: g.url, type: g.type, name: g.name })), startIndex: Math.max(0, idx) });
+                      }}
+                    />
+                  );
+                })
               )}
             </div>
 
