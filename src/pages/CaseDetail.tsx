@@ -755,9 +755,9 @@ export default function CaseDetail() {
                       const a = caseData.attachments.find(x => x.id === aid);
                       if (!a) return null;
                       const pending = pendingMap[a.id];
-                      return { id: a.id, url: a.url, name: a.name, status: pending?.status };
+                      return { id: a.id, url: a.url, name: a.name, status: pending?.status } as BubbleAttachment;
                     })
-                    .filter((x): x is BubbleAttachment => !!x);
+                    .filter((x: BubbleAttachment | null): x is BubbleAttachment => x !== null);
                   const replyTo = log.replyToId ? logs.find(l => l.id === log.replyToId) : null;
                   return (
                     <MessageBubble
