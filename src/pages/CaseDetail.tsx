@@ -169,7 +169,7 @@ function MetaBubble({ log, searchQuery }: { log: ActivityLogEntry; searchQuery: 
 export default function CaseDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachment, deleteAttachment, addServiceStop, updateLog, deleteLog, togglePinLog, deleteCase } = useFleet();
+  const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachment, addAttachmentGroup, deleteAttachment, addServiceStop, updateLog, deleteLog, togglePinLog, deleteCase } = useFleet();
   const [showDeleteCase, setShowDeleteCase] = useState(false);
   const [note, setNote] = useState('');
   const [replyToId, setReplyToId] = useState<string | null>(null);
@@ -188,7 +188,9 @@ export default function CaseDetail() {
   const [showSearch, setShowSearch] = useState(false);
   const [caption, setCaption] = useState('');
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
-  const [lightbox, setLightbox] = useState<{ url: string; type: 'image' | 'video' } | null>(null);
+  const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; startIndex: number } | null>(null);
+  /** Per-attachment-id ephemeral state: object-URL preview + status while uploading. */
+  const [pendingMap, setPendingMap] = useState<Record<string, { url: string; status: 'uploading' | 'error' }>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const wasNearBottomRef = useRef(true);
@@ -279,11 +281,41 @@ export default function CaseDetail() {
     setCaption('');
   };
 
+  // Telegram-style upload: one bubble with N attachments, instant preview,
+  // background upload that swaps each preview URL with the real Supabase URL.
   const handleUploadFiles = async () => {
-    for (const file of pendingFiles) {
+    if (pendingFiles.length === 0) return;
+    const files = pendingFiles;
+    const cap = caption.trim();
+    setPendingFiles([]);
+    setCaption('');
+
+    // 1) Build optimistic attachments with object-URL previews + uploading status.
+    const optimistic = files.map(f => {
+      const id = crypto.randomUUID();
+      const url = URL.createObjectURL(f);
+      const isVideo = f.type.startsWith('video');
+      return { id, file: f, name: f.name, url, type: (isVideo ? 'video' : 'image') as 'image' | 'video' };
+    });
+
+    // 2) Insert into case + create ONE grouped log immediately.
+    addAttachmentGroup(
+      caseData.id,
+      optimistic.map(o => ({ id: o.id, name: o.name, url: o.url, type: o.type } as any)),
+      cap,
+    );
+
+    // Mark each as uploading so the bubble overlays a spinner.
+    setPendingMap(prev => {
+      const next = { ...prev };
+      optimistic.forEach(o => { next[o.id] = { url: o.url, status: 'uploading' }; });
+      return next;
+    });
+
+    // 3) Upload each in background; swap URL on success, mark error on fail.
+    await Promise.all(optimistic.map(async (o) => {
       try {
-        const u = await uploadFile('cases', caseData.id, file);
-        // Persist to attachments table (single source of truth)
+        const u = await uploadFile('cases', caseData.id, o.file);
         await supabase.from('attachments').insert({
           entity_type: 'case',
           entity_id: caseData.id,
@@ -291,23 +323,26 @@ export default function CaseDetail() {
           url: u.url,
           storage_path: u.path,
           file_type: u.type,
-          description: caption.trim() || null,
+          description: cap || null,
         });
-        // Mirror in case.attachments + activity log for backward compat
-        const lightType = u.type === 'video' ? 'video' as const : 'image' as const;
-        addAttachment(caseData.id, { name: u.name, url: u.url, type: lightType });
+        // Swap the optimistic attachment URL on the case record.
+        const fresh = state.cases.find(c => c.id === caseData.id);
+        if (fresh) {
+          updateCase({
+            ...fresh,
+            attachments: fresh.attachments.map(a =>
+              a.id === o.id ? { ...a, url: u.url, name: u.name, type: u.type === 'video' ? 'video' : 'image' } : a
+            ),
+          });
+        }
+        setPendingMap(prev => { const n = { ...prev }; delete n[o.id]; return n; });
+        // Release the object URL — Supabase URL is now in place.
+        setTimeout(() => URL.revokeObjectURL(o.url), 1000);
       } catch (err) {
         console.error('Case upload failed', err);
+        setPendingMap(prev => ({ ...prev, [o.id]: { url: o.url, status: 'error' } }));
       }
-    }
-    if (caption.trim()) {
-      setTimeout(() => {
-        const latestLog = state.activityLog.find(l => l.caseId === caseData.id && l.type === 'attachment');
-        if (latestLog) updateLog({ ...latestLog, caption: caption.trim() });
-      }, 50);
-    }
-    setPendingFiles([]);
-    setCaption('');
+    }));
   };
 
   const handleAddServiceStop = () => {
@@ -344,7 +379,7 @@ export default function CaseDetail() {
 
   return (
     <div className="max-w-6xl mx-auto animate-fade-in">
-      {lightbox && <Lightbox url={lightbox.url} type={lightbox.type} onClose={() => setLightbox(null)} />}
+      {lightbox && <LightboxGallery items={lightbox.items} startIndex={lightbox.startIndex} onClose={() => setLightbox(null)} />}
 
       <div className="flex items-center justify-between mb-4">
         <button onClick={() => navigate('/cases')} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
