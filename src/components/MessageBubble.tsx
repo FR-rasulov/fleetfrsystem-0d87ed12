@@ -1,0 +1,234 @@
+import { useState } from 'react';
+import { format } from 'date-fns';
+import { Reply, Pin, FileType2, FileText as FileTextIcon, Loader2, AlertTriangle } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
+import { Button } from '@/components/ui/button';
+import { MessageMenu } from '@/components/MessageMenu';
+import { getFileType, openInNewTab, triggerDownload } from '@/lib/fileUtils';
+import type { ActivityLogEntry, Attachment } from '@/types';
+
+/**
+ * Resolved attachment used inside a bubble. `status` allows showing an
+ * uploading spinner overlay before the Supabase URL is final.
+ */
+export interface BubbleAttachment {
+  id: string;
+  url: string;
+  name: string;
+  status?: 'uploading' | 'done' | 'error';
+}
+
+interface MessageBubbleProps {
+  log: ActivityLogEntry;
+  /** Resolved attachments in display order (already filtered to valid ones). */
+  attachments: BubbleAttachment[];
+  replyTo?: ActivityLogEntry | null;
+  searchQuery: string;
+  onReply: (id: string) => void;
+  onPin: (id: string) => void;
+  onDelete: (id: string) => void;
+  onUpdate: (log: ActivityLogEntry) => void;
+  onScrollTo: (id: string) => void;
+  /** Open media at a specific attachment id; gallery is built by parent. */
+  onOpenMedia: (attachmentId: string) => void;
+}
+
+function Linkify({ children }: { children: string }) {
+  const urlRegex = /(https?:\/\/[^\s]+)/g;
+  const phoneRegex = /(\+?1?[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4})/g;
+  const combined = new RegExp(`(${urlRegex.source})|(${phoneRegex.source})`, 'g');
+  const parts: (string | JSX.Element)[] = [];
+  let lastIndex = 0;
+  let m: RegExpExecArray | null;
+  let key = 0;
+  while ((m = combined.exec(children)) !== null) {
+    if (m.index > lastIndex) parts.push(children.slice(lastIndex, m.index));
+    const text = m[0];
+    if (m[1]) {
+      parts.push(<a key={key++} href={text} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-all">{text}</a>);
+    } else {
+      parts.push(<a key={key++} href={`tel:${text.replace(/\D/g, '')}`} className="text-primary hover:underline">{text}</a>);
+    }
+    lastIndex = m.index + text.length;
+  }
+  if (lastIndex < children.length) parts.push(children.slice(lastIndex));
+  return <>{parts}</>;
+}
+
+function highlight(text: string, q: string) {
+  if (!q) return <Linkify>{text}</Linkify>;
+  const idx = text.toLowerCase().indexOf(q.toLowerCase());
+  if (idx === -1) return <Linkify>{text}</Linkify>;
+  return (
+    <>{text.slice(0, idx)}<mark className="bg-primary/30 text-foreground rounded px-0.5">{text.slice(idx, idx + q.length)}</mark>{text.slice(idx + q.length)}</>
+  );
+}
+
+/**
+ * Telegram-style chat bubble. One bubble = optional caption + N attachments
+ * arranged in a 1- or 2-column grid. Always right-aligned, max-w-[70%].
+ */
+export function MessageBubble({
+  log, attachments, replyTo, searchQuery, onReply, onPin, onDelete, onUpdate, onScrollTo, onOpenMedia,
+}: MessageBubbleProps) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(log.caption || log.message);
+  const [confirmDel, setConfirmDel] = useState(false);
+
+  const isNote = log.type === 'note';
+  const isAttachment = log.type === 'attachment';
+  const text = isNote ? log.message : (log.caption || '');
+  const hasMedia = attachments.length > 0;
+
+  const saveEdit = () => {
+    const next = draft.trim();
+    if (isNote) onUpdate({ ...log, message: next || log.message, editedAt: new Date().toISOString() });
+    else onUpdate({ ...log, caption: next || undefined, editedAt: new Date().toISOString() });
+    setEditing(false);
+  };
+
+  const handleAttClick = (a: BubbleAttachment) => {
+    if (a.status === 'uploading') return;
+    const kind = getFileType(a.url || a.name);
+    if (kind === 'image' || kind === 'video') onOpenMedia(a.id);
+    else if (kind === 'pdf') openInNewTab(a.url, a.name);
+    else triggerDownload(a.url, a.name);
+  };
+
+  const cols = attachments.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
+
+  return (
+    <MessageMenu
+      onReply={() => onReply(log.id)}
+      onPin={() => onPin(log.id)}
+      onEdit={(isNote || (isAttachment && log.caption)) ? () => { setDraft(isNote ? log.message : (log.caption || '')); setEditing(true); } : undefined}
+      onCopy={() => navigator.clipboard?.writeText(text || log.message).catch(() => {})}
+      onDelete={() => setConfirmDel(true)}
+      pinned={log.pinned}
+      canEdit={isNote || (isAttachment && !!log.caption)}
+      canDelete
+    >
+      <div className="flex justify-end px-2 py-1">
+        <div
+          id={`msg-${log.id}`}
+          className={`group relative max-w-[70%] rounded-2xl bg-primary/10 border border-primary/15 px-3 py-2 [overflow-wrap:anywhere] ${log.pinned ? 'ring-1 ring-primary/40' : ''}`}
+        >
+          {replyTo && (
+            <button
+              onClick={() => onScrollTo(replyTo.id)}
+              className="flex items-center gap-1.5 text-[11px] text-muted-foreground mb-1.5 hover:text-foreground transition-colors w-full"
+            >
+              <Reply className="h-3 w-3 rotate-180 shrink-0" />
+              <span className="truncate border-l-2 border-primary/40 pl-1.5 text-left">
+                {replyTo.message.slice(0, 80)}{replyTo.message.length > 80 ? '…' : ''}
+              </span>
+            </button>
+          )}
+
+          {log.pinned && (
+            <div className="flex items-center gap-1 text-[10px] text-primary/80 mb-1">
+              <Pin className="h-2.5 w-2.5" /> Pinned
+            </div>
+          )}
+
+          {/* Caption (top, like Telegram) */}
+          {(text || editing) && (
+            editing ? (
+              <div className="space-y-2 mb-2">
+                {isNote ? (
+                  <Textarea value={draft} onChange={e => setDraft(e.target.value)} className="min-h-[60px] text-sm" autoFocus />
+                ) : (
+                  <Input value={draft} onChange={e => setDraft(e.target.value)} className="h-8 text-sm" autoFocus />
+                )}
+                <div className="flex gap-1 justify-end">
+                  <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-6 text-xs">Cancel</Button>
+                  <Button size="sm" onClick={saveEdit} className="h-6 text-xs">Save</Button>
+                </div>
+              </div>
+            ) : (
+              text && (
+                <p className={`text-sm leading-relaxed whitespace-pre-wrap ${hasMedia ? 'mb-2' : ''}`}>
+                  {highlight(text, searchQuery)}
+                  {log.editedAt && <span className="text-[10px] text-muted-foreground/60 ml-1">(edited)</span>}
+                </p>
+              )
+            )
+          )}
+
+          {/* Attachments grid */}
+          {hasMedia && (
+            <div className={`grid ${cols} gap-1.5`}>
+              {attachments.map(a => {
+                const kind = getFileType(a.url || a.name);
+                const isUploading = a.status === 'uploading';
+                return (
+                  <button
+                    key={a.id}
+                    type="button"
+                    disabled={isUploading}
+                    onClick={() => handleAttClick(a)}
+                    className="relative rounded-lg overflow-hidden border border-border bg-card text-left hover:border-primary/40 transition-colors disabled:cursor-not-allowed"
+                  >
+                    {kind === 'image' ? (
+                      <img
+                        src={a.url}
+                        alt={a.name}
+                        loading="lazy"
+                        className={`w-full h-32 object-cover ${isUploading ? 'opacity-60' : ''}`}
+                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                      />
+                    ) : kind === 'video' ? (
+                      <video src={a.url} preload="metadata" className={`w-full h-32 object-cover ${isUploading ? 'opacity-60' : ''}`} />
+                    ) : kind === 'pdf' ? (
+                      <div className="flex items-center gap-2 p-3 bg-destructive/5 h-full min-h-[64px]">
+                        <FileType2 className="h-7 w-7 text-destructive/80 shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium truncate">{a.name}</p>
+                          <p className="text-[10px] text-muted-foreground">PDF · open</p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center gap-2 p-3 bg-muted/30 h-full min-h-[64px]">
+                        <FileTextIcon className="h-7 w-7 text-muted-foreground shrink-0" />
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium truncate">{a.name}</p>
+                          <p className="text-[10px] text-muted-foreground">File · download</p>
+                        </div>
+                      </div>
+                    )}
+                    {isUploading && (
+                      <div className="absolute inset-0 flex items-center justify-center bg-background/40">
+                        <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                      </div>
+                    )}
+                    {a.status === 'error' && (
+                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-destructive/20 gap-1">
+                        <AlertTriangle className="h-4 w-4 text-destructive" />
+                        <span className="text-[10px] text-destructive">Upload failed</span>
+                      </div>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Footer */}
+          <div className="flex items-center justify-end gap-1.5 mt-1">
+            <span className="text-[10px] text-muted-foreground/70">{format(new Date(log.createdAt), 'h:mm a')}</span>
+          </div>
+
+          {confirmDel && (
+            <div className="flex items-center gap-2 text-xs bg-destructive/10 rounded px-2 py-1 mt-1">
+              <AlertTriangle className="h-3 w-3 text-destructive" />
+              <span className="text-destructive">Delete?</span>
+              <button onClick={() => { onDelete(log.id); setConfirmDel(false); }} className="text-destructive font-medium hover:underline">Yes</button>
+              <button onClick={() => setConfirmDel(false)} className="text-muted-foreground hover:text-foreground">No</button>
+            </div>
+          )}
+        </div>
+      </div>
+    </MessageMenu>
+  );
+}
