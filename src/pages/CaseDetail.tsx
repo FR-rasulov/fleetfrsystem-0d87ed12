@@ -19,7 +19,89 @@ import { supabase } from '@/integrations/supabase/client';
 import { MessageBubble, type BubbleAttachment } from '@/components/MessageBubble';
 import { LightboxGallery, type LightboxItem } from '@/components/LightboxGallery';
 
-/* ── Linkify: raw <a> anchors only — no inline-flex wrapper, no icon overlay,
+/* ── Linkify (used by service stop / address fields) ── */
+function Linkify({ children }: { children: string }) {
+  const urlRegex = /(https?:\/\/[^\s]+)/g;
+  const phoneRegex = /(\+?1?[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4})/g;
+  const combined = new RegExp(`(${urlRegex.source})|(${phoneRegex.source})`, 'g');
+  const parts: (string | JSX.Element)[] = [];
+  let lastIndex = 0;
+  let m: RegExpExecArray | null;
+  let key = 0;
+  while ((m = combined.exec(children)) !== null) {
+    if (m.index > lastIndex) parts.push(children.slice(lastIndex, m.index));
+    const text = m[0];
+    if (m[1]) {
+      parts.push(<a key={key++} href={text} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-all">{text}</a>);
+    } else {
+      parts.push(<a key={key++} href={`tel:${text.replace(/\D/g, '')}`} className="text-primary hover:underline">{text}</a>);
+    }
+    lastIndex = m.index + text.length;
+  }
+  if (lastIndex < children.length) parts.push(children.slice(lastIndex));
+  return <>{parts}</>;
+}
+
+/* ── Inline Editable Field ── */
+function InlineEdit({ value, onSave, className = '', type = 'text' }: { value: string; onSave: (v: string) => void; className?: string; type?: string }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value);
+
+  if (!editing) {
+    return (
+      <span
+        onClick={() => { setDraft(value); setEditing(true); }}
+        className={`cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 transition-colors ${className}`}
+        title="Click to edit"
+      >
+        {value || <span className="text-muted-foreground italic">—</span>}
+      </span>
+    );
+  }
+
+  return (
+    <span className="inline-flex items-center gap-1">
+      <Input
+        value={draft}
+        onChange={e => setDraft(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter') { onSave(draft); setEditing(false); }
+          if (e.key === 'Escape') setEditing(false);
+        }}
+        autoFocus
+        className="h-7 text-sm w-auto min-w-[80px]"
+        type={type}
+      />
+      <button onClick={() => { onSave(draft); setEditing(false); }} className="text-primary hover:text-primary/80"><Check className="h-3.5 w-3.5" /></button>
+      <button onClick={() => setEditing(false)} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+    </span>
+  );
+}
+
+/* ── Inline Select Edit ── */
+function InlineSelectEdit({ value, options, onSave, renderValue }: { value: string; options: { id: string; label: string }[]; onSave: (v: string) => void; renderValue?: React.ReactNode }) {
+  const [editing, setEditing] = useState(false);
+
+  if (!editing) {
+    return (
+      <span onClick={() => setEditing(true)} className="cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 transition-colors" title="Click to edit">
+        {renderValue || value || <span className="text-muted-foreground italic">—</span>}
+      </span>
+    );
+  }
+
+  return (
+    <Select value={value} onValueChange={v => { onSave(v); setEditing(false); }}>
+      <SelectTrigger className="h-7 text-sm w-auto min-w-[120px]" autoFocus>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map(o => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
       no URL transformation. This guarantees the full original URL is the
       href and the link text, so Google Maps / external sites open cleanly. ── */
 function Linkify({ children }: { children: string }) {
