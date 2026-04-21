@@ -1,22 +1,23 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useFleet } from '@/store/FleetContext';
-import { useState, useRef, useMemo, useCallback, useEffect, Fragment } from 'react';
+import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
 import { format } from 'date-fns';
 import {
   ArrowLeft, Send, DollarSign, Paperclip, Trash2, MapPin, Reply, Pencil,
-  Check, X, Phone, StickyNote, Pin, Search, Image as ImageIcon, AlertTriangle
+  Check, X, Phone, StickyNote, Pin, Search, AlertTriangle, Loader2
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { MessageMenu } from '@/components/MessageMenu';
 import type { ActivityLogEntry } from '@/types';
-import { fileToDataUrl, getFileType, openInNewTab, triggerDownload } from '@/lib/fileUtils';
+import { getFileType, openInNewTab, triggerDownload } from '@/lib/fileUtils';
 import { uploadFile } from '@/lib/storage';
 import { FileType2, FileText as FileTextIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { MessageBubble, type BubbleAttachment } from '@/components/MessageBubble';
+import { LightboxGallery, type LightboxItem } from '@/components/LightboxGallery';
 
 /* ── Linkify: raw <a> anchors only — no inline-flex wrapper, no icon overlay,
       no URL transformation. This guarantees the full original URL is the
