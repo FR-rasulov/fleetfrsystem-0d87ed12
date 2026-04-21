@@ -91,9 +91,9 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
             <Play className="absolute inset-0 m-auto h-6 w-6 text-white drop-shadow" fill="currentColor" />
           </div>
         ) : kind === 'pdf' ? (
-          <div className="w-full h-full flex flex-col items-center justify-center gap-1 bg-rose-500/5">
-            <FileType2 className="h-7 w-7 text-rose-500/80" />
-            <span className="text-[10px] font-mono text-rose-500/80">PDF</span>
+          <div className="w-full h-full flex flex-col items-center justify-center gap-1 bg-destructive/5">
+            <FileType2 className="h-7 w-7 text-destructive/80" />
+            <span className="text-[10px] font-mono text-destructive/80">PDF</span>
           </div>
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center gap-1">
