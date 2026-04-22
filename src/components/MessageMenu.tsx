@@ -91,9 +91,24 @@ export function MessageMenu({
             <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
           </ContextMenuItem>
         )}
+        {onOpen && (
+          <ContextMenuItem onClick={onOpen}>
+            <ExternalLink className="h-3.5 w-3.5 mr-2" /> Open
+          </ContextMenuItem>
+        )}
         <ContextMenuItem onClick={onCopy}>
-          <Copy className="h-3.5 w-3.5 mr-2" /> Copy
+          <Copy className="h-3.5 w-3.5 mr-2" /> Copy text
         </ContextMenuItem>
+        {onCopyImage && (
+          <ContextMenuItem onClick={onCopyImage}>
+            <ImageIcon className="h-3.5 w-3.5 mr-2" /> Copy image
+          </ContextMenuItem>
+        )}
+        {onDownload && (
+          <ContextMenuItem onClick={onDownload}>
+            <Download className="h-3.5 w-3.5 mr-2" /> Download
+          </ContextMenuItem>
+        )}
         {canDelete && onDelete && (
           <>
             <ContextMenuSeparator />
