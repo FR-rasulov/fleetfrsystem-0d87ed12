@@ -174,9 +174,9 @@ export function MessageBubble({
             editing ? (
               <div className="space-y-2 mb-2">
                 {isNote ? (
-                  <Textarea value={draft} onChange={e => setDraft(e.target.value)} className="min-h-[60px] text-sm" autoFocus />
+                  <Textarea value={draft} onChange={e => setDraft(e.target.value)} className="min-h-[60px] text-sm" autoFocus spellCheck lang="en" onKeyDown={e => { if (e.key === 'Escape') setEditing(false); }} />
                 ) : (
-                  <Input value={draft} onChange={e => setDraft(e.target.value)} className="h-8 text-sm" autoFocus />
+                  <Input value={draft} onChange={e => setDraft(e.target.value)} className="h-8 text-sm" autoFocus spellCheck lang="en" onKeyDown={e => { if (e.key === 'Enter') saveEdit(); else if (e.key === 'Escape') setEditing(false); }} />
                 )}
                 <div className="flex gap-1 justify-end">
                   <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-6 text-xs">Cancel</Button>
