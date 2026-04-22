@@ -225,6 +225,24 @@ export default function CaseDetail() {
     }
   }, [logsForAutoScroll.length]);
 
+  // Global keyboard shortcuts: Ctrl+F (search), Ctrl+O (file picker)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const isMod = e.ctrlKey || e.metaKey;
+      if (!isMod) return;
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        setShowSearch(true);
+        setTimeout(() => searchInputRef.current?.focus(), 50);
+      } else if (e.key === 'o' || e.key === 'O') {
+        e.preventDefault();
+        fileRef.current?.click();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   if (!caseData) return <div className="p-8 text-center text-muted-foreground">Case not found</div>;
 
   const company = state.companies.find(c => c.id === caseData.companyId);
