@@ -752,15 +752,29 @@ export default function CaseDetail() {
 
         {/* Right: Timeline */}
         <div className="lg:col-span-2">
-          <div className="surface-1 rounded-lg border border-border flex flex-col h-[700px]">
+          <div
+            className={`surface-1 rounded-lg border flex flex-col h-[700px] relative transition-colors ${isDragging ? 'border-primary border-2' : 'border-border'}`}
+            onDrop={handleDrop}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+          >
+            {isDragging && (
+              <div className="absolute inset-0 z-20 bg-primary/10 backdrop-blur-sm flex items-center justify-center pointer-events-none rounded-lg">
+                <div className="bg-card border-2 border-dashed border-primary rounded-lg px-6 py-4 text-sm font-medium text-primary">
+                  Drop files to upload
+                </div>
+              </div>
+            )}
             {/* Header with search */}
             <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">Activity</h3>
               <div className="flex items-center gap-1">
                 {showSearch && (
                   <Input
+                    ref={searchInputRef}
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Escape') { setShowSearch(false); setSearchQuery(''); } }}
                     placeholder="Search messages..."
                     className="h-7 text-xs w-48"
                     autoFocus
