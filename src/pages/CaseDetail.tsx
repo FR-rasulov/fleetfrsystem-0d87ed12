@@ -318,12 +318,12 @@ export default function CaseDetail() {
 
   // Telegram-style upload: one bubble with N attachments, instant preview,
   // background upload that swaps each preview URL with the real Supabase URL.
-  const handleUploadFiles = async () => {
-    if (pendingFiles.length === 0) return;
-    const files = pendingFiles;
-    const cap = caption.trim();
-    setPendingFiles([]);
-    setCaption('');
+  // If `directFiles` is supplied (drag-drop / paste), it bypasses the caption prompt.
+  const handleUploadFiles = async (directFiles?: File[], directCaption?: string) => {
+    const files = directFiles && directFiles.length > 0 ? directFiles : pendingFiles;
+    if (files.length === 0) return;
+    const cap = (directCaption ?? caption).trim();
+    if (!directFiles) { setPendingFiles([]); setCaption(''); }
 
     // 1) Build optimistic attachments with object-URL previews + mimeType.
     const optimistic = files.map(f => {
@@ -378,6 +378,36 @@ export default function CaseDetail() {
         setPendingMap(prev => ({ ...prev, [o.id]: { url: o.url, status: 'error' } }));
       }
     }));
+  };
+
+  // Drag & drop handlers for the activity area
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const files = Array.from(e.dataTransfer.files || []);
+    if (files.length > 0) handleUploadFiles(files, '');
+  };
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer.types.includes('Files')) setIsDragging(true);
+  };
+  const handleDragLeave = (e: React.DragEvent) => {
+    // Only clear when leaving the container (not a child)
+    if (e.currentTarget === e.target) setIsDragging(false);
+  };
+
+  // Paste image directly into note input -> instant upload
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const items = Array.from(e.clipboardData?.items || []);
+    const files = items
+      .filter(i => i.kind === 'file' && i.type.startsWith('image/'))
+      .map(i => i.getAsFile())
+      .filter((f): f is File => !!f);
+    if (files.length > 0) {
+      e.preventDefault();
+      handleUploadFiles(files, note.trim());
+      setNote('');
+    }
   };
 
   const handleAddServiceStop = () => {
