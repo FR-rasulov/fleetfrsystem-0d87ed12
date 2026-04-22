@@ -864,8 +864,16 @@ export default function CaseDetail() {
                   <button onClick={() => setPendingFiles([])} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="flex gap-2">
-                  <Input value={caption} onChange={e => setCaption(e.target.value)} placeholder="Add a caption (optional)..." className="flex-1 h-8 text-sm" onKeyDown={e => e.key === 'Enter' && handleUploadFiles()} />
-                  <Button size="sm" onClick={handleUploadFiles} className="h-8">Upload</Button>
+                  <Input
+                    value={caption}
+                    onChange={e => setCaption(e.target.value)}
+                    placeholder="Add a caption (optional)..."
+                    className="flex-1 h-8 text-sm"
+                    spellCheck
+                    lang="en"
+                    onKeyDown={e => { if (e.key === 'Enter') handleUploadFiles(); else if (e.key === 'Escape') setPendingFiles([]); }}
+                  />
+                  <Button size="sm" onClick={() => handleUploadFiles()} className="h-8">Upload</Button>
                 </div>
               </div>
             )}
@@ -881,10 +889,14 @@ export default function CaseDetail() {
               )}
               <div className="flex gap-2">
                 <Input
+                  ref={noteInputRef}
                   placeholder="Add a note..."
                   value={note}
                   onChange={e => setNote(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && handleNote()}
+                  onKeyDown={e => { if (e.key === 'Enter') handleNote(); else if (e.key === 'Escape') setReplyToId(null); }}
+                  onPaste={handlePaste}
+                  spellCheck
+                  lang="en"
                   className="flex-1"
                 />
                 <Button size="icon" variant="ghost" onClick={() => fileRef.current?.click()} title="Attach file">
