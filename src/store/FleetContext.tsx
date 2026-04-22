@@ -104,7 +104,7 @@ interface FleetContextValue {
   deleteCase: (id: string) => void;
   updateCaseStatus: (caseId: string, statusId: string) => void;
   addAttachment: (caseId: string, attachment: Omit<Attachment, 'id' | 'createdAt'>) => void;
-  addAttachmentGroup: (caseId: string, attachments: Omit<Attachment, 'id' | 'createdAt'>[], caption?: string) => void;
+  addAttachmentGroup: (caseId: string, attachments: (Omit<Attachment, 'createdAt'> & { id?: string })[], caption?: string) => ActivityLogEntry | null;
   deleteAttachment: (caseId: string, attachmentId: string) => void;
   addPayment: (data: Omit<Payment, 'id' | 'createdAt'>) => Payment;
   updatePayment: (payment: Payment) => void;
@@ -209,9 +209,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     },
     addAttachmentGroup: (caseId, atts, caption) => {
       const c = state.cases.find(x => x.id === caseId);
-      if (!c || atts.length === 0) return;
+      if (!c || atts.length === 0) return null;
       const now = new Date().toISOString();
-      const created = atts.map(a => ({ ...a, id: uuid(), createdAt: now }));
+      const created = atts.map(a => ({ ...a, id: a.id || uuid(), createdAt: now }));
       dispatch({ type: 'UPDATE_CASE', payload: { ...c, attachments: [...c.attachments, ...created] } });
       const ids = created.map(x => x.id);
       const log: ActivityLogEntry = {
@@ -223,8 +223,10 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         attachmentId: ids[0],
         attachmentIds: ids,
         caption: caption?.trim() || undefined,
+        status: created.some(item => item.status === 'uploading') ? 'uploading' : 'done',
       };
       dispatch({ type: 'ADD_LOG', payload: log });
+      return log;
     },
     deleteAttachment: (caseId, attachmentId) => {
       const c = state.cases.find(x => x.id === caseId);

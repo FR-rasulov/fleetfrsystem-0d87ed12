@@ -24,13 +24,18 @@ export function isHttpUrl(url: string): boolean {
 }
 
 /**
- * Detect file kind from a URL or filename. This is the source of truth for
- * UI rendering — never trust legacy `type` fields alone, since old data may
- * have generic 'file' for everything.
+ * Detect file kind from mime-type first, then fall back to URL/filename.
  */
 export type FileKind = 'image' | 'video' | 'pdf' | 'other';
-export function getFileType(urlOrName: string): FileKind {
-  // Strip query string, then take extension
+export function getFileType(input: string | { url?: string; name?: string; mimeType?: string; type?: string }): FileKind {
+  const mimeType = typeof input === 'string' ? undefined : (input.mimeType || input.type || '').toLowerCase();
+  if (mimeType.startsWith('image/')) return 'image';
+  if (mimeType.startsWith('video/')) return 'video';
+  if (mimeType === 'application/pdf') return 'pdf';
+
+  const urlOrName = typeof input === 'string'
+    ? input
+    : (input.url || input.name || '');
   const clean = urlOrName.split('?')[0].split('#')[0];
   const ext = clean.split('.').pop()?.toLowerCase();
   if (!ext) return 'other';
@@ -63,10 +68,7 @@ export function openInNewTab(url: string, filename?: string) {
   if (blank) {
     blank.opener = null;
     blank.location.href = url;
-    return;
   }
-  // Final fallback — force download so the user still gets the file.
-  triggerDownload(url, filename || 'file');
 }
 
 /**

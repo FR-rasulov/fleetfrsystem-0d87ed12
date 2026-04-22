@@ -4,8 +4,10 @@ export interface CompanyAttachment {
   url: string;
   storagePath?: string; // when uploaded to Supabase Storage
   type: 'image' | 'video' | 'file';
+  mimeType?: string;
   description?: string;
   createdAt: string;
+  status?: 'uploading' | 'done' | 'error';
 }
 
 export interface Company {
@@ -35,8 +37,10 @@ export interface VehicleAttachment {
   url: string;
   storagePath?: string;
   type: 'image' | 'video' | 'file';
+  mimeType?: string;
   description?: string;
   createdAt: string;
+  status?: 'uploading' | 'done' | 'error';
 }
 
 export interface Vehicle {
@@ -77,8 +81,11 @@ export interface Attachment {
   id: string;
   name: string;
   url: string;
-  type: 'image' | 'video';
+  type: 'image' | 'video' | 'file';
+  mimeType?: string;
+  storagePath?: string;
   createdAt: string;
+  status?: 'uploading' | 'done' | 'error';
 }
 
 export interface Payment {
@@ -101,6 +108,7 @@ export interface ServiceStop {
 
 export interface ActivityLogEntry {
   id: string;
+  tempId?: string;
   caseId: string;
   type: 'status_change' | 'note' | 'payment' | 'attachment' | 'created' | 'updated' | 'service_stop';
   message: string;
@@ -113,6 +121,7 @@ export interface ActivityLogEntry {
   pinned?: boolean;
   caption?: string;
   editedAt?: string;
+  status?: 'uploading' | 'done' | 'error';
 }
 
 export interface Case {
