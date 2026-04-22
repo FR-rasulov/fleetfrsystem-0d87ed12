@@ -23,7 +23,7 @@ interface MessageMenuProps {
  * - Mobile: long-press (>500ms) opens the same menu via a synthetic contextmenu event
  */
 export function MessageMenu({
-  children, onReply, onPin, onEdit, onCopy, onDelete, pinned, canEdit, canDelete,
+  children, onReply, onPin, onEdit, onCopy, onCopyImage, onOpen, onDownload, onDelete, pinned, canEdit, canDelete,
 }: MessageMenuProps) {
   const triggerRef = useRef<HTMLDivElement>(null);
   const longPressTimer = useRef<number | null>(null);
