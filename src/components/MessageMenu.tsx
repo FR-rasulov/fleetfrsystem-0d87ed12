@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
-import { Reply, Pin, Pencil, Copy, Trash2 } from 'lucide-react';
+import { Reply, Pin, Pencil, Copy, Trash2, Image as ImageIcon, ExternalLink, Download } from 'lucide-react';
 
 interface MessageMenuProps {
   children: React.ReactNode;
@@ -8,6 +8,9 @@ interface MessageMenuProps {
   onPin?: () => void;
   onEdit?: () => void;
   onCopy: () => void;
+  onCopyImage?: () => void;
+  onOpen?: () => void;
+  onDownload?: () => void;
   onDelete?: () => void;
   pinned?: boolean;
   canEdit?: boolean;
@@ -20,7 +23,7 @@ interface MessageMenuProps {
  * - Mobile: long-press (>500ms) opens the same menu via a synthetic contextmenu event
  */
 export function MessageMenu({
-  children, onReply, onPin, onEdit, onCopy, onDelete, pinned, canEdit, canDelete,
+  children, onReply, onPin, onEdit, onCopy, onCopyImage, onOpen, onDownload, onDelete, pinned, canEdit, canDelete,
 }: MessageMenuProps) {
   const triggerRef = useRef<HTMLDivElement>(null);
   const longPressTimer = useRef<number | null>(null);
@@ -88,9 +91,24 @@ export function MessageMenu({
             <Pencil className="h-3.5 w-3.5 mr-2" /> Edit
           </ContextMenuItem>
         )}
+        {onOpen && (
+          <ContextMenuItem onClick={onOpen}>
+            <ExternalLink className="h-3.5 w-3.5 mr-2" /> Open
+          </ContextMenuItem>
+        )}
         <ContextMenuItem onClick={onCopy}>
-          <Copy className="h-3.5 w-3.5 mr-2" /> Copy
+          <Copy className="h-3.5 w-3.5 mr-2" /> Copy text
         </ContextMenuItem>
+        {onCopyImage && (
+          <ContextMenuItem onClick={onCopyImage}>
+            <ImageIcon className="h-3.5 w-3.5 mr-2" /> Copy image
+          </ContextMenuItem>
+        )}
+        {onDownload && (
+          <ContextMenuItem onClick={onDownload}>
+            <Download className="h-3.5 w-3.5 mr-2" /> Download
+          </ContextMenuItem>
+        )}
         {canDelete && onDelete && (
           <>
             <ContextMenuSeparator />

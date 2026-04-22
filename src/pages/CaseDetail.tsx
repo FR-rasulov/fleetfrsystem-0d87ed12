@@ -193,7 +193,10 @@ export default function CaseDetail() {
   const [pendingMap, setPendingMap] = useState<Record<string, { url: string; status: 'uploading' | 'error' }>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const noteInputRef = useRef<HTMLInputElement>(null);
   const wasNearBottomRef = useRef(true);
+  const [isDragging, setIsDragging] = useState(false);
 
   const caseData = state.cases.find(c => c.id === id);
   const logsForAutoScroll = state.activityLog.filter(l => l.caseId === id);
@@ -221,6 +224,24 @@ export default function CaseDetail() {
       });
     }
   }, [logsForAutoScroll.length]);
+
+  // Global keyboard shortcuts: Ctrl+F (search), Ctrl+O (file picker)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const isMod = e.ctrlKey || e.metaKey;
+      if (!isMod) return;
+      if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        setShowSearch(true);
+        setTimeout(() => searchInputRef.current?.focus(), 50);
+      } else if (e.key === 'o' || e.key === 'O') {
+        e.preventDefault();
+        fileRef.current?.click();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
 
   if (!caseData) return <div className="p-8 text-center text-muted-foreground">Case not found</div>;
 
@@ -297,12 +318,12 @@ export default function CaseDetail() {
 
   // Telegram-style upload: one bubble with N attachments, instant preview,
   // background upload that swaps each preview URL with the real Supabase URL.
-  const handleUploadFiles = async () => {
-    if (pendingFiles.length === 0) return;
-    const files = pendingFiles;
-    const cap = caption.trim();
-    setPendingFiles([]);
-    setCaption('');
+  // If `directFiles` is supplied (drag-drop / paste), it bypasses the caption prompt.
+  const handleUploadFiles = async (directFiles?: File[], directCaption?: string) => {
+    const files = directFiles && directFiles.length > 0 ? directFiles : pendingFiles;
+    if (files.length === 0) return;
+    const cap = (directCaption ?? caption).trim();
+    if (!directFiles) { setPendingFiles([]); setCaption(''); }
 
     // 1) Build optimistic attachments with object-URL previews + mimeType.
     const optimistic = files.map(f => {
@@ -357,6 +378,36 @@ export default function CaseDetail() {
         setPendingMap(prev => ({ ...prev, [o.id]: { url: o.url, status: 'error' } }));
       }
     }));
+  };
+
+  // Drag & drop handlers for the activity area
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const files = Array.from(e.dataTransfer.files || []);
+    if (files.length > 0) handleUploadFiles(files, '');
+  };
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (e.dataTransfer.types.includes('Files')) setIsDragging(true);
+  };
+  const handleDragLeave = (e: React.DragEvent) => {
+    // Only clear when leaving the container (not a child)
+    if (e.currentTarget === e.target) setIsDragging(false);
+  };
+
+  // Paste image directly into note input -> instant upload
+  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const items = Array.from(e.clipboardData?.items || []);
+    const files = items
+      .filter(i => i.kind === 'file' && i.type.startsWith('image/'))
+      .map(i => i.getAsFile())
+      .filter((f): f is File => !!f);
+    if (files.length > 0) {
+      e.preventDefault();
+      handleUploadFiles(files, note.trim());
+      setNote('');
+    }
   };
 
   const handleAddServiceStop = () => {
@@ -701,15 +752,29 @@ export default function CaseDetail() {
 
         {/* Right: Timeline */}
         <div className="lg:col-span-2">
-          <div className="surface-1 rounded-lg border border-border flex flex-col h-[700px]">
+          <div
+            className={`surface-1 rounded-lg border flex flex-col h-[700px] relative transition-colors ${isDragging ? 'border-primary border-2' : 'border-border'}`}
+            onDrop={handleDrop}
+            onDragOver={handleDragOver}
+            onDragLeave={handleDragLeave}
+          >
+            {isDragging && (
+              <div className="absolute inset-0 z-20 bg-primary/10 backdrop-blur-sm flex items-center justify-center pointer-events-none rounded-lg">
+                <div className="bg-card border-2 border-dashed border-primary rounded-lg px-6 py-4 text-sm font-medium text-primary">
+                  Drop files to upload
+                </div>
+              </div>
+            )}
             {/* Header with search */}
             <div className="px-4 py-3 border-b border-border flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">Activity</h3>
               <div className="flex items-center gap-1">
                 {showSearch && (
                   <Input
+                    ref={searchInputRef}
                     value={searchQuery}
                     onChange={e => setSearchQuery(e.target.value)}
+                    onKeyDown={e => { if (e.key === 'Escape') { setShowSearch(false); setSearchQuery(''); } }}
                     placeholder="Search messages..."
                     className="h-7 text-xs w-48"
                     autoFocus
@@ -799,8 +864,16 @@ export default function CaseDetail() {
                   <button onClick={() => setPendingFiles([])} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="flex gap-2">
-                  <Input value={caption} onChange={e => setCaption(e.target.value)} placeholder="Add a caption (optional)..." className="flex-1 h-8 text-sm" onKeyDown={e => e.key === 'Enter' && handleUploadFiles()} />
-                  <Button size="sm" onClick={handleUploadFiles} className="h-8">Upload</Button>
+                  <Input
+                    value={caption}
+                    onChange={e => setCaption(e.target.value)}
+                    placeholder="Add a caption (optional)..."
+                    className="flex-1 h-8 text-sm"
+                    spellCheck
+                    lang="en"
+                    onKeyDown={e => { if (e.key === 'Enter') handleUploadFiles(); else if (e.key === 'Escape') setPendingFiles([]); }}
+                  />
+                  <Button size="sm" onClick={() => handleUploadFiles()} className="h-8">Upload</Button>
                 </div>
               </div>
             )}
@@ -816,10 +889,14 @@ export default function CaseDetail() {
               )}
               <div className="flex gap-2">
                 <Input
+                  ref={noteInputRef}
                   placeholder="Add a note..."
                   value={note}
                   onChange={e => setNote(e.target.value)}
-                  onKeyDown={e => e.key === 'Enter' && handleNote()}
+                  onKeyDown={e => { if (e.key === 'Enter') handleNote(); else if (e.key === 'Escape') setReplyToId(null); }}
+                  onPaste={handlePaste}
+                  spellCheck
+                  lang="en"
                   className="flex-1"
                 />
                 <Button size="icon" variant="ghost" onClick={() => fileRef.current?.click()} title="Attach file">
