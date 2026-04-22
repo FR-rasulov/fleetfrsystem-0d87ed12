@@ -28,7 +28,7 @@ export function isHttpUrl(url: string): boolean {
  */
 export type FileKind = 'image' | 'video' | 'pdf' | 'other';
 export function getFileType(input: string | { url?: string; name?: string; mimeType?: string; type?: string }): FileKind {
-  const mimeType = typeof input === 'string' ? undefined : (input.mimeType || input.type || '').toLowerCase();
+  const mimeType = (typeof input === 'string' ? '' : (input.mimeType || input.type || '')).toLowerCase();
   if (mimeType.startsWith('image/')) return 'image';
   if (mimeType.startsWith('video/')) return 'video';
   if (mimeType === 'application/pdf') return 'pdf';
