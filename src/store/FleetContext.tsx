@@ -51,6 +51,7 @@ type Action =
   | { type: 'DELETE_VEHICLE'; payload: string }
   | { type: 'ADD_CASE'; payload: Case }
   | { type: 'UPDATE_CASE'; payload: Case }
+  | { type: 'PATCH_CASE'; payload: { id: string; updater: (c: Case) => Case } }
   | { type: 'DELETE_CASE'; payload: string }
   | { type: 'ADD_PAYMENT'; payload: Payment }
   | { type: 'UPDATE_PAYMENT'; payload: Payment }
@@ -74,6 +75,7 @@ function reducer(state: State, action: Action): State {
     case 'DELETE_VEHICLE': return { ...state, vehicles: state.vehicles.filter(v => v.id !== action.payload) };
     case 'ADD_CASE': return { ...state, cases: [...state.cases, action.payload] };
     case 'UPDATE_CASE': return { ...state, cases: state.cases.map(c => c.id === action.payload.id ? action.payload : c) };
+    case 'PATCH_CASE': return { ...state, cases: state.cases.map(c => c.id === action.payload.id ? action.payload.updater(c) : c) };
     case 'DELETE_CASE': return { ...state, cases: state.cases.filter(c => c.id !== action.payload) };
     case 'ADD_PAYMENT': return { ...state, payments: [...state.payments, action.payload] };
     case 'UPDATE_PAYMENT': return { ...state, payments: state.payments.map(p => p.id === action.payload.id ? action.payload : p) };
@@ -101,6 +103,7 @@ interface FleetContextValue {
   deleteVehicle: (id: string) => void;
   addCase: (data: Omit<Case, 'id' | 'openDate' | 'createdAt' | 'attachments' | 'doneDate' | 'serviceStops'>) => Case;
   updateCase: (c: Case) => void;
+  patchCase: (id: string, updater: (c: Case) => Case) => void;
   deleteCase: (id: string) => void;
   updateCaseStatus: (caseId: string, statusId: string) => void;
   addAttachment: (caseId: string, attachment: Omit<Attachment, 'id' | 'createdAt'>) => void;
@@ -190,6 +193,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       return c;
     },
     updateCase: (c) => dispatch({ type: 'UPDATE_CASE', payload: c }),
+    patchCase: (id, updater) => dispatch({ type: 'PATCH_CASE', payload: { id, updater } }),
     deleteCase: (id) => dispatch({ type: 'DELETE_CASE', payload: id }),
     updateCaseStatus: (caseId, statusId) => {
       const c = state.cases.find(x => x.id === caseId);
