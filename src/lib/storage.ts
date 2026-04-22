@@ -8,6 +8,7 @@ export interface UploadedFile {
   path: string;
   name: string;
   type: 'image' | 'video' | 'file';
+  mimeType: string;
 }
 
 /**
@@ -24,7 +25,7 @@ export async function uploadFile(scope: StorageScope, ownerId: string, file: Fil
   });
   if (error) throw error;
   const { data } = supabase.storage.from('attachments').getPublicUrl(path);
-  return { url: data.publicUrl, path, name: file.name, type: detectFileType(file) };
+  return { url: data.publicUrl, path, name: file.name, type: detectFileType(file), mimeType: file.type || '' };
 }
 
 export async function deleteFile(path: string): Promise<void> {

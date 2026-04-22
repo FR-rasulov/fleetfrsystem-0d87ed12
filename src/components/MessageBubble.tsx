@@ -16,6 +16,7 @@ export interface BubbleAttachment {
   id: string;
   url: string;
   name: string;
+  mimeType?: string;
   status?: 'uploading' | 'done' | 'error';
 }
 
@@ -90,7 +91,7 @@ export function MessageBubble({
 
   const handleAttClick = (a: BubbleAttachment) => {
     if (a.status === 'uploading') return;
-    const kind = getFileType(a.url || a.name);
+    const kind = getFileType({ url: a.url, name: a.name, mimeType: a.mimeType });
     if (kind === 'image' || kind === 'video') onOpenMedia(a.id);
     else if (kind === 'pdf') openInNewTab(a.url, a.name);
     else triggerDownload(a.url, a.name);
@@ -160,7 +161,7 @@ export function MessageBubble({
           {hasMedia && (
             <div className={`grid ${cols} gap-1.5`}>
               {attachments.map(a => {
-                const kind = getFileType(a.url || a.name);
+                const kind = getFileType({ url: a.url, name: a.name, mimeType: a.mimeType });
                 const isUploading = a.status === 'uploading';
                 return (
                   <button

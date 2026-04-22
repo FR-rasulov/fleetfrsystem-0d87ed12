@@ -169,7 +169,7 @@ function MetaBubble({ log, searchQuery }: { log: ActivityLogEntry; searchQuery: 
 export default function CaseDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachment, addAttachmentGroup, deleteAttachment, addServiceStop, updateLog, deleteLog, togglePinLog, deleteCase } = useFleet();
+  const { state, updateCase, patchCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachment, addAttachmentGroup, deleteAttachment, addServiceStop, updateLog, deleteLog, togglePinLog, deleteCase } = useFleet();
   const [showDeleteCase, setShowDeleteCase] = useState(false);
   const [note, setNote] = useState('');
   const [replyToId, setReplyToId] = useState<string | null>(null);
@@ -255,7 +255,7 @@ export default function CaseDetail() {
     return caseData
       ? caseData.attachments
           .map(a => {
-            const kind = getFileType(a.url || a.name);
+            const kind = getFileType({ url: a.url, name: a.name, mimeType: a.mimeType });
             if (kind !== 'image' && kind !== 'video') return null;
             return { id: a.id, url: a.url, name: a.name, type: kind as 'image' | 'video' };
           })
@@ -304,18 +304,20 @@ export default function CaseDetail() {
     setPendingFiles([]);
     setCaption('');
 
-    // 1) Build optimistic attachments with object-URL previews + uploading status.
+    // 1) Build optimistic attachments with object-URL previews + mimeType.
     const optimistic = files.map(f => {
       const id = crypto.randomUUID();
       const url = URL.createObjectURL(f);
-      const isVideo = f.type.startsWith('video');
-      return { id, file: f, name: f.name, url, type: (isVideo ? 'video' : 'image') as 'image' | 'video' };
+      const mime = f.type || '';
+      const kind: 'image' | 'video' | 'file' =
+        mime.startsWith('image') ? 'image' : mime.startsWith('video') ? 'video' : 'file';
+      return { id, file: f, name: f.name, url, type: kind, mimeType: mime };
     });
 
     // 2) Insert into case + create ONE grouped log immediately.
     addAttachmentGroup(
       caseData.id,
-      optimistic.map(o => ({ id: o.id, name: o.name, url: o.url, type: o.type } as any)),
+      optimistic.map(o => ({ id: o.id, name: o.name, url: o.url, type: o.type, mimeType: o.mimeType } as any)),
       cap,
     );
 
@@ -326,7 +328,7 @@ export default function CaseDetail() {
       return next;
     });
 
-    // 3) Upload each in background; swap URL on success, mark error on fail.
+    // 3) Upload each in background; functional patch — never read stale state.
     await Promise.all(optimistic.map(async (o) => {
       try {
         const u = await uploadFile('cases', caseData.id, o.file);
@@ -339,18 +341,16 @@ export default function CaseDetail() {
           file_type: u.type,
           description: cap || null,
         });
-        // Swap the optimistic attachment URL on the case record.
-        const fresh = state.cases.find(c => c.id === caseData.id);
-        if (fresh) {
-          updateCase({
-            ...fresh,
-            attachments: fresh.attachments.map(a =>
-              a.id === o.id ? { ...a, url: u.url, name: u.name, type: u.type === 'video' ? 'video' : 'image' } : a
-            ),
-          });
-        }
+        // Functional patch — only swap the single attachment, never overwrite the case.
+        patchCase(caseData.id, prev => ({
+          ...prev,
+          attachments: prev.attachments.map(a =>
+            a.id === o.id
+              ? { ...a, url: u.url, name: u.name, type: u.type, mimeType: u.mimeType, storagePath: u.path }
+              : a
+          ),
+        }));
         setPendingMap(prev => { const n = { ...prev }; delete n[o.id]; return n; });
-        // Release the object URL — Supabase URL is now in place.
         setTimeout(() => URL.revokeObjectURL(o.url), 1000);
       } catch (err) {
         console.error('Case upload failed', err);
@@ -660,7 +660,7 @@ export default function CaseDetail() {
             ) : (
               <div className="grid grid-cols-2 gap-2">
                 {caseData.attachments.map(att => {
-                  const kind = getFileType(att.url || att.name);
+                  const kind = getFileType({ url: att.url, name: att.name, mimeType: att.mimeType });
                   const handleClick = () => {
                     if (kind === 'image' || kind === 'video') {
                       const idx = galleryItems.findIndex(g => g.id === att.id);
@@ -755,7 +755,7 @@ export default function CaseDetail() {
                       const a = caseData.attachments.find(x => x.id === aid);
                       if (!a) return null;
                       const pending = pendingMap[a.id];
-                      return { id: a.id, url: a.url, name: a.name, status: pending?.status } as BubbleAttachment;
+                      return { id: a.id, url: a.url, name: a.name, mimeType: a.mimeType, status: pending?.status } as BubbleAttachment;
                     })
                     .filter((x: BubbleAttachment | null): x is BubbleAttachment => x !== null);
                   const replyTo = log.replyToId ? logs.find(l => l.id === log.replyToId) : null;
