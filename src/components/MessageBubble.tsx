@@ -98,17 +98,52 @@ export function MessageBubble({
     else triggerDownload(a.url, a.name);
   };
 
+  // Telegram-style "Copy image" — fetches blob and writes to clipboard.
+  const copyImageToClipboard = async (a: BubbleAttachment) => {
+    try {
+      const res = await fetch(a.url);
+      const blob = await res.blob();
+      const type = blob.type || 'image/png';
+      // Some browsers only accept PNG via ClipboardItem.
+      const finalBlob = type === 'image/png' ? blob : await (async () => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        const url = URL.createObjectURL(blob);
+        await new Promise((r, j) => { img.onload = r; img.onerror = j; img.src = url; });
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        canvas.getContext('2d')!.drawImage(img, 0, 0);
+        URL.revokeObjectURL(url);
+        return await new Promise<Blob>((resolve) => canvas.toBlob(b => resolve(b!), 'image/png'));
+      })();
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': finalBlob })]);
+      toast.success('Image copied');
+    } catch (err) {
+      console.error('copy image failed', err);
+      toast.error('Failed to copy image');
+    }
+  };
+
   const cols = attachments.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
+
+  // First attachment used for primary menu actions (Open / Copy image / Download).
+  const firstAtt = attachments[0];
+  const firstKind = firstAtt ? getFileType({ url: firstAtt.url, name: firstAtt.name, mimeType: firstAtt.mimeType }) : null;
+  const canCopyImage = firstKind === 'image' && firstAtt?.status !== 'uploading';
 
   return (
     <MessageMenu
       onReply={() => onReply(log.id)}
       onPin={() => onPin(log.id)}
-      onEdit={(isNote || (isAttachment && log.caption)) ? () => { setDraft(isNote ? log.message : (log.caption || '')); setEditing(true); } : undefined}
+      onEdit={isNote || isAttachment ? () => { setDraft(isNote ? log.message : (log.caption || '')); setEditing(true); } : undefined}
       onCopy={() => navigator.clipboard?.writeText(text || log.message).catch(() => {})}
+      onCopyImage={canCopyImage ? () => copyImageToClipboard(firstAtt) : undefined}
+      onOpen={firstAtt && firstAtt.status !== 'uploading' ? () => handleAttClick(firstAtt) : undefined}
+      onDownload={firstAtt && firstAtt.status !== 'uploading' && firstKind !== 'image' ? () => triggerDownload(firstAtt.url, firstAtt.name) : undefined}
       onDelete={() => setConfirmDel(true)}
       pinned={log.pinned}
-      canEdit={isNote || (isAttachment && !!log.caption)}
+      canEdit={isNote || isAttachment}
       canDelete
     >
       <div className="flex justify-end px-2 py-1">
