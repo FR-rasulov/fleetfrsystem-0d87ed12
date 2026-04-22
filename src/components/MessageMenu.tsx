@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ContextMenu, ContextMenuTrigger, ContextMenuContent, ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu';
-import { Reply, Pin, Pencil, Copy, Trash2 } from 'lucide-react';
+import { Reply, Pin, Pencil, Copy, Trash2, Image as ImageIcon, ExternalLink, Download } from 'lucide-react';
 
 interface MessageMenuProps {
   children: React.ReactNode;
@@ -8,6 +8,9 @@ interface MessageMenuProps {
   onPin?: () => void;
   onEdit?: () => void;
   onCopy: () => void;
+  onCopyImage?: () => void;
+  onOpen?: () => void;
+  onDownload?: () => void;
   onDelete?: () => void;
   pinned?: boolean;
   canEdit?: boolean;
