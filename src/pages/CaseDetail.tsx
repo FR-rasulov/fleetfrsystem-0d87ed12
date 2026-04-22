@@ -193,7 +193,10 @@ export default function CaseDetail() {
   const [pendingMap, setPendingMap] = useState<Record<string, { url: string; status: 'uploading' | 'error' }>>({});
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const noteInputRef = useRef<HTMLInputElement>(null);
   const wasNearBottomRef = useRef(true);
+  const [isDragging, setIsDragging] = useState(false);
 
   const caseData = state.cases.find(c => c.id === id);
   const logsForAutoScroll = state.activityLog.filter(l => l.caseId === id);
