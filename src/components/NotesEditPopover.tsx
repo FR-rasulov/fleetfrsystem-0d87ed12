@@ -73,9 +73,12 @@ export function NotesEditPopover({ open, onOpenChange, value, onSave, anchor, ti
             if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); handleSave(); }
           }}
           rows={8}
-          spellCheck={false}
+          spellCheck
+          autoCorrect="on"
+          autoCapitalize="on"
+          lang={/[а-яА-ЯЁё]/.test(draft) ? 'ru' : 'en'}
           placeholder={'12/12/2025 — Picked up\n12/15/2025 — Dropped at shop'}
-          className="w-full resize-y bg-background border border-border rounded-md px-2.5 py-2 text-xs font-mono leading-snug focus:outline-none focus:ring-1 focus:ring-ring whitespace-pre-wrap"
+          className="w-full resize-y bg-background border border-border rounded-md px-2.5 py-2 text-xs font-mono leading-snug focus:ring-1 focus:ring-ring whitespace-pre-wrap"
           style={{ minHeight: '160px', maxHeight: '320px' }}
         />
         <div className="flex items-center justify-between mt-2">

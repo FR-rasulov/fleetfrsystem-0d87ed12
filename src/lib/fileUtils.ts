@@ -13,8 +13,9 @@ export function fileToDataUrl(file: File): Promise<string> {
 }
 
 export function detectFileType(file: File): 'image' | 'video' | 'file' {
-  if (file.type.startsWith('image')) return 'image';
-  if (file.type.startsWith('video')) return 'video';
+  const mimeType = file?.type || '';
+  if (mimeType.startsWith('image')) return 'image';
+  if (mimeType.startsWith('video')) return 'video';
   return 'file';
 }
 
