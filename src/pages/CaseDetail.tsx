@@ -383,23 +383,25 @@ export default function CaseDetail() {
     }));
   };
 
-  // Drag & drop handlers for the activity area
+  // Drag & drop handlers — open mini composer instead of auto-uploading.
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
     const files = Array.from(e.dataTransfer.files || []);
-    if (files.length > 0) handleUploadFiles(files, '');
+    if (files.length > 0) {
+      setPendingFiles(prev => [...prev, ...files]);
+      setCaption('');
+    }
   };
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     if (e.dataTransfer.types.includes('Files')) setIsDragging(true);
   };
   const handleDragLeave = (e: React.DragEvent) => {
-    // Only clear when leaving the container (not a child)
     if (e.currentTarget === e.target) setIsDragging(false);
   };
 
-  // Paste image directly into note input -> instant upload
+  // Paste image into note input -> open mini composer (use note as initial caption).
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     const items = Array.from(e.clipboardData?.items || []);
     const files = items
@@ -408,10 +410,38 @@ export default function CaseDetail() {
       .filter((f): f is File => !!f);
     if (files.length > 0) {
       e.preventDefault();
-      handleUploadFiles(files, note.trim());
-      setNote('');
+      setPendingFiles(prev => [...prev, ...files]);
+      if (note.trim()) { setCaption(note.trim()); setNote(''); }
     }
   };
+
+  // Ctrl+Space → fetch suggestions for word under caret in given input.
+  const handleSuggestKey = (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>, target: 'note' | 'caption') => {
+    if (!(e.ctrlKey || e.metaKey) || e.code !== 'Space') return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const { word, start, end } = getWordAtCaret(el);
+    const items = suggestWord(word);
+    if (items.length === 0) { setSuggest(null); return; }
+    const rect = el.getBoundingClientRect();
+    setSuggest({
+      x: rect.left + Math.min(rect.width - 160, 12),
+      y: rect.bottom + 4,
+      word, range: [start, end], target, items,
+    });
+  };
+
+  const applySuggestion = (s: string) => {
+    if (!suggest) return;
+    const { range, target } = suggest;
+    if (target === 'note') {
+      setNote(prev => prev.slice(0, range[0]) + s + prev.slice(range[1]));
+    } else {
+      setCaption(prev => prev.slice(0, range[0]) + s + prev.slice(range[1]));
+    }
+    setSuggest(null);
+  };
+
 
   const handleAddServiceStop = () => {
     if (!stopShopName.trim() || !stopAddress.trim()) return;
