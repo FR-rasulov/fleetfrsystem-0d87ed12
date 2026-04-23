@@ -18,6 +18,8 @@ import { FileType2, FileText as FileTextIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { MessageBubble, type BubbleAttachment } from '@/components/MessageBubble';
 import { LightboxGallery, type LightboxItem } from '@/components/LightboxGallery';
+import { SuggestionPopover } from '@/components/SuggestionPopover';
+import { detectLang, getWordAtCaret, suggestWord } from '@/lib/spellcheck';
 
 /* ── Linkify (used by service stop / address fields) ── */
 function Linkify({ children }: { children: string }) {
@@ -197,6 +199,7 @@ export default function CaseDetail() {
   const noteInputRef = useRef<HTMLInputElement>(null);
   const wasNearBottomRef = useRef(true);
   const [isDragging, setIsDragging] = useState(false);
+  const [suggest, setSuggest] = useState<{ x: number; y: number; word: string; range: [number, number]; target: 'note' | 'caption'; items: string[] } | null>(null);
 
   const caseData = state.cases.find(c => c.id === id);
   const logsForAutoScroll = state.activityLog.filter(l => l.caseId === id);
@@ -380,23 +383,25 @@ export default function CaseDetail() {
     }));
   };
 
-  // Drag & drop handlers for the activity area
+  // Drag & drop handlers — open mini composer instead of auto-uploading.
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
     const files = Array.from(e.dataTransfer.files || []);
-    if (files.length > 0) handleUploadFiles(files, '');
+    if (files.length > 0) {
+      setPendingFiles(prev => [...prev, ...files]);
+      setCaption('');
+    }
   };
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
     if (e.dataTransfer.types.includes('Files')) setIsDragging(true);
   };
   const handleDragLeave = (e: React.DragEvent) => {
-    // Only clear when leaving the container (not a child)
     if (e.currentTarget === e.target) setIsDragging(false);
   };
 
-  // Paste image directly into note input -> instant upload
+  // Paste image into note input -> open mini composer (use note as initial caption).
   const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
     const items = Array.from(e.clipboardData?.items || []);
     const files = items
@@ -405,10 +410,38 @@ export default function CaseDetail() {
       .filter((f): f is File => !!f);
     if (files.length > 0) {
       e.preventDefault();
-      handleUploadFiles(files, note.trim());
-      setNote('');
+      setPendingFiles(prev => [...prev, ...files]);
+      if (note.trim()) { setCaption(note.trim()); setNote(''); }
     }
   };
+
+  // Ctrl+Space → fetch suggestions for word under caret in given input.
+  const handleSuggestKey = (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>, target: 'note' | 'caption') => {
+    if (!(e.ctrlKey || e.metaKey) || e.code !== 'Space') return;
+    e.preventDefault();
+    const el = e.currentTarget;
+    const { word, start, end } = getWordAtCaret(el);
+    const items = suggestWord(word);
+    if (items.length === 0) { setSuggest(null); return; }
+    const rect = el.getBoundingClientRect();
+    setSuggest({
+      x: rect.left + Math.min(rect.width - 160, 12),
+      y: rect.bottom + 4,
+      word, range: [start, end], target, items,
+    });
+  };
+
+  const applySuggestion = (s: string) => {
+    if (!suggest) return;
+    const { range, target } = suggest;
+    if (target === 'note') {
+      setNote(prev => prev.slice(0, range[0]) + s + prev.slice(range[1]));
+    } else {
+      setCaption(prev => prev.slice(0, range[0]) + s + prev.slice(range[1]));
+    }
+    setSuggest(null);
+  };
+
 
   const handleAddServiceStop = () => {
     if (!stopShopName.trim() || !stopAddress.trim()) return;
@@ -846,22 +879,30 @@ export default function CaseDetail() {
               )}
             </div>
 
-            {/* Pending file upload with caption */}
+            {/* Mini composer for paste/drag/file-picker — files are NOT sent until user confirms */}
             {pendingFiles.length > 0 && (
               <div className="px-3 py-2 border-t border-border bg-accent/20">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="flex gap-1">
+                <div className="flex items-start gap-2 mb-2">
+                  <div className="flex flex-wrap gap-1.5 flex-1">
                     {pendingFiles.map((f, i) => (
-                      <div key={i} className="rounded border border-border overflow-hidden w-12 h-12">
+                      <div key={i} className="rounded border border-border overflow-hidden w-14 h-14 relative">
                         {f.type.startsWith('image') ? (
                           <img src={URL.createObjectURL(f)} alt="" className="w-full h-full object-cover" />
+                        ) : f.type.startsWith('video') ? (
+                          <video src={URL.createObjectURL(f)} className="w-full h-full object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-accent text-[10px] text-muted-foreground">VID</div>
+                          <div className="w-full h-full flex items-center justify-center bg-accent text-[9px] text-muted-foreground p-1 text-center break-all">{f.name.slice(0, 12)}</div>
                         )}
+                        <button
+                          onClick={() => setPendingFiles(prev => prev.filter((_, idx) => idx !== i))}
+                          className="absolute top-0.5 right-0.5 bg-background/80 rounded p-0.5 text-destructive hover:bg-background"
+                          title="Remove"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
                       </div>
                     ))}
                   </div>
-                  <button onClick={() => setPendingFiles([])} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="flex gap-2">
                   <Input
@@ -869,11 +910,19 @@ export default function CaseDetail() {
                     onChange={e => setCaption(e.target.value)}
                     placeholder="Add a caption (optional)..."
                     className="flex-1 h-8 text-sm"
+                    autoFocus
                     spellCheck
-                    lang="en"
-                    onKeyDown={e => { if (e.key === 'Enter') handleUploadFiles(); else if (e.key === 'Escape') setPendingFiles([]); }}
+                    autoCorrect="on"
+                    autoCapitalize="on"
+                    lang={detectLang(caption)}
+                    onKeyDown={e => {
+                      if ((e.ctrlKey || e.metaKey) && e.code === 'Space') { handleSuggestKey(e, 'caption'); return; }
+                      if (e.key === 'Enter') handleUploadFiles();
+                      else if (e.key === 'Escape') { setPendingFiles([]); setCaption(''); }
+                    }}
                   />
-                  <Button size="sm" onClick={() => handleUploadFiles()} className="h-8">Upload</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setPendingFiles([]); setCaption(''); }} className="h-8">Cancel</Button>
+                  <Button size="sm" onClick={() => handleUploadFiles()} className="h-8">Send</Button>
                 </div>
               </div>
             )}
@@ -893,10 +942,16 @@ export default function CaseDetail() {
                   placeholder="Add a note..."
                   value={note}
                   onChange={e => setNote(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') handleNote(); else if (e.key === 'Escape') setReplyToId(null); }}
+                  onKeyDown={e => {
+                    if ((e.ctrlKey || e.metaKey) && e.code === 'Space') { handleSuggestKey(e, 'note'); return; }
+                    if (e.key === 'Enter') handleNote();
+                    else if (e.key === 'Escape') setReplyToId(null);
+                  }}
                   onPaste={handlePaste}
                   spellCheck
-                  lang="en"
+                  autoCorrect="on"
+                  autoCapitalize="on"
+                  lang={detectLang(note)}
                   className="flex-1"
                 />
                 <Button size="icon" variant="ghost" onClick={() => fileRef.current?.click()} title="Attach file">
@@ -910,6 +965,15 @@ export default function CaseDetail() {
           </div>
         </div>
       </div>
+      {suggest && (
+        <SuggestionPopover
+          x={suggest.x}
+          y={suggest.y}
+          suggestions={suggest.items}
+          onPick={applySuggestion}
+          onClose={() => setSuggest(null)}
+        />
+      )}
     </div>
   );
 }
