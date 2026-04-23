@@ -4,9 +4,9 @@ import { Reply, Pin, FileType2, FileText as FileTextIcon, Loader2, AlertTriangle
 import { toast } from 'sonner';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { Button } from '@/components/ui/button';
 import { MessageMenu } from '@/components/MessageMenu';
 import { getFileType, openInNewTab, triggerDownload } from '@/lib/fileUtils';
+import { detectLang } from '@/lib/spellcheck';
 import type { ActivityLogEntry, Attachment } from '@/types';
 
 /**
