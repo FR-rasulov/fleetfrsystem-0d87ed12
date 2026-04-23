@@ -8,8 +8,8 @@ import {
 } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { ActivityLogEntry } from '@/types';
 import { getFileType, openInNewTab, triggerDownload } from '@/lib/fileUtils';
@@ -196,10 +196,11 @@ export default function CaseDetail() {
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const noteInputRef = useRef<HTMLInputElement>(null);
+  const noteInputRef = useRef<HTMLTextAreaElement>(null);
   const wasNearBottomRef = useRef(true);
   const [isDragging, setIsDragging] = useState(false);
   const [suggest, setSuggest] = useState<{ x: number; y: number; word: string; range: [number, number]; target: 'note' | 'caption'; items: string[] } | null>(null);
+  const previewUrlRef = useRef<Record<string, string>>({});
 
   const caseData = state.cases.find(c => c.id === id);
   const logsForAutoScroll = state.activityLog.filter(l => l.caseId === id);
@@ -291,6 +292,28 @@ export default function CaseDetail() {
     updateCase({ ...caseData, [field]: value });
   };
 
+  const resizeComposer = useCallback((el: HTMLTextAreaElement | null) => {
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
+  }, []);
+
+  const getPreviewUrl = useCallback((file: File) => {
+    const key = `${file.name}-${file.size}-${file.lastModified}`;
+    if (!previewUrlRef.current[key]) {
+      previewUrlRef.current[key] = URL.createObjectURL(file);
+    }
+    return previewUrlRef.current[key];
+  }, []);
+
+  const clearPendingComposer = useCallback(() => {
+    Object.values(previewUrlRef.current).forEach(url => URL.revokeObjectURL(url));
+    previewUrlRef.current = {};
+    setPendingFiles([]);
+    setCaption('');
+    setSuggest(null);
+  }, []);
+
   const handleNote = () => {
     if (!note.trim()) return;
     addNote(caseData.id, note.trim(), replyToId || undefined);
@@ -315,8 +338,9 @@ export default function CaseDetail() {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
-    setPendingFiles(Array.from(files));
-    setCaption('');
+    setPendingFiles(prev => [...prev, ...Array.from(files)]);
+    if (!caption) setCaption('');
+    e.target.value = '';
   };
 
   // Telegram-style upload: one bubble with N attachments, instant preview,
@@ -324,9 +348,10 @@ export default function CaseDetail() {
   // If `directFiles` is supplied (drag-drop / paste), it bypasses the caption prompt.
   const handleUploadFiles = async (directFiles?: File[], directCaption?: string) => {
     const files = directFiles && directFiles.length > 0 ? directFiles : pendingFiles;
+    if (!pendingFiles.length && !directFiles?.length) return;
     if (files.length === 0) return;
     const cap = (directCaption ?? caption).trim();
-    if (!directFiles) { setPendingFiles([]); setCaption(''); }
+    if (!directFiles) clearPendingComposer();
 
     // 1) Build optimistic attachments with object-URL previews + mimeType.
     const optimistic = files.map(f => {
@@ -334,7 +359,7 @@ export default function CaseDetail() {
       const url = URL.createObjectURL(f);
       const mime = f.type || '';
       const kind: 'image' | 'video' | 'file' =
-        mime.startsWith('image') ? 'image' : mime.startsWith('video') ? 'video' : 'file';
+        mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : 'file';
       return { id, file: f, name: f.name, url, type: kind, mimeType: mime };
     });
 
@@ -390,7 +415,7 @@ export default function CaseDetail() {
     const files = Array.from(e.dataTransfer.files || []);
     if (files.length > 0) {
       setPendingFiles(prev => [...prev, ...files]);
-      setCaption('');
+      setCaption(prev => prev || note.trim());
     }
   };
   const handleDragOver = (e: React.DragEvent) => {
@@ -402,7 +427,7 @@ export default function CaseDetail() {
   };
 
   // Paste image into note input -> open mini composer (use note as initial caption).
-  const handlePaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+  const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const items = Array.from(e.clipboardData?.items || []);
     const files = items
       .filter(i => i.kind === 'file' && i.type.startsWith('image/'))
@@ -411,7 +436,7 @@ export default function CaseDetail() {
     if (files.length > 0) {
       e.preventDefault();
       setPendingFiles(prev => [...prev, ...files]);
-      if (note.trim()) { setCaption(note.trim()); setNote(''); }
+      setCaption(prev => prev || note.trim());
     }
   };
 
@@ -424,9 +449,16 @@ export default function CaseDetail() {
     const items = suggestWord(word);
     if (items.length === 0) { setSuggest(null); return; }
     const rect = el.getBoundingClientRect();
+    const caret = el.selectionStart ?? end;
+    const lines = el.value.slice(0, caret).split('\n');
+    const currentLine = lines[lines.length - 1] || '';
+    const style = window.getComputedStyle(el);
+    const fontSize = Number.parseFloat(style.fontSize || '16') || 16;
+    const lineHeight = Number.parseFloat(style.lineHeight || `${fontSize * 1.4}`) || fontSize * 1.4;
+    const approxCharWidth = fontSize * 0.55;
     setSuggest({
-      x: rect.left + Math.min(rect.width - 160, 12),
-      y: rect.bottom + 4,
+      x: Math.min(rect.right - 180, rect.left + 12 + currentLine.length * approxCharWidth),
+      y: Math.min(window.innerHeight - 12, rect.top + 12 + (lines.length - 1) * lineHeight + 28),
       word, range: [start, end], target, items,
     });
   };
