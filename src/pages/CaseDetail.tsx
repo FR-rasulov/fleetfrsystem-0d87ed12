@@ -18,6 +18,8 @@ import { FileType2, FileText as FileTextIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { MessageBubble, type BubbleAttachment } from '@/components/MessageBubble';
 import { LightboxGallery, type LightboxItem } from '@/components/LightboxGallery';
+import { SuggestionPopover } from '@/components/SuggestionPopover';
+import { detectLang, getWordAtCaret, suggestWord } from '@/lib/spellcheck';
 
 /* ── Linkify (used by service stop / address fields) ── */
 function Linkify({ children }: { children: string }) {
