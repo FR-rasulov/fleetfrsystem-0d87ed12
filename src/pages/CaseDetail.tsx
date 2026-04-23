@@ -199,6 +199,7 @@ export default function CaseDetail() {
   const noteInputRef = useRef<HTMLInputElement>(null);
   const wasNearBottomRef = useRef(true);
   const [isDragging, setIsDragging] = useState(false);
+  const [suggest, setSuggest] = useState<{ x: number; y: number; word: string; range: [number, number]; target: 'note' | 'caption'; items: string[] } | null>(null);
 
   const caseData = state.cases.find(c => c.id === id);
   const logsForAutoScroll = state.activityLog.filter(l => l.caseId === id);
