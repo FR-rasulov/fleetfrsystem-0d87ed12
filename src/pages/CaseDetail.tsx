@@ -918,10 +918,10 @@ export default function CaseDetail() {
                   <div className="flex flex-wrap gap-1.5 flex-1">
                     {pendingFiles.map((f, i) => (
                       <div key={i} className="rounded border border-border overflow-hidden w-14 h-14 relative">
-                        {f.type.startsWith('image') ? (
-                          <img src={URL.createObjectURL(f)} alt="" className="w-full h-full object-cover" />
-                        ) : f.type.startsWith('video') ? (
-                          <video src={URL.createObjectURL(f)} className="w-full h-full object-cover" />
+                        {f.type.startsWith('image/') ? (
+                          <img src={getPreviewUrl(f)} alt="" className="w-full h-full object-cover" />
+                        ) : f.type.startsWith('video/') ? (
+                          <video src={getPreviewUrl(f)} className="w-full h-full object-cover" />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center bg-accent text-[9px] text-muted-foreground p-1 text-center break-all">{f.name.slice(0, 12)}</div>
                         )}
@@ -936,25 +936,30 @@ export default function CaseDetail() {
                     ))}
                   </div>
                 </div>
-                <div className="flex gap-2">
-                  <Input
+                <div className="flex gap-2 items-end">
+                  <Textarea
                     value={caption}
-                    onChange={e => setCaption(e.target.value)}
+                    onChange={e => {
+                      setCaption(e.target.value);
+                      resizeComposer(e.currentTarget);
+                    }}
                     placeholder="Add a caption (optional)..."
-                    className="flex-1 h-8 text-sm"
+                    className="flex-1 min-h-[40px] max-h-40 resize-none text-sm leading-5"
                     autoFocus
                     spellCheck
                     autoCorrect="on"
                     autoCapitalize="on"
                     lang={detectLang(caption)}
+                    rows={1}
+                    onFocus={e => resizeComposer(e.currentTarget)}
                     onKeyDown={e => {
                       if ((e.ctrlKey || e.metaKey) && e.code === 'Space') { handleSuggestKey(e, 'caption'); return; }
-                      if (e.key === 'Enter') handleUploadFiles();
-                      else if (e.key === 'Escape') { setPendingFiles([]); setCaption(''); }
+                      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleUploadFiles(); }
+                      else if (e.key === 'Escape') { e.preventDefault(); clearPendingComposer(); }
                     }}
                   />
-                  <Button size="sm" variant="ghost" onClick={() => { setPendingFiles([]); setCaption(''); }} className="h-8">Cancel</Button>
-                  <Button size="sm" onClick={() => handleUploadFiles()} className="h-8">Send</Button>
+                  <Button size="sm" variant="ghost" onClick={clearPendingComposer} className="h-10">Cancel</Button>
+                  <Button size="sm" onClick={() => handleUploadFiles()} className="h-10">Send</Button>
                 </div>
               </div>
             )}
@@ -968,23 +973,28 @@ export default function CaseDetail() {
                   <button onClick={() => setReplyToId(null)}><X className="h-3 w-3" /></button>
                 </div>
               )}
-              <div className="flex gap-2">
-                <Input
+              <div className="flex gap-2 items-end">
+                <Textarea
                   ref={noteInputRef}
                   placeholder="Add a note..."
                   value={note}
-                  onChange={e => setNote(e.target.value)}
+                  onChange={e => {
+                    setNote(e.target.value);
+                    resizeComposer(e.currentTarget);
+                  }}
                   onKeyDown={e => {
                     if ((e.ctrlKey || e.metaKey) && e.code === 'Space') { handleSuggestKey(e, 'note'); return; }
-                    if (e.key === 'Enter') handleNote();
-                    else if (e.key === 'Escape') setReplyToId(null);
+                    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleNote(); }
+                    else if (e.key === 'Escape') { e.preventDefault(); setReplyToId(null); }
                   }}
                   onPaste={handlePaste}
                   spellCheck
                   autoCorrect="on"
                   autoCapitalize="on"
                   lang={detectLang(note)}
-                  className="flex-1"
+                  rows={1}
+                  onFocus={e => resizeComposer(e.currentTarget)}
+                  className="flex-1 min-h-[40px] max-h-40 resize-none text-sm leading-5"
                 />
                 <Button size="icon" variant="ghost" onClick={() => fileRef.current?.click()} title="Attach file">
                   <Paperclip className="h-4 w-4" />
