@@ -61,8 +61,11 @@ export function InlineNotes({ value, onSave, placeholder = 'Add notes…' }: Inl
       onBlur={flush}
       placeholder={placeholder}
       rows={1}
-      spellCheck={false}
-      className="w-full resize-none bg-transparent text-xs leading-snug text-foreground placeholder:text-muted-foreground/50 px-2 py-1.5 rounded border border-transparent hover:border-border focus:border-ring focus:bg-background/50 focus:outline-none transition-colors font-normal whitespace-pre-wrap overflow-y-auto"
+      spellCheck
+      autoCorrect="on"
+      autoCapitalize="on"
+      lang={/[а-яА-ЯЁё]/.test(local) ? 'ru' : 'en'}
+      className="w-full resize-none bg-transparent text-xs leading-snug text-foreground placeholder:text-muted-foreground/50 px-2 py-1.5 rounded border border-transparent hover:border-border focus:border-ring focus:bg-background/50 transition-colors font-normal whitespace-pre-wrap overflow-y-auto"
       style={{ minHeight: '28px', maxHeight: '66px' }}
     />
   );
