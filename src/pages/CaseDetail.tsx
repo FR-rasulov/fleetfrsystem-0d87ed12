@@ -879,22 +879,30 @@ export default function CaseDetail() {
               )}
             </div>
 
-            {/* Pending file upload with caption */}
+            {/* Mini composer for paste/drag/file-picker — files are NOT sent until user confirms */}
             {pendingFiles.length > 0 && (
               <div className="px-3 py-2 border-t border-border bg-accent/20">
-                <div className="flex items-center gap-2 mb-2">
-                  <div className="flex gap-1">
+                <div className="flex items-start gap-2 mb-2">
+                  <div className="flex flex-wrap gap-1.5 flex-1">
                     {pendingFiles.map((f, i) => (
-                      <div key={i} className="rounded border border-border overflow-hidden w-12 h-12">
+                      <div key={i} className="rounded border border-border overflow-hidden w-14 h-14 relative">
                         {f.type.startsWith('image') ? (
                           <img src={URL.createObjectURL(f)} alt="" className="w-full h-full object-cover" />
+                        ) : f.type.startsWith('video') ? (
+                          <video src={URL.createObjectURL(f)} className="w-full h-full object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-accent text-[10px] text-muted-foreground">VID</div>
+                          <div className="w-full h-full flex items-center justify-center bg-accent text-[9px] text-muted-foreground p-1 text-center break-all">{f.name.slice(0, 12)}</div>
                         )}
+                        <button
+                          onClick={() => setPendingFiles(prev => prev.filter((_, idx) => idx !== i))}
+                          className="absolute top-0.5 right-0.5 bg-background/80 rounded p-0.5 text-destructive hover:bg-background"
+                          title="Remove"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
                       </div>
                     ))}
                   </div>
-                  <button onClick={() => setPendingFiles([])} className="text-muted-foreground hover:text-foreground"><X className="h-4 w-4" /></button>
                 </div>
                 <div className="flex gap-2">
                   <Input
@@ -902,11 +910,19 @@ export default function CaseDetail() {
                     onChange={e => setCaption(e.target.value)}
                     placeholder="Add a caption (optional)..."
                     className="flex-1 h-8 text-sm"
+                    autoFocus
                     spellCheck
-                    lang="en"
-                    onKeyDown={e => { if (e.key === 'Enter') handleUploadFiles(); else if (e.key === 'Escape') setPendingFiles([]); }}
+                    autoCorrect="on"
+                    autoCapitalize="on"
+                    lang={detectLang(caption)}
+                    onKeyDown={e => {
+                      if ((e.ctrlKey || e.metaKey) && e.code === 'Space') { handleSuggestKey(e, 'caption'); return; }
+                      if (e.key === 'Enter') handleUploadFiles();
+                      else if (e.key === 'Escape') { setPendingFiles([]); setCaption(''); }
+                    }}
                   />
-                  <Button size="sm" onClick={() => handleUploadFiles()} className="h-8">Upload</Button>
+                  <Button size="sm" variant="ghost" onClick={() => { setPendingFiles([]); setCaption(''); }} className="h-8">Cancel</Button>
+                  <Button size="sm" onClick={() => handleUploadFiles()} className="h-8">Send</Button>
                 </div>
               </div>
             )}
@@ -926,10 +942,16 @@ export default function CaseDetail() {
                   placeholder="Add a note..."
                   value={note}
                   onChange={e => setNote(e.target.value)}
-                  onKeyDown={e => { if (e.key === 'Enter') handleNote(); else if (e.key === 'Escape') setReplyToId(null); }}
+                  onKeyDown={e => {
+                    if ((e.ctrlKey || e.metaKey) && e.code === 'Space') { handleSuggestKey(e, 'note'); return; }
+                    if (e.key === 'Enter') handleNote();
+                    else if (e.key === 'Escape') setReplyToId(null);
+                  }}
                   onPaste={handlePaste}
                   spellCheck
-                  lang="en"
+                  autoCorrect="on"
+                  autoCapitalize="on"
+                  lang={detectLang(note)}
                   className="flex-1"
                 />
                 <Button size="icon" variant="ghost" onClick={() => fileRef.current?.click()} title="Attach file">
