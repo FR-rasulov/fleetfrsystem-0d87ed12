@@ -965,6 +965,15 @@ export default function CaseDetail() {
           </div>
         </div>
       </div>
+      {suggest && (
+        <SuggestionPopover
+          x={suggest.x}
+          y={suggest.y}
+          suggestions={suggest.items}
+          onPick={applySuggestion}
+          onClose={() => setSuggest(null)}
+        />
+      )}
     </div>
   );
 }
