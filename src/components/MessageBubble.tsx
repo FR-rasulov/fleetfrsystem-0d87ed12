@@ -247,10 +247,10 @@ export function MessageBubble({
                   }}
                 />
               ) : (
-                <Input
+                <Textarea
                   value={draft}
                   onChange={e => setDraft(e.target.value)}
-                  className="h-8 text-sm"
+                  className="min-h-[60px] text-sm resize-none"
                   autoFocus
                   spellCheck
                   autoCorrect="on"
@@ -258,7 +258,7 @@ export function MessageBubble({
                   lang={detectLang(draft)}
                   onBlur={saveEdit}
                   onKeyDown={e => {
-                    if (e.key === 'Enter') { e.preventDefault(); saveEdit(); }
+                    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEdit(); }
                     else if (e.key === 'Escape') { e.preventDefault(); setDraft(log.caption || ''); setEditing(false); }
                   }}
                 />
