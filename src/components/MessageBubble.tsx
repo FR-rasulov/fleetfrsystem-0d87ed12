@@ -169,33 +169,9 @@ export function MessageBubble({
             </div>
           )}
 
-          {/* Caption (top, like Telegram) */}
-          {(text || editing) && (
-            editing ? (
-              <div className="space-y-2 mb-2">
-                {isNote ? (
-                  <Textarea value={draft} onChange={e => setDraft(e.target.value)} className="min-h-[60px] text-sm" autoFocus spellCheck lang="en" onKeyDown={e => { if (e.key === 'Escape') setEditing(false); }} />
-                ) : (
-                  <Input value={draft} onChange={e => setDraft(e.target.value)} className="h-8 text-sm" autoFocus spellCheck lang="en" onKeyDown={e => { if (e.key === 'Enter') saveEdit(); else if (e.key === 'Escape') setEditing(false); }} />
-                )}
-                <div className="flex gap-1 justify-end">
-                  <Button size="sm" variant="ghost" onClick={() => setEditing(false)} className="h-6 text-xs">Cancel</Button>
-                  <Button size="sm" onClick={saveEdit} className="h-6 text-xs">Save</Button>
-                </div>
-              </div>
-            ) : (
-              text && (
-                <p className={`text-sm leading-relaxed whitespace-pre-wrap ${hasMedia ? 'mb-2' : ''}`}>
-                  {highlight(text, searchQuery)}
-                  {log.editedAt && <span className="text-[10px] text-muted-foreground/60 ml-1">(edited)</span>}
-                </p>
-              )
-            )
-          )}
-
-          {/* Attachments grid */}
+          {/* Attachments grid (above caption — Telegram style) */}
           {hasMedia && (
-            <div className={`grid ${cols} gap-1.5`}>
+            <div className={`grid ${cols} gap-1.5 ${(text || editing) ? 'mb-2' : ''}`}>
               {attachments.map(a => {
                 const kind = getFileType({ url: a.url, name: a.name, mimeType: a.mimeType });
                 const isUploading = a.status === 'uploading';
@@ -249,6 +225,56 @@ export function MessageBubble({
                 );
               })}
             </div>
+          )}
+
+          {/* Caption (below attachments — Telegram style). Click to edit inline. */}
+          {(text || editing) && (
+            editing ? (
+              isNote ? (
+                <Textarea
+                  value={draft}
+                  onChange={e => setDraft(e.target.value)}
+                  className="min-h-[60px] text-sm"
+                  autoFocus
+                  spellCheck
+                  autoCorrect="on"
+                  autoCapitalize="on"
+                  lang={detectLang(draft)}
+                  onBlur={saveEdit}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); saveEdit(); }
+                    else if (e.key === 'Escape') { e.preventDefault(); setDraft(log.message); setEditing(false); }
+                  }}
+                />
+              ) : (
+                <Input
+                  value={draft}
+                  onChange={e => setDraft(e.target.value)}
+                  className="h-8 text-sm"
+                  autoFocus
+                  spellCheck
+                  autoCorrect="on"
+                  autoCapitalize="on"
+                  lang={detectLang(draft)}
+                  onBlur={saveEdit}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') { e.preventDefault(); saveEdit(); }
+                    else if (e.key === 'Escape') { e.preventDefault(); setDraft(log.caption || ''); setEditing(false); }
+                  }}
+                />
+              )
+            ) : (
+              text && (
+                <p
+                  className="text-sm leading-relaxed whitespace-pre-wrap cursor-text"
+                  onDoubleClick={() => { setDraft(isNote ? log.message : (log.caption || '')); setEditing(true); }}
+                  title="Double-click to edit"
+                >
+                  {highlight(text, searchQuery)}
+                  {log.editedAt && <span className="text-[10px] text-muted-foreground/60 ml-1">(edited)</span>}
+                </p>
+              )
+            )
           )}
 
           {/* Footer */}
