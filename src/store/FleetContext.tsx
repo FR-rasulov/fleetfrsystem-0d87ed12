@@ -296,6 +296,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     },
     setStatuses: (statuses) => dispatch({ type: 'SET_STATUSES', payload: statuses }),
     setDropdowns: (dropdowns) => dispatch({ type: 'SET_DROPDOWNS', payload: dropdowns }),
+    addShift: (agentId, shift) => dispatch({ type: 'ADD_SHIFT', payload: { agentId, shift: { ...shift, id: uuid() } } }),
+    updateShift: (agentId, shift) => dispatch({ type: 'UPDATE_SHIFT', payload: { agentId, shift } }),
+    deleteShift: (agentId, shiftId) => dispatch({ type: 'DELETE_SHIFT', payload: { agentId, shiftId } }),
   };
 
   if (!loaded) return null;
