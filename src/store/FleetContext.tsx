@@ -135,6 +135,9 @@ interface FleetContextValue {
   addServiceStop: (caseId: string, stop: Omit<ServiceStop, 'id' | 'caseId' | 'createdAt'>) => void;
   setStatuses: (statuses: WorkflowStatus[]) => void;
   setDropdowns: (dropdowns: DynamicDropdowns) => void;
+  addShift: (agentId: string, shift: Omit<Shift, 'id'>) => void;
+  updateShift: (agentId: string, shift: Shift) => void;
+  deleteShift: (agentId: string, shiftId: string) => void;
 }
 
 const FleetContext = createContext<FleetContextValue | null>(null);
