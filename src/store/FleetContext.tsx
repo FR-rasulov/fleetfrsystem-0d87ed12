@@ -62,7 +62,10 @@ type Action =
   | { type: 'UPDATE_LOG'; payload: ActivityLogEntry }
   | { type: 'DELETE_LOG'; payload: string }
   | { type: 'SET_STATUSES'; payload: WorkflowStatus[] }
-  | { type: 'SET_DROPDOWNS'; payload: DynamicDropdowns };
+  | { type: 'SET_DROPDOWNS'; payload: DynamicDropdowns }
+  | { type: 'ADD_SHIFT'; payload: { agentId: string; shift: Shift } }
+  | { type: 'UPDATE_SHIFT'; payload: { agentId: string; shift: Shift } }
+  | { type: 'DELETE_SHIFT'; payload: { agentId: string; shiftId: string } };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
