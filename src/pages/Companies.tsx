@@ -287,6 +287,7 @@ export default function Companies() {
       { key: 'overview', label: 'Overview' },
       { key: 'trucks', label: 'Trucks', count: trucks.length },
       { key: 'trailers', label: 'Trailers', count: trailers.length },
+      { key: 'inspections', label: 'Inspections' },
       { key: 'files', label: 'Files', count: fileCount },
       { key: 'cases', label: 'Cases', count: cases.length },
     ];
