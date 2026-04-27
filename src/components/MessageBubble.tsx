@@ -278,8 +278,9 @@ export function MessageBubble({
             ) : (
               text && (
                 <p
+                  data-edit-target="true"
                   className="text-sm leading-relaxed whitespace-pre-wrap cursor-text"
-                  onDoubleClick={() => { setDraft(isNote ? log.message : (log.caption || '')); setEditing(true); }}
+                  onDoubleClick={(e) => { e.stopPropagation(); setDraft(isNote ? log.message : (log.caption || '')); setEditing(true); }}
                   title="Double-click to edit"
                 >
                   {highlight(text, searchQuery)}
