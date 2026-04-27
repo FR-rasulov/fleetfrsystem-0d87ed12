@@ -21,7 +21,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Company, Vehicle, OwnershipType } from '@/types';
 import { OWNERSHIP_TYPES } from '@/types';
 
-type TabKey = 'overview' | 'trucks' | 'trailers' | 'files' | 'cases';
+type TabKey = 'overview' | 'trucks' | 'trailers' | 'files' | 'cases' | 'inspections';
 
 // Subtle, professional color mapping for vehicle status (HSL semantic).
 function statusToneClass(status?: string): string {
