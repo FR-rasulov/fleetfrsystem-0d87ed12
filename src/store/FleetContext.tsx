@@ -20,6 +20,7 @@ interface State {
   activityLog: ActivityLogEntry[];
   statuses: WorkflowStatus[];
   dropdowns: DynamicDropdowns;
+  schedules: AgentSchedule[];
 }
 
 const initialState: State = {
@@ -37,6 +38,7 @@ const initialState: State = {
     vehicleStatuses: [...DEFAULT_VEHICLE_STATUSES],
     leaseProviders: [...DEFAULT_LEASE_PROVIDERS],
   },
+  schedules: [],
 };
 
 type Action =
