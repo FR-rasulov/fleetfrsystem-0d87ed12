@@ -2,42 +2,42 @@ import { useMemo, useState } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { TrendingUp, TrendingDown, Minus } from 'lucide-react';
+import { TrendingUp, TrendingDown, Minus, Trophy, Circle } from 'lucide-react';
 import { Timetable } from '@/components/Timetable';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
+import type { WeekDay } from '@/types';
 
 const ymKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
+const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const WEEKDAYS: WeekDay[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 export default function ControlPanel() {
   const { state } = useFleet();
   const [tab, setTab] = useState('overview');
+  const [heatmapDays, setHeatmapDays] = useState<7 | 30>(7);
 
   const finalIds = useMemo(() => new Set(state.statuses.filter(s => s.isFinal).map(s => s.id)), [state.statuses]);
   const doneStatus = state.statuses.find(s => s.isFinal && /done|complete/i.test(s.name));
   const cancelledStatus = state.statuses.find(s => s.isFinal && /cancel/i.test(s.name));
 
-  // Overview metrics
   const metrics = useMemo(() => {
     const total = state.cases.length;
     const done = doneStatus ? state.cases.filter(c => c.statusId === doneStatus.id).length : 0;
     const cancelled = cancelledStatus ? state.cases.filter(c => c.statusId === cancelledStatus.id).length : 0;
     const active = state.cases.filter(c => !finalIds.has(c.statusId)).length;
-
     const now = new Date();
     const thisMonth = ymKey(now);
     const last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
     const lastMonth = ymKey(last);
-
     const inMonth = (key: string) => state.cases.filter(c => ymKey(new Date(c.createdAt)) === key);
     const thisCount = inMonth(thisMonth).length;
     const lastCount = inMonth(lastMonth).length;
     const hasPrev = lastCount > 0;
     const change = hasPrev ? ((thisCount - lastCount) / lastCount) * 100 : null;
-
     return { total, done, cancelled, active, change, hasPrev };
   }, [state.cases, finalIds, doneStatus, cancelledStatus]);
 
-  // Status analytics — only with count > 0, sorted DESC
   const statusBreakdown = useMemo(() => {
     const total = state.cases.length || 1;
     return state.statuses
@@ -47,7 +47,6 @@ export default function ControlPanel() {
       .map(x => ({ ...x, pct: (x.count / total) * 100 }));
   }, [state.cases, state.statuses]);
 
-  // Agent performance
   const agentRows = useMemo(() => {
     return state.agents.map(a => {
       const cases = state.cases.filter(c => c.agentId === a.id);
@@ -58,6 +57,67 @@ export default function ControlPanel() {
       return { agent: a, total, done, active, efficiency };
     });
   }, [state.agents, state.cases, doneStatus, finalIds]);
+
+  // ==== Heatmap: agents × last N days ====
+  const heatmap = useMemo(() => {
+    const days: { key: string; label: string }[] = [];
+    const now = new Date();
+    for (let i = heatmapDays - 1; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
+      days.push({ key: dayKey(d), label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) });
+    }
+    const rows = state.agents.map(a => {
+      const cells = days.map(day => {
+        const count = state.cases.filter(c =>
+          c.agentId === a.id && dayKey(new Date(c.createdAt)) === day.key
+        ).length;
+        return { day: day.key, count };
+      });
+      const max = Math.max(0, ...cells.map(c => c.count));
+      return { agent: a, cells, max };
+    });
+    const globalMax = Math.max(0, ...rows.flatMap(r => r.cells.map(c => c.count)));
+    return { days, rows, globalMax };
+  }, [state.agents, state.cases, heatmapDays]);
+
+  // ==== Top 3 busiest agents (period = heatmapDays) ====
+  const topAgents = useMemo(() => {
+    const cutoff = Date.now() - heatmapDays * 86400000;
+    return state.agents
+      .map(a => {
+        const cases = state.cases.filter(c => c.agentId === a.id && new Date(c.createdAt).getTime() >= cutoff);
+        const total = cases.length;
+        const done = doneStatus ? cases.filter(c => c.statusId === doneStatus.id).length : 0;
+        const donePct = total > 0 ? (done / total) * 100 : 0;
+        return { agent: a, total, donePct };
+      })
+      .filter(x => x.total > 0)
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 3);
+  }, [state.agents, state.cases, doneStatus, heatmapDays]);
+
+  // ==== Who's online now (based on shift schedule) ====
+  const onlineAgents = useMemo(() => {
+    const now = new Date();
+    const dow = WEEKDAYS[now.getDay()];
+    const cur = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    return state.agents.map(a => {
+      const sched = state.schedules.find(s => s.agentId === a.id);
+      const todayShifts = sched?.shifts.filter(s => s.day === dow) || [];
+      const currentShift = todayShifts.find(s => cur >= s.start && cur < s.end);
+      const next = todayShifts
+        .filter(s => s.start > cur)
+        .sort((x, y) => x.start.localeCompare(y.start))[0];
+      return { agent: a, online: !!currentShift, currentShift, nextShift: next };
+    });
+  }, [state.agents, state.schedules]);
+
+  const heatColor = (count: number, max: number) => {
+    if (count === 0 || max === 0) return 'hsl(var(--accent))';
+    const intensity = Math.min(1, count / max);
+    // primary blue with intensity
+    return `hsl(var(--primary) / ${0.15 + intensity * 0.75})`;
+  };
 
   return (
     <div className="max-w-6xl mx-auto animate-fade-in">
@@ -90,13 +150,9 @@ export default function ControlPanel() {
               </CardHeader>
               <CardContent>
                 <div className="flex items-center gap-2">
-                  {metrics.change > 0 ? (
-                    <TrendingUp className="h-5 w-5 text-emerald-500" />
-                  ) : metrics.change < 0 ? (
-                    <TrendingDown className="h-5 w-5 text-destructive" />
-                  ) : (
-                    <Minus className="h-5 w-5 text-muted-foreground" />
-                  )}
+                  {metrics.change > 0 ? <TrendingUp className="h-5 w-5 text-emerald-500" /> :
+                    metrics.change < 0 ? <TrendingDown className="h-5 w-5 text-destructive" /> :
+                    <Minus className="h-5 w-5 text-muted-foreground" />}
                   <span className={cn(
                     'text-xl font-semibold',
                     metrics.change > 0 ? 'text-emerald-500' : metrics.change < 0 ? 'text-destructive' : 'text-muted-foreground'
@@ -107,6 +163,120 @@ export default function ControlPanel() {
                 </div>
               </CardContent>
             </Card>
+          )}
+
+          {/* Who's Online */}
+          {onlineAgents.length > 0 && (
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm font-medium">Who's online now</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
+                  {onlineAgents.map(({ agent, online, currentShift, nextShift }) => (
+                    <div key={agent.id} className="flex items-center gap-2 p-2 rounded-md border border-border bg-card">
+                      <Circle className={cn('h-2.5 w-2.5 shrink-0', online ? 'fill-emerald-500 text-emerald-500' : 'fill-muted-foreground/30 text-muted-foreground/30')} />
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium truncate">{agent.name}</div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {online && currentShift ? `Online · until ${currentShift.end}` :
+                            nextShift ? `Offline · next ${nextShift.start}` : 'Offline'}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Period selector + Heatmap + Top agents */}
+          {state.agents.length > 0 && (
+            <>
+              <div className="flex items-center justify-between gap-2 pt-2">
+                <h2 className="text-sm font-semibold">Workload</h2>
+                <Select value={String(heatmapDays)} onValueChange={(v) => setHeatmapDays(Number(v) as 7 | 30)}>
+                  <SelectTrigger className="h-8 w-[140px] text-xs"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="7">Last 7 days</SelectItem>
+                    <SelectItem value="30">Last 30 days</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              {/* Heatmap */}
+              <Card>
+                <CardHeader className="pb-2"><CardTitle className="text-sm font-medium">Agent workload heatmap</CardTitle></CardHeader>
+                <CardContent>
+                  {heatmap.globalMax === 0 ? (
+                    <p className="text-xs text-muted-foreground italic">No case activity in this period.</p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="border-separate border-spacing-0.5">
+                        <thead>
+                          <tr>
+                            <th className="text-[10px] font-medium text-muted-foreground text-left pr-2 sticky left-0 bg-background">Agent</th>
+                            {heatmap.days.map(d => (
+                              <th key={d.key} className="text-[9px] font-normal text-muted-foreground px-1 [writing-mode:vertical-rl] rotate-180 h-12 align-bottom">
+                                {d.label}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {heatmap.rows.map(row => (
+                            <tr key={row.agent.id}>
+                              <td className="text-xs pr-2 py-0.5 sticky left-0 bg-background whitespace-nowrap">{row.agent.name}</td>
+                              {row.cells.map(c => (
+                                <td key={c.day} className="p-0">
+                                  <div
+                                    className="h-6 w-6 rounded text-[10px] flex items-center justify-center font-medium"
+                                    style={{ backgroundColor: heatColor(c.count, heatmap.globalMax) }}
+                                    title={`${c.count} case${c.count === 1 ? '' : 's'} on ${c.day}`}
+                                  >
+                                    {c.count > 0 ? c.count : ''}
+                                  </div>
+                                </td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              {/* Top 3 */}
+              {topAgents.length > 0 && (
+                <Card>
+                  <CardHeader className="pb-2">
+                    <CardTitle className="text-sm font-medium flex items-center gap-2">
+                      <Trophy className="h-4 w-4 text-amber-500" /> Top busiest agents
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {topAgents.map((t, i) => (
+                      <div key={t.agent.id} className="flex items-center gap-3">
+                        <div className={cn(
+                          'h-7 w-7 shrink-0 rounded-full flex items-center justify-center text-xs font-bold',
+                          i === 0 ? 'bg-amber-500/20 text-amber-500' : i === 1 ? 'bg-slate-400/20 text-slate-300' : 'bg-orange-700/20 text-orange-500'
+                        )}>{i + 1}</div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between mb-1">
+                            <span className="text-sm font-medium truncate">{t.agent.name}</span>
+                            <span className="text-xs text-muted-foreground">{t.total} cases · {t.donePct.toFixed(0)}% done</span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-accent overflow-hidden">
+                            <div className="h-full bg-primary rounded-full" style={{ width: `${(t.total / topAgents[0].total) * 100}%` }} />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              )}
+            </>
           )}
         </TabsContent>
 
@@ -169,10 +339,7 @@ export default function ControlPanel() {
           )}
         </TabsContent>
 
-        {/* TIMETABLE */}
-        <TabsContent value="timetable">
-          <Timetable />
-        </TabsContent>
+        <TabsContent value="timetable"><Timetable /></TabsContent>
       </Tabs>
     </div>
   );
