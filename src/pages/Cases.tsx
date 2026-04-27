@@ -59,6 +59,49 @@ export default function Cases() {
         </Button>
       </div>
 
+      {/* Status summary cards (live, only shown for statuses with count > 0) */}
+      {statusCounts.length > 0 && (
+        <div className="flex gap-2 mb-4 overflow-x-auto pb-1 -mx-1 px-1">
+          <button
+            onClick={() => setStatusFilter('all')}
+            className={cn(
+              'shrink-0 rounded-lg border px-3 py-2 text-left transition-all',
+              statusFilter === 'all'
+                ? 'border-primary/40 bg-primary/10 ring-1 ring-primary/30'
+                : 'border-border bg-card hover:border-primary/20'
+            )}
+          >
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Total</div>
+            <div className="text-lg font-semibold leading-tight">{state.cases.length}</div>
+          </button>
+          {statusCounts.map(({ status, count }) => {
+            const active = statusFilter === status.id;
+            return (
+              <button
+                key={status.id}
+                onClick={() => setStatusFilter(active ? 'all' : status.id)}
+                className={cn(
+                  'shrink-0 rounded-lg border px-3 py-2 text-left transition-all',
+                  active ? 'ring-1' : 'hover:border-primary/20',
+                )}
+                style={{
+                  borderColor: active ? status.color : undefined,
+                  backgroundColor: active ? `${status.color}14` : undefined,
+                  // @ts-ignore
+                  '--tw-ring-color': active ? `${status.color}66` : undefined,
+                }}
+              >
+                <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-medium" style={{ color: status.color }}>
+                  <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: status.color }} />
+                  {status.name}
+                </div>
+                <div className="text-lg font-semibold leading-tight">{count}</div>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
