@@ -12,6 +12,7 @@ import { AttachmentTile } from '@/components/AttachmentTile';
 import { NotesPreview } from '@/components/NotesPreview';
 import { NotesEditPopover } from '@/components/NotesEditPopover';
 import { FilesTab } from '@/components/FilesTab';
+import { WeeklyInspections } from '@/components/WeeklyInspections';
 import { VehicleSummaryFooter } from '@/components/VehicleSummaryFooter';
 import { MaintenancePanel, computeMaintenance, remainingTone } from '@/components/MaintenancePanel';
 import { PullToRefresh } from '@/components/PullToRefresh';
@@ -21,7 +22,7 @@ import { useNavigate } from 'react-router-dom';
 import type { Company, Vehicle, OwnershipType } from '@/types';
 import { OWNERSHIP_TYPES } from '@/types';
 
-type TabKey = 'overview' | 'trucks' | 'trailers' | 'files' | 'cases';
+type TabKey = 'overview' | 'trucks' | 'trailers' | 'files' | 'cases' | 'inspections';
 
 // Subtle, professional color mapping for vehicle status (HSL semantic).
 function statusToneClass(status?: string): string {
@@ -286,6 +287,7 @@ export default function Companies() {
       { key: 'overview', label: 'Overview' },
       { key: 'trucks', label: 'Trucks', count: trucks.length },
       { key: 'trailers', label: 'Trailers', count: trailers.length },
+      { key: 'inspections', label: 'Inspections' },
       { key: 'files', label: 'Files', count: fileCount },
       { key: 'cases', label: 'Cases', count: cases.length },
     ];
@@ -538,6 +540,11 @@ export default function Companies() {
               onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
             />
           </div>
+        )}
+
+        {/* INSPECTIONS */}
+        {activeTab === 'inspections' && (
+          <WeeklyInspections companyId={selectedCompany.id} />
         )}
 
         {/* CASES */}

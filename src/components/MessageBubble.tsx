@@ -146,22 +146,24 @@ export function MessageBubble({
       canEdit={isNote || isAttachment}
       canDelete
     >
-      <div className="flex justify-end px-2 py-1">
+      <div
+        className="flex justify-end px-2 py-1 w-full cursor-pointer"
+        onDoubleClick={(e) => {
+          // Don't hijack dbl-click on the editable caption (used to enter edit mode)
+          const target = e.target as HTMLElement;
+          if (target.closest('[data-edit-target="true"]') || editing) return;
+          onReply(log.id);
+          const el = document.getElementById(`msg-${log.id}`);
+          if (el) {
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.add('ring-2', 'ring-primary/60');
+            setTimeout(() => el.classList.remove('ring-2', 'ring-primary/60'), 2000);
+          }
+        }}
+      >
         <div
           id={`msg-${log.id}`}
-          onDoubleClick={(e) => {
-            // Don't hijack dbl-click on the editable caption (used to enter edit mode)
-            const target = e.target as HTMLElement;
-            if (target.closest('[data-edit-target="true"]') || editing) return;
-            onReply(log.id);
-            const el = document.getElementById(`msg-${log.id}`);
-            if (el) {
-              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              el.classList.add('ring-2', 'ring-primary/60');
-              setTimeout(() => el.classList.remove('ring-2', 'ring-primary/60'), 2000);
-            }
-          }}
-          className={`group relative max-w-[70%] rounded-2xl bg-primary/10 border border-primary/15 px-3 py-2 [overflow-wrap:anywhere] cursor-pointer transition-shadow ${log.pinned ? 'ring-1 ring-primary/40' : ''}`}
+          className={`group relative max-w-[70%] rounded-2xl bg-primary/10 border border-primary/15 px-3 py-2 [overflow-wrap:anywhere] transition-shadow ${log.pinned ? 'ring-1 ring-primary/40' : ''}`}
         >
           {replyTo && (
             <button

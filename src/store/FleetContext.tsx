@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
 import { v4 as uuid } from 'uuid';
-import type { Company, Agent, Vehicle, Case, Payment, ActivityLogEntry, WorkflowStatus, ServiceStop, Attachment, AgentSchedule, Shift } from '@/types';
-import { DEFAULT_STATUSES, CASE_CATEGORIES, RESPONSIBLE_PARTIES, PAYMENT_METHODS, DEFAULT_VEHICLE_STATUSES, DEFAULT_LEASE_PROVIDERS } from '@/types';
+import type { Company, Agent, Vehicle, Case, Payment, ActivityLogEntry, WorkflowStatus, ServiceStop, Attachment, AgentSchedule, Shift, WeeklyInspection, InspectionStatus } from '@/types';
+import { DEFAULT_STATUSES, CASE_CATEGORIES, RESPONSIBLE_PARTIES, PAYMENT_METHODS, DEFAULT_VEHICLE_STATUSES, DEFAULT_LEASE_PROVIDERS, DEFAULT_INSPECTION_STATUSES } from '@/types';
 
 interface DynamicDropdowns {
   paymentMethods: string[];
@@ -21,6 +21,8 @@ interface State {
   statuses: WorkflowStatus[];
   dropdowns: DynamicDropdowns;
   schedules: AgentSchedule[];
+  inspections: WeeklyInspection[];
+  inspectionStatuses: InspectionStatus[];
 }
 
 const initialState: State = {
@@ -39,6 +41,8 @@ const initialState: State = {
     leaseProviders: [...DEFAULT_LEASE_PROVIDERS],
   },
   schedules: [],
+  inspections: [],
+  inspectionStatuses: DEFAULT_INSPECTION_STATUSES,
 };
 
 type Action =
@@ -65,7 +69,10 @@ type Action =
   | { type: 'SET_DROPDOWNS'; payload: DynamicDropdowns }
   | { type: 'ADD_SHIFT'; payload: { agentId: string; shift: Shift } }
   | { type: 'UPDATE_SHIFT'; payload: { agentId: string; shift: Shift } }
-  | { type: 'DELETE_SHIFT'; payload: { agentId: string; shiftId: string } };
+  | { type: 'DELETE_SHIFT'; payload: { agentId: string; shiftId: string } }
+  | { type: 'UPSERT_INSPECTION'; payload: WeeklyInspection }
+  | { type: 'DELETE_INSPECTION'; payload: string }
+  | { type: 'SET_INSPECTION_STATUSES'; payload: InspectionStatus[] };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -101,6 +108,15 @@ function reducer(state: State, action: Action): State {
       return { ...state, schedules: state.schedules.map(s => s.agentId === action.payload.agentId ? { ...s, shifts: s.shifts.map(sh => sh.id === action.payload.shift.id ? action.payload.shift : sh) } : s) };
     case 'DELETE_SHIFT':
       return { ...state, schedules: state.schedules.map(s => s.agentId === action.payload.agentId ? { ...s, shifts: s.shifts.filter(sh => sh.id !== action.payload.shiftId) } : s) };
+    case 'UPSERT_INSPECTION': {
+      const exists = state.inspections.find(i => i.id === action.payload.id);
+      if (exists) return { ...state, inspections: state.inspections.map(i => i.id === action.payload.id ? action.payload : i) };
+      return { ...state, inspections: [...state.inspections, action.payload] };
+    }
+    case 'DELETE_INSPECTION':
+      return { ...state, inspections: state.inspections.filter(i => i.id !== action.payload) };
+    case 'SET_INSPECTION_STATUSES':
+      return { ...state, inspectionStatuses: action.payload };
     default: return state;
   }
 }
@@ -138,6 +154,9 @@ interface FleetContextValue {
   addShift: (agentId: string, shift: Omit<Shift, 'id'>) => void;
   updateShift: (agentId: string, shift: Shift) => void;
   deleteShift: (agentId: string, shiftId: string) => void;
+  upsertInspection: (inspection: WeeklyInspection) => void;
+  deleteInspection: (id: string) => void;
+  setInspectionStatuses: (statuses: InspectionStatus[]) => void;
 }
 
 const FleetContext = createContext<FleetContextValue | null>(null);
@@ -299,6 +318,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     addShift: (agentId, shift) => dispatch({ type: 'ADD_SHIFT', payload: { agentId, shift: { ...shift, id: uuid() } } }),
     updateShift: (agentId, shift) => dispatch({ type: 'UPDATE_SHIFT', payload: { agentId, shift } }),
     deleteShift: (agentId, shiftId) => dispatch({ type: 'DELETE_SHIFT', payload: { agentId, shiftId } }),
+    upsertInspection: (inspection) => dispatch({ type: 'UPSERT_INSPECTION', payload: inspection }),
+    deleteInspection: (id) => dispatch({ type: 'DELETE_INSPECTION', payload: id }),
+    setInspectionStatuses: (statuses) => dispatch({ type: 'SET_INSPECTION_STATUSES', payload: statuses }),
   };
 
   if (!loaded) return null;
