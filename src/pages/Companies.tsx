@@ -542,6 +542,11 @@ export default function Companies() {
           </div>
         )}
 
+        {/* INSPECTIONS */}
+        {activeTab === 'inspections' && (
+          <WeeklyInspections companyId={selectedCompany.id} />
+        )}
+
         {/* CASES */}
         {activeTab === 'cases' && (
           cases.length === 0 ? (
