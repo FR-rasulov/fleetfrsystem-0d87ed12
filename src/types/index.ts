@@ -29,6 +29,20 @@ export interface Agent {
   name: string;
 }
 
+export type WeekDay = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+export interface Shift {
+  id: string;
+  day: WeekDay;
+  start: string; // "08:00"
+  end: string;   // "17:00"
+}
+
+export interface AgentSchedule {
+  agentId: string;
+  shifts: Shift[];
+}
+
 export type OwnershipType = 'Company Owned' | 'Lease' | 'Owner Operator' | 'External Owner';
 
 export interface VehicleAttachment {
