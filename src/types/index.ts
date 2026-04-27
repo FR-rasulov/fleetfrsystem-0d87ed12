@@ -43,6 +43,41 @@ export interface AgentSchedule {
   shifts: Shift[];
 }
 
+export interface InspectionStatus {
+  id: string;
+  name: string;
+  color: string;
+  isFinal?: boolean;
+}
+
+export interface InspectionAttachment {
+  id: string;
+  name: string;
+  url: string;
+  storagePath?: string;
+  type: 'image' | 'video' | 'file';
+  mimeType?: string;
+  createdAt: string;
+}
+
+export interface WeeklyInspection {
+  id: string;
+  vehicleId: string;
+  weekStart: string; // ISO Monday date
+  statusId: string;
+  notes?: string;
+  attachments: InspectionAttachment[];
+  completedAt?: string;
+  updatedAt: string;
+}
+
+export const DEFAULT_INSPECTION_STATUSES: InspectionStatus[] = [
+  { id: 'insp-pending', name: 'Pending', color: '#94a3b8', isFinal: false },
+  { id: 'insp-done', name: 'Done', color: '#22c55e', isFinal: true },
+  { id: 'insp-missed', name: 'Missed', color: '#ef4444', isFinal: true },
+  { id: 'insp-review', name: 'Needs Review', color: '#f59e0b', isFinal: false },
+];
+
 export type OwnershipType = 'Company Owned' | 'Lease' | 'Owner Operator' | 'External Owner';
 
 export interface VehicleAttachment {
