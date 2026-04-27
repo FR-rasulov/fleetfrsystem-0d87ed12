@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, FolderOpen } from 'lucide-react';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CaseFormDialog } from '@/components/CaseFormDialog';
+import { cn } from '@/lib/utils';
 
 export default function Cases() {
   const { state } = useFleet();
@@ -15,6 +16,16 @@ export default function Cases() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [showCreate, setShowCreate] = useState(false);
+
+  // Live status counts (only shown when count > 0)
+  const statusCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    state.cases.forEach(c => counts.set(c.statusId, (counts.get(c.statusId) || 0) + 1));
+    return state.statuses
+      .filter(s => (counts.get(s.id) || 0) > 0)
+      .sort((a, b) => a.order - b.order)
+      .map(s => ({ status: s, count: counts.get(s.id) || 0 }));
+  }, [state.cases, state.statuses]);
 
   const filtered = state.cases
     .filter(c => {
@@ -47,6 +58,49 @@ export default function Cases() {
           New Case
         </Button>
       </div>
+
+      {/* Status summary cards (live, only shown for statuses with count > 0) */}
+      {statusCounts.length > 0 && (
+        <div className="flex gap-2 mb-4 overflow-x-auto pb-1 -mx-1 px-1">
+          <button
+            onClick={() => setStatusFilter('all')}
+            className={cn(
+              'shrink-0 rounded-lg border px-3 py-2 text-left transition-all',
+              statusFilter === 'all'
+                ? 'border-primary/40 bg-primary/10 ring-1 ring-primary/30'
+                : 'border-border bg-card hover:border-primary/20'
+            )}
+          >
+            <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Total</div>
+            <div className="text-lg font-semibold leading-tight">{state.cases.length}</div>
+          </button>
+          {statusCounts.map(({ status, count }) => {
+            const active = statusFilter === status.id;
+            return (
+              <button
+                key={status.id}
+                onClick={() => setStatusFilter(active ? 'all' : status.id)}
+                className={cn(
+                  'shrink-0 rounded-lg border px-3 py-2 text-left transition-all',
+                  active ? 'ring-1' : 'hover:border-primary/20',
+                )}
+                style={{
+                  borderColor: active ? status.color : undefined,
+                  backgroundColor: active ? `${status.color}14` : undefined,
+                  // @ts-ignore
+                  '--tw-ring-color': active ? `${status.color}66` : undefined,
+                }}
+              >
+                <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-medium" style={{ color: status.color }}>
+                  <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: status.color }} />
+                  {status.name}
+                </div>
+                <div className="text-lg font-semibold leading-tight">{count}</div>
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">

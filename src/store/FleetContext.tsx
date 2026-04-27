@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
 import { v4 as uuid } from 'uuid';
-import type { Company, Agent, Vehicle, Case, Payment, ActivityLogEntry, WorkflowStatus, ServiceStop, Attachment } from '@/types';
+import type { Company, Agent, Vehicle, Case, Payment, ActivityLogEntry, WorkflowStatus, ServiceStop, Attachment, AgentSchedule, Shift } from '@/types';
 import { DEFAULT_STATUSES, CASE_CATEGORIES, RESPONSIBLE_PARTIES, PAYMENT_METHODS, DEFAULT_VEHICLE_STATUSES, DEFAULT_LEASE_PROVIDERS } from '@/types';
 
 interface DynamicDropdowns {
@@ -20,6 +20,7 @@ interface State {
   activityLog: ActivityLogEntry[];
   statuses: WorkflowStatus[];
   dropdowns: DynamicDropdowns;
+  schedules: AgentSchedule[];
 }
 
 const initialState: State = {
@@ -37,6 +38,7 @@ const initialState: State = {
     vehicleStatuses: [...DEFAULT_VEHICLE_STATUSES],
     leaseProviders: [...DEFAULT_LEASE_PROVIDERS],
   },
+  schedules: [],
 };
 
 type Action =
@@ -60,7 +62,10 @@ type Action =
   | { type: 'UPDATE_LOG'; payload: ActivityLogEntry }
   | { type: 'DELETE_LOG'; payload: string }
   | { type: 'SET_STATUSES'; payload: WorkflowStatus[] }
-  | { type: 'SET_DROPDOWNS'; payload: DynamicDropdowns };
+  | { type: 'SET_DROPDOWNS'; payload: DynamicDropdowns }
+  | { type: 'ADD_SHIFT'; payload: { agentId: string; shift: Shift } }
+  | { type: 'UPDATE_SHIFT'; payload: { agentId: string; shift: Shift } }
+  | { type: 'DELETE_SHIFT'; payload: { agentId: string; shiftId: string } };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -85,6 +90,17 @@ function reducer(state: State, action: Action): State {
     case 'DELETE_LOG': return { ...state, activityLog: state.activityLog.filter(l => l.id !== action.payload) };
     case 'SET_STATUSES': return { ...state, statuses: action.payload };
     case 'SET_DROPDOWNS': return { ...state, dropdowns: action.payload };
+    case 'ADD_SHIFT': {
+      const exists = state.schedules.find(s => s.agentId === action.payload.agentId);
+      if (exists) {
+        return { ...state, schedules: state.schedules.map(s => s.agentId === action.payload.agentId ? { ...s, shifts: [...s.shifts, action.payload.shift] } : s) };
+      }
+      return { ...state, schedules: [...state.schedules, { agentId: action.payload.agentId, shifts: [action.payload.shift] }] };
+    }
+    case 'UPDATE_SHIFT':
+      return { ...state, schedules: state.schedules.map(s => s.agentId === action.payload.agentId ? { ...s, shifts: s.shifts.map(sh => sh.id === action.payload.shift.id ? action.payload.shift : sh) } : s) };
+    case 'DELETE_SHIFT':
+      return { ...state, schedules: state.schedules.map(s => s.agentId === action.payload.agentId ? { ...s, shifts: s.shifts.filter(sh => sh.id !== action.payload.shiftId) } : s) };
     default: return state;
   }
 }
@@ -119,6 +135,9 @@ interface FleetContextValue {
   addServiceStop: (caseId: string, stop: Omit<ServiceStop, 'id' | 'caseId' | 'createdAt'>) => void;
   setStatuses: (statuses: WorkflowStatus[]) => void;
   setDropdowns: (dropdowns: DynamicDropdowns) => void;
+  addShift: (agentId: string, shift: Omit<Shift, 'id'>) => void;
+  updateShift: (agentId: string, shift: Shift) => void;
+  deleteShift: (agentId: string, shiftId: string) => void;
 }
 
 const FleetContext = createContext<FleetContextValue | null>(null);
@@ -277,6 +296,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     },
     setStatuses: (statuses) => dispatch({ type: 'SET_STATUSES', payload: statuses }),
     setDropdowns: (dropdowns) => dispatch({ type: 'SET_DROPDOWNS', payload: dropdowns }),
+    addShift: (agentId, shift) => dispatch({ type: 'ADD_SHIFT', payload: { agentId, shift: { ...shift, id: uuid() } } }),
+    updateShift: (agentId, shift) => dispatch({ type: 'UPDATE_SHIFT', payload: { agentId, shift } }),
+    deleteShift: (agentId, shiftId) => dispatch({ type: 'DELETE_SHIFT', payload: { agentId, shiftId } }),
   };
 
   if (!loaded) return null;

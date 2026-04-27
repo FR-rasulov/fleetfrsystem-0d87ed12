@@ -12,6 +12,7 @@ import CaseDetail from "@/pages/CaseDetail";
 import Companies from "@/pages/Companies";
 import Reports from "@/pages/Reports";
 import SettingsPage from "@/pages/SettingsPage";
+import ControlPanel from "@/pages/ControlPanel";
 import NotFound from "@/pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -31,6 +32,7 @@ const App = () => (
                 <Route path="/cases/:id" element={<CaseDetail />} />
                 <Route path="/companies" element={<Companies />} />
                 <Route path="/reports" element={<Reports />} />
+                <Route path="/control-panel" element={<ControlPanel />} />
                 <Route path="/settings" element={<SettingsPage />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
