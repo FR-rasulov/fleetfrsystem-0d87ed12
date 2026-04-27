@@ -90,6 +90,17 @@ function reducer(state: State, action: Action): State {
     case 'DELETE_LOG': return { ...state, activityLog: state.activityLog.filter(l => l.id !== action.payload) };
     case 'SET_STATUSES': return { ...state, statuses: action.payload };
     case 'SET_DROPDOWNS': return { ...state, dropdowns: action.payload };
+    case 'ADD_SHIFT': {
+      const exists = state.schedules.find(s => s.agentId === action.payload.agentId);
+      if (exists) {
+        return { ...state, schedules: state.schedules.map(s => s.agentId === action.payload.agentId ? { ...s, shifts: [...s.shifts, action.payload.shift] } : s) };
+      }
+      return { ...state, schedules: [...state.schedules, { agentId: action.payload.agentId, shifts: [action.payload.shift] }] };
+    }
+    case 'UPDATE_SHIFT':
+      return { ...state, schedules: state.schedules.map(s => s.agentId === action.payload.agentId ? { ...s, shifts: s.shifts.map(sh => sh.id === action.payload.shift.id ? action.payload.shift : sh) } : s) };
+    case 'DELETE_SHIFT':
+      return { ...state, schedules: state.schedules.map(s => s.agentId === action.payload.agentId ? { ...s, shifts: s.shifts.filter(sh => sh.id !== action.payload.shiftId) } : s) };
     default: return state;
   }
 }
