@@ -69,7 +69,10 @@ type Action =
   | { type: 'SET_DROPDOWNS'; payload: DynamicDropdowns }
   | { type: 'ADD_SHIFT'; payload: { agentId: string; shift: Shift } }
   | { type: 'UPDATE_SHIFT'; payload: { agentId: string; shift: Shift } }
-  | { type: 'DELETE_SHIFT'; payload: { agentId: string; shiftId: string } };
+  | { type: 'DELETE_SHIFT'; payload: { agentId: string; shiftId: string } }
+  | { type: 'UPSERT_INSPECTION'; payload: WeeklyInspection }
+  | { type: 'DELETE_INSPECTION'; payload: string }
+  | { type: 'SET_INSPECTION_STATUSES'; payload: InspectionStatus[] };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
