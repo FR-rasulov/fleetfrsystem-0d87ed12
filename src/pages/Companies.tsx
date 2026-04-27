@@ -12,6 +12,7 @@ import { AttachmentTile } from '@/components/AttachmentTile';
 import { NotesPreview } from '@/components/NotesPreview';
 import { NotesEditPopover } from '@/components/NotesEditPopover';
 import { FilesTab } from '@/components/FilesTab';
+import { WeeklyInspections } from '@/components/WeeklyInspections';
 import { VehicleSummaryFooter } from '@/components/VehicleSummaryFooter';
 import { MaintenancePanel, computeMaintenance, remainingTone } from '@/components/MaintenancePanel';
 import { PullToRefresh } from '@/components/PullToRefresh';
