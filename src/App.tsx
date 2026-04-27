@@ -12,6 +12,7 @@ import CaseDetail from "@/pages/CaseDetail";
 import Companies from "@/pages/Companies";
 import Reports from "@/pages/Reports";
 import SettingsPage from "@/pages/SettingsPage";
+import ControlPanel from "@/pages/ControlPanel";
 import NotFound from "@/pages/NotFound";
 
 const queryClient = new QueryClient();
