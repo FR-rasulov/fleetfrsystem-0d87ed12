@@ -154,6 +154,9 @@ interface FleetContextValue {
   addShift: (agentId: string, shift: Omit<Shift, 'id'>) => void;
   updateShift: (agentId: string, shift: Shift) => void;
   deleteShift: (agentId: string, shiftId: string) => void;
+  upsertInspection: (inspection: WeeklyInspection) => void;
+  deleteInspection: (id: string) => void;
+  setInspectionStatuses: (statuses: InspectionStatus[]) => void;
 }
 
 const FleetContext = createContext<FleetContextValue | null>(null);
