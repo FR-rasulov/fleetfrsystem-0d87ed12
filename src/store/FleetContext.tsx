@@ -318,6 +318,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     addShift: (agentId, shift) => dispatch({ type: 'ADD_SHIFT', payload: { agentId, shift: { ...shift, id: uuid() } } }),
     updateShift: (agentId, shift) => dispatch({ type: 'UPDATE_SHIFT', payload: { agentId, shift } }),
     deleteShift: (agentId, shiftId) => dispatch({ type: 'DELETE_SHIFT', payload: { agentId, shiftId } }),
+    upsertInspection: (inspection) => dispatch({ type: 'UPSERT_INSPECTION', payload: inspection }),
+    deleteInspection: (id) => dispatch({ type: 'DELETE_INSPECTION', payload: id }),
+    setInspectionStatuses: (statuses) => dispatch({ type: 'SET_INSPECTION_STATUSES', payload: statuses }),
   };
 
   if (!loaded) return null;
