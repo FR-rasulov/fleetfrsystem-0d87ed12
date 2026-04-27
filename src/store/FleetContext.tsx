@@ -21,6 +21,8 @@ interface State {
   statuses: WorkflowStatus[];
   dropdowns: DynamicDropdowns;
   schedules: AgentSchedule[];
+  inspections: WeeklyInspection[];
+  inspectionStatuses: InspectionStatus[];
 }
 
 const initialState: State = {
@@ -39,6 +41,8 @@ const initialState: State = {
     leaseProviders: [...DEFAULT_LEASE_PROVIDERS],
   },
   schedules: [],
+  inspections: [],
+  inspectionStatuses: DEFAULT_INSPECTION_STATUSES,
 };
 
 type Action =
