@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, FolderOpen } from 'lucide-react';
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CaseFormDialog } from '@/components/CaseFormDialog';
+import { cn } from '@/lib/utils';
 
 export default function Cases() {
   const { state } = useFleet();
@@ -15,6 +16,16 @@ export default function Cases() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [showCreate, setShowCreate] = useState(false);
+
+  // Live status counts (only shown when count > 0)
+  const statusCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    state.cases.forEach(c => counts.set(c.statusId, (counts.get(c.statusId) || 0) + 1));
+    return state.statuses
+      .filter(s => (counts.get(s.id) || 0) > 0)
+      .sort((a, b) => a.order - b.order)
+      .map(s => ({ status: s, count: counts.get(s.id) || 0 }));
+  }, [state.cases, state.statuses]);
 
   const filtered = state.cases
     .filter(c => {
