@@ -108,6 +108,15 @@ function reducer(state: State, action: Action): State {
       return { ...state, schedules: state.schedules.map(s => s.agentId === action.payload.agentId ? { ...s, shifts: s.shifts.map(sh => sh.id === action.payload.shift.id ? action.payload.shift : sh) } : s) };
     case 'DELETE_SHIFT':
       return { ...state, schedules: state.schedules.map(s => s.agentId === action.payload.agentId ? { ...s, shifts: s.shifts.filter(sh => sh.id !== action.payload.shiftId) } : s) };
+    case 'UPSERT_INSPECTION': {
+      const exists = state.inspections.find(i => i.id === action.payload.id);
+      if (exists) return { ...state, inspections: state.inspections.map(i => i.id === action.payload.id ? action.payload : i) };
+      return { ...state, inspections: [...state.inspections, action.payload] };
+    }
+    case 'DELETE_INSPECTION':
+      return { ...state, inspections: state.inspections.filter(i => i.id !== action.payload) };
+    case 'SET_INSPECTION_STATUSES':
+      return { ...state, inspectionStatuses: action.payload };
     default: return state;
   }
 }
