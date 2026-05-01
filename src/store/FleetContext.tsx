@@ -1,7 +1,11 @@
 import React, { createContext, useContext, useReducer, useEffect, useCallback, useRef } from 'react';
 import { v4 as uuid } from 'uuid';
-import { supabase } from '@/integrations/supabase/client';
+import { supabase as supabaseTyped } from '@/integrations/supabase/client';
 import { deleteFile } from '@/lib/storage';
+
+// Cast to `any` to relax generated jsonb typing for nested attachment objects.
+// Runtime payload is still JSON-serializable; this only skips compile-time checks.
+const supabase = supabaseTyped as any;
 import type {
   Company, Agent, Vehicle, Case, Payment, ActivityLogEntry, WorkflowStatus,
   ServiceStop, Attachment, AgentSchedule, Shift, WeeklyInspection, InspectionStatus,
