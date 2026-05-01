@@ -14,6 +14,80 @@ export type Database = {
   }
   public: {
     Tables: {
+      activity_logs: {
+        Row: {
+          attachment_id: string | null
+          attachment_ids: Json | null
+          caption: string | null
+          case_id: string
+          created_at: string
+          edited_at: string | null
+          id: string
+          message: string
+          metadata: Json | null
+          pinned: boolean | null
+          reply_to_id: string | null
+          status: string | null
+          type: string
+        }
+        Insert: {
+          attachment_id?: string | null
+          attachment_ids?: Json | null
+          caption?: string | null
+          case_id: string
+          created_at?: string
+          edited_at?: string | null
+          id?: string
+          message?: string
+          metadata?: Json | null
+          pinned?: boolean | null
+          reply_to_id?: string | null
+          status?: string | null
+          type: string
+        }
+        Update: {
+          attachment_id?: string | null
+          attachment_ids?: Json | null
+          caption?: string | null
+          case_id?: string
+          created_at?: string
+          edited_at?: string | null
+          id?: string
+          message?: string
+          metadata?: Json | null
+          pinned?: boolean | null
+          reply_to_id?: string | null
+          status?: string | null
+          type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "activity_logs_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agents: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       attachments: {
         Row: {
           created_at: string
@@ -55,6 +129,273 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: []
+      }
+      cases: {
+        Row: {
+          address: string | null
+          agent_id: string | null
+          attachments: Json
+          case_number: string
+          category: string
+          company_id: string
+          created_at: string
+          done_date: string | null
+          driver_name: string
+          id: string
+          issue_description: string
+          open_date: string
+          responsible_party: string | null
+          status_id: string
+          vehicle_id: string
+        }
+        Insert: {
+          address?: string | null
+          agent_id?: string | null
+          attachments?: Json
+          case_number: string
+          category?: string
+          company_id: string
+          created_at?: string
+          done_date?: string | null
+          driver_name?: string
+          id?: string
+          issue_description?: string
+          open_date?: string
+          responsible_party?: string | null
+          status_id: string
+          vehicle_id: string
+        }
+        Update: {
+          address?: string | null
+          agent_id?: string | null
+          attachments?: Json
+          case_number?: string
+          category?: string
+          company_id?: string
+          created_at?: string
+          done_date?: string | null
+          driver_name?: string
+          id?: string
+          issue_description?: string
+          open_date?: string
+          responsible_party?: string | null
+          status_id?: string
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cases_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cases_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      companies: {
+        Row: {
+          address: string | null
+          attachments: Json
+          created_at: string
+          description: string | null
+          dot: string | null
+          id: string
+          mc: string | null
+          name: string
+          notes: string | null
+          state: string
+          supported_payment_methods: Json
+        }
+        Insert: {
+          address?: string | null
+          attachments?: Json
+          created_at?: string
+          description?: string | null
+          dot?: string | null
+          id?: string
+          mc?: string | null
+          name: string
+          notes?: string | null
+          state?: string
+          supported_payment_methods?: Json
+        }
+        Update: {
+          address?: string | null
+          attachments?: Json
+          created_at?: string
+          description?: string | null
+          dot?: string | null
+          id?: string
+          mc?: string | null
+          name?: string
+          notes?: string | null
+          state?: string
+          supported_payment_methods?: Json
+        }
+        Relationships: []
+      }
+      payments: {
+        Row: {
+          amount: number
+          case_id: string
+          created_at: string
+          id: string
+          method: string
+        }
+        Insert: {
+          amount?: number
+          case_id: string
+          created_at?: string
+          id?: string
+          method?: string
+        }
+        Update: {
+          amount?: number
+          case_id?: string
+          created_at?: string
+          id?: string
+          method?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_stops: {
+        Row: {
+          address: string
+          case_id: string
+          created_at: string
+          id: string
+          note: string | null
+          phone: string | null
+          shop_name: string
+        }
+        Insert: {
+          address?: string
+          case_id: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          phone?: string | null
+          shop_name?: string
+        }
+        Update: {
+          address?: string
+          case_id?: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          phone?: string | null
+          shop_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_stops_case_id_fkey"
+            columns: ["case_id"]
+            isOneToOne: false
+            referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vehicles: {
+        Row: {
+          assigned_driver: string | null
+          attachments: Json
+          company_id: string
+          created_at: string
+          current_mileage: number | null
+          current_mileage_date: string | null
+          domicile_address: string | null
+          id: string
+          last_oil_change_date: string | null
+          last_oil_change_mileage: number | null
+          lease_provider: string | null
+          linked_truck_id: string | null
+          maintenance_enabled: boolean | null
+          notes: string | null
+          oil_change_interval: number | null
+          oil_type: string | null
+          owner_name: string | null
+          ownership_type: string | null
+          state_registered: string | null
+          status: string | null
+          type: string
+          unit_number: string
+          vin: string | null
+        }
+        Insert: {
+          assigned_driver?: string | null
+          attachments?: Json
+          company_id: string
+          created_at?: string
+          current_mileage?: number | null
+          current_mileage_date?: string | null
+          domicile_address?: string | null
+          id?: string
+          last_oil_change_date?: string | null
+          last_oil_change_mileage?: number | null
+          lease_provider?: string | null
+          linked_truck_id?: string | null
+          maintenance_enabled?: boolean | null
+          notes?: string | null
+          oil_change_interval?: number | null
+          oil_type?: string | null
+          owner_name?: string | null
+          ownership_type?: string | null
+          state_registered?: string | null
+          status?: string | null
+          type: string
+          unit_number?: string
+          vin?: string | null
+        }
+        Update: {
+          assigned_driver?: string | null
+          attachments?: Json
+          company_id?: string
+          created_at?: string
+          current_mileage?: number | null
+          current_mileage_date?: string | null
+          domicile_address?: string | null
+          id?: string
+          last_oil_change_date?: string | null
+          last_oil_change_mileage?: number | null
+          lease_provider?: string | null
+          linked_truck_id?: string | null
+          maintenance_enabled?: boolean | null
+          notes?: string | null
+          oil_change_interval?: number | null
+          oil_type?: string | null
+          owner_name?: string | null
+          ownership_type?: string | null
+          state_registered?: string | null
+          status?: string | null
+          type?: string
+          unit_number?: string
+          vin?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicles_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
