@@ -1,7 +1,15 @@
-import React, { createContext, useContext, useReducer, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useReducer, useEffect, useCallback, useRef } from 'react';
 import { v4 as uuid } from 'uuid';
-import type { Company, Agent, Vehicle, Case, Payment, ActivityLogEntry, WorkflowStatus, ServiceStop, Attachment, AgentSchedule, Shift, WeeklyInspection, InspectionStatus } from '@/types';
-import { DEFAULT_STATUSES, CASE_CATEGORIES, RESPONSIBLE_PARTIES, PAYMENT_METHODS, DEFAULT_VEHICLE_STATUSES, DEFAULT_LEASE_PROVIDERS, DEFAULT_INSPECTION_STATUSES } from '@/types';
+import { supabase } from '@/integrations/supabase/client';
+import { deleteFile } from '@/lib/storage';
+import type {
+  Company, Agent, Vehicle, Case, Payment, ActivityLogEntry, WorkflowStatus,
+  ServiceStop, Attachment, AgentSchedule, Shift, WeeklyInspection, InspectionStatus,
+} from '@/types';
+import {
+  DEFAULT_STATUSES, CASE_CATEGORIES, RESPONSIBLE_PARTIES, PAYMENT_METHODS,
+  DEFAULT_VEHICLE_STATUSES, DEFAULT_LEASE_PROVIDERS, DEFAULT_INSPECTION_STATUSES,
+} from '@/types';
 
 interface DynamicDropdowns {
   paymentMethods: string[];
@@ -46,22 +54,28 @@ const initialState: State = {
 };
 
 type Action =
-  | { type: 'LOAD_STATE'; payload: State }
+  | { type: 'LOAD_STATE'; payload: Partial<State> }
+  | { type: 'SET_COMPANIES'; payload: Company[] }
   | { type: 'ADD_COMPANY'; payload: Company }
   | { type: 'UPDATE_COMPANY'; payload: Company }
   | { type: 'DELETE_COMPANY'; payload: string }
+  | { type: 'SET_AGENTS'; payload: Agent[] }
   | { type: 'ADD_AGENT'; payload: Agent }
   | { type: 'DELETE_AGENT'; payload: string }
+  | { type: 'SET_VEHICLES'; payload: Vehicle[] }
   | { type: 'ADD_VEHICLE'; payload: Vehicle }
   | { type: 'UPDATE_VEHICLE'; payload: Vehicle }
   | { type: 'DELETE_VEHICLE'; payload: string }
+  | { type: 'SET_CASES'; payload: Case[] }
   | { type: 'ADD_CASE'; payload: Case }
   | { type: 'UPDATE_CASE'; payload: Case }
   | { type: 'PATCH_CASE'; payload: { id: string; updater: (c: Case) => Case } }
   | { type: 'DELETE_CASE'; payload: string }
+  | { type: 'SET_PAYMENTS'; payload: Payment[] }
   | { type: 'ADD_PAYMENT'; payload: Payment }
   | { type: 'UPDATE_PAYMENT'; payload: Payment }
   | { type: 'DELETE_PAYMENT'; payload: string }
+  | { type: 'SET_LOGS'; payload: ActivityLogEntry[] }
   | { type: 'ADD_LOG'; payload: ActivityLogEntry }
   | { type: 'UPDATE_LOG'; payload: ActivityLogEntry }
   | { type: 'DELETE_LOG'; payload: string }
@@ -76,22 +90,55 @@ type Action =
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case 'LOAD_STATE': return action.payload;
+    case 'LOAD_STATE': return { ...state, ...action.payload };
+    case 'SET_COMPANIES': return { ...state, companies: action.payload };
     case 'ADD_COMPANY': return { ...state, companies: [...state.companies, action.payload] };
     case 'UPDATE_COMPANY': return { ...state, companies: state.companies.map(c => c.id === action.payload.id ? action.payload : c) };
-    case 'DELETE_COMPANY': return { ...state, companies: state.companies.filter(c => c.id !== action.payload) };
+    case 'DELETE_COMPANY': {
+      const id = action.payload;
+      const remainingVehicles = state.vehicles.filter(v => v.companyId !== id);
+      const remainingCases = state.cases.filter(c => c.companyId !== id);
+      const removedCaseIds = new Set(state.cases.filter(c => c.companyId === id).map(c => c.id));
+      return {
+        ...state,
+        companies: state.companies.filter(c => c.id !== id),
+        vehicles: remainingVehicles,
+        cases: remainingCases,
+        payments: state.payments.filter(p => !removedCaseIds.has(p.caseId)),
+        activityLog: state.activityLog.filter(l => !removedCaseIds.has(l.caseId)),
+      };
+    }
+    case 'SET_AGENTS': return { ...state, agents: action.payload };
     case 'ADD_AGENT': return { ...state, agents: [...state.agents, action.payload] };
     case 'DELETE_AGENT': return { ...state, agents: state.agents.filter(a => a.id !== action.payload) };
+    case 'SET_VEHICLES': return { ...state, vehicles: action.payload };
     case 'ADD_VEHICLE': return { ...state, vehicles: [...state.vehicles, action.payload] };
     case 'UPDATE_VEHICLE': return { ...state, vehicles: state.vehicles.map(v => v.id === action.payload.id ? action.payload : v) };
-    case 'DELETE_VEHICLE': return { ...state, vehicles: state.vehicles.filter(v => v.id !== action.payload) };
+    case 'DELETE_VEHICLE': {
+      const removedCaseIds = new Set(state.cases.filter(c => c.vehicleId === action.payload).map(c => c.id));
+      return {
+        ...state,
+        vehicles: state.vehicles.filter(v => v.id !== action.payload),
+        cases: state.cases.filter(c => c.vehicleId !== action.payload),
+        payments: state.payments.filter(p => !removedCaseIds.has(p.caseId)),
+        activityLog: state.activityLog.filter(l => !removedCaseIds.has(l.caseId)),
+      };
+    }
+    case 'SET_CASES': return { ...state, cases: action.payload };
     case 'ADD_CASE': return { ...state, cases: [...state.cases, action.payload] };
     case 'UPDATE_CASE': return { ...state, cases: state.cases.map(c => c.id === action.payload.id ? action.payload : c) };
     case 'PATCH_CASE': return { ...state, cases: state.cases.map(c => c.id === action.payload.id ? action.payload.updater(c) : c) };
-    case 'DELETE_CASE': return { ...state, cases: state.cases.filter(c => c.id !== action.payload) };
+    case 'DELETE_CASE': return {
+      ...state,
+      cases: state.cases.filter(c => c.id !== action.payload),
+      payments: state.payments.filter(p => p.caseId !== action.payload),
+      activityLog: state.activityLog.filter(l => l.caseId !== action.payload),
+    };
+    case 'SET_PAYMENTS': return { ...state, payments: action.payload };
     case 'ADD_PAYMENT': return { ...state, payments: [...state.payments, action.payload] };
     case 'UPDATE_PAYMENT': return { ...state, payments: state.payments.map(p => p.id === action.payload.id ? action.payload : p) };
     case 'DELETE_PAYMENT': return { ...state, payments: state.payments.filter(p => p.id !== action.payload) };
+    case 'SET_LOGS': return { ...state, activityLog: action.payload };
     case 'ADD_LOG': return { ...state, activityLog: [action.payload, ...state.activityLog] };
     case 'UPDATE_LOG': return { ...state, activityLog: state.activityLog.map(l => l.id === action.payload.id ? action.payload : l) };
     case 'DELETE_LOG': return { ...state, activityLog: state.activityLog.filter(l => l.id !== action.payload) };
@@ -121,10 +168,122 @@ function reducer(state: State, action: Action): State {
   }
 }
 
-const STORAGE_KEY = 'fleet-mgmt-state';
+// localStorage holds only device-level config (statuses, dropdowns, schedules, inspections, inspectionStatuses).
+const LOCAL_KEY = 'fleet-mgmt-local';
+const LEGACY_KEY = 'fleet-mgmt-state';
+const MIGRATION_FLAG = 'fleet-mgmt-cloud-migrated-v1';
+
+interface LocalConfig {
+  statuses?: WorkflowStatus[];
+  dropdowns?: DynamicDropdowns;
+  schedules?: AgentSchedule[];
+  inspections?: WeeklyInspection[];
+  inspectionStatuses?: InspectionStatus[];
+}
+
+/* ── Row mappers (DB ⇆ app) ── */
+const companyFromRow = (r: any): Company => ({
+  id: r.id, name: r.name, state: r.state || '', address: r.address || undefined,
+  description: r.description || undefined, mc: r.mc || undefined, dot: r.dot || undefined,
+  notes: r.notes || undefined,
+  supportedPaymentMethods: r.supported_payment_methods || [],
+  attachments: r.attachments || [],
+  createdAt: r.created_at,
+});
+const companyToRow = (c: Partial<Company>) => ({
+  ...(c.id ? { id: c.id } : {}),
+  name: c.name, state: c.state || '', address: c.address || null,
+  description: c.description || null, mc: c.mc || null, dot: c.dot || null, notes: c.notes || null,
+  supported_payment_methods: c.supportedPaymentMethods || [],
+  attachments: c.attachments || [],
+  ...(c.createdAt ? { created_at: c.createdAt } : {}),
+});
+
+const vehicleFromRow = (r: any): Vehicle => ({
+  id: r.id, companyId: r.company_id, type: r.type, unitNumber: r.unit_number || '',
+  vin: r.vin || undefined, assignedDriver: r.assigned_driver || undefined,
+  ownershipType: r.ownership_type || undefined, leaseProvider: r.lease_provider || undefined,
+  domicileAddress: r.domicile_address || undefined, ownerName: r.owner_name || undefined,
+  stateRegistered: r.state_registered || undefined, linkedTruckId: r.linked_truck_id || undefined,
+  status: r.status || undefined, notes: r.notes || undefined,
+  attachments: r.attachments || [],
+  maintenanceEnabled: r.maintenance_enabled || undefined,
+  oilType: r.oil_type || undefined,
+  currentMileage: r.current_mileage ?? undefined,
+  oilChangeInterval: r.oil_change_interval ?? undefined,
+  lastOilChangeMileage: r.last_oil_change_mileage ?? undefined,
+  currentMileageDate: r.current_mileage_date || undefined,
+  lastOilChangeDate: r.last_oil_change_date || undefined,
+});
+const vehicleToRow = (v: Partial<Vehicle>) => ({
+  ...(v.id ? { id: v.id } : {}),
+  company_id: v.companyId, type: v.type, unit_number: v.unitNumber || '',
+  vin: v.vin || null, assigned_driver: v.assignedDriver || null,
+  ownership_type: v.ownershipType || null, lease_provider: v.leaseProvider || null,
+  domicile_address: v.domicileAddress || null, owner_name: v.ownerName || null,
+  state_registered: v.stateRegistered || null, linked_truck_id: v.linkedTruckId || null,
+  status: v.status || null, notes: v.notes || null,
+  attachments: v.attachments || [],
+  maintenance_enabled: v.maintenanceEnabled || false,
+  oil_type: v.oilType || null,
+  current_mileage: v.currentMileage ?? null,
+  oil_change_interval: v.oilChangeInterval ?? null,
+  last_oil_change_mileage: v.lastOilChangeMileage ?? null,
+  current_mileage_date: v.currentMileageDate || null,
+  last_oil_change_date: v.lastOilChangeDate || null,
+});
+
+const caseFromRow = (r: any, stops: ServiceStop[] = []): Case => ({
+  id: r.id, caseNumber: r.case_number, companyId: r.company_id, vehicleId: r.vehicle_id,
+  driverName: r.driver_name || '', category: r.category || '', issueDescription: r.issue_description || '',
+  statusId: r.status_id, agentId: r.agent_id || undefined,
+  address: r.address || undefined, responsibleParty: r.responsible_party || undefined,
+  attachments: r.attachments || [], serviceStops: stops,
+  openDate: r.open_date, doneDate: r.done_date || undefined, createdAt: r.created_at,
+});
+const caseToRow = (c: Partial<Case>) => ({
+  ...(c.id ? { id: c.id } : {}),
+  case_number: c.caseNumber, company_id: c.companyId, vehicle_id: c.vehicleId,
+  driver_name: c.driverName || '', category: c.category || '',
+  issue_description: c.issueDescription || '', status_id: c.statusId,
+  agent_id: c.agentId || null, address: c.address || null, responsible_party: c.responsibleParty || null,
+  attachments: c.attachments || [],
+  ...(c.openDate ? { open_date: c.openDate } : {}),
+  done_date: c.doneDate || null,
+  ...(c.createdAt ? { created_at: c.createdAt } : {}),
+});
+
+const stopFromRow = (r: any): ServiceStop => ({
+  id: r.id, caseId: r.case_id, shopName: r.shop_name || '', address: r.address || '',
+  phone: r.phone || undefined, note: r.note || undefined, createdAt: r.created_at,
+});
+const paymentFromRow = (r: any): Payment => ({
+  id: r.id, caseId: r.case_id, amount: Number(r.amount), method: r.method || '', createdAt: r.created_at,
+});
+const logFromRow = (r: any): ActivityLogEntry => ({
+  id: r.id, caseId: r.case_id, type: r.type, message: r.message || '',
+  metadata: r.metadata || undefined, replyToId: r.reply_to_id || undefined,
+  attachmentId: r.attachment_id || undefined,
+  attachmentIds: r.attachment_ids || undefined,
+  pinned: r.pinned || undefined, caption: r.caption || undefined,
+  editedAt: r.edited_at || undefined, status: r.status || undefined,
+  createdAt: r.created_at,
+});
+const logToRow = (l: Partial<ActivityLogEntry>) => ({
+  ...(l.id ? { id: l.id } : {}),
+  case_id: l.caseId, type: l.type, message: l.message || '',
+  metadata: l.metadata || null, reply_to_id: l.replyToId || null,
+  attachment_id: l.attachmentId || null,
+  attachment_ids: l.attachmentIds || null,
+  pinned: l.pinned || false, caption: l.caption || null,
+  edited_at: l.editedAt || null, status: l.status || null,
+  ...(l.createdAt ? { created_at: l.createdAt } : {}),
+});
 
 interface FleetContextValue {
   state: State;
+  loading: boolean;
+  refetch: () => Promise<void>;
   addCompany: (data: Omit<Company, 'id' | 'createdAt'>) => Company;
   updateCompany: (company: Company) => void;
   deleteCompany: (id: string) => void;
@@ -161,158 +320,377 @@ interface FleetContextValue {
 
 const FleetContext = createContext<FleetContextValue | null>(null);
 
+function logErr(label: string, err: any) {
+  // eslint-disable-next-line no-console
+  console.error(`[Fleet] ${label}:`, err?.message || err);
+}
+
+/** One-time push of legacy localStorage data into Supabase (only if cloud is empty). */
+async function maybeMigrateLegacy(): Promise<void> {
+  if (localStorage.getItem(MIGRATION_FLAG)) return;
+  const raw = localStorage.getItem(LEGACY_KEY);
+  if (!raw) { localStorage.setItem(MIGRATION_FLAG, '1'); return; }
+  let parsed: any;
+  try { parsed = JSON.parse(raw); } catch { localStorage.setItem(MIGRATION_FLAG, '1'); return; }
+
+  // Only migrate if cloud is empty for companies (best heuristic).
+  const { count } = await supabase.from('companies').select('*', { count: 'exact', head: true });
+  if ((count ?? 0) > 0) { localStorage.setItem(MIGRATION_FLAG, '1'); return; }
+
+  const companies: Company[] = parsed.companies || [];
+  const agents: Agent[] = parsed.agents || [];
+  const vehicles: Vehicle[] = parsed.vehicles || [];
+  const cases: Case[] = parsed.cases || [];
+  const payments: Payment[] = parsed.payments || [];
+  const logs: ActivityLogEntry[] = parsed.activityLog || [];
+
+  if (companies.length) await supabase.from('companies').insert(companies.map(companyToRow));
+  if (agents.length) await supabase.from('agents').insert(agents.map(a => ({ id: a.id, name: a.name })));
+  if (vehicles.length) await supabase.from('vehicles').insert(vehicles.map(vehicleToRow));
+  if (cases.length) {
+    await supabase.from('cases').insert(cases.map(c => caseToRow(c)));
+    const stops: any[] = [];
+    cases.forEach(c => (c.serviceStops || []).forEach(s => stops.push({
+      id: s.id, case_id: c.id, shop_name: s.shopName, address: s.address,
+      phone: s.phone || null, note: s.note || null, created_at: s.createdAt,
+    })));
+    if (stops.length) await supabase.from('service_stops').insert(stops);
+  }
+  if (payments.length) await supabase.from('payments').insert(payments.map(p => ({
+    id: p.id, case_id: p.caseId, amount: p.amount, method: p.method, created_at: p.createdAt,
+  })));
+  if (logs.length) await supabase.from('activity_logs').insert(logs.map(logToRow));
+
+  // Save device-level config (statuses, dropdowns, schedules, inspections) to new local key.
+  const local: LocalConfig = {
+    statuses: parsed.statuses,
+    dropdowns: parsed.dropdowns,
+    schedules: parsed.schedules,
+    inspections: parsed.inspections,
+    inspectionStatuses: parsed.inspectionStatuses,
+  };
+  localStorage.setItem(LOCAL_KEY, JSON.stringify(local));
+  localStorage.setItem(MIGRATION_FLAG, '1');
+  // Keep legacy key around as a backup but stop using it.
+}
+
 export function FleetProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
-  const [loaded, setLoaded] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
+  const localLoadedRef = useRef(false);
 
+  /* Load local-only config (statuses/dropdowns/schedules/inspections). */
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        // Ensure backward compat
-        if (!parsed.dropdowns) {
-          parsed.dropdowns = initialState.dropdowns;
-        } else {
-          parsed.dropdowns = { ...initialState.dropdowns, ...parsed.dropdowns };
-        }
-        // Ensure serviceStops on cases
-        if (parsed.cases) {
-          parsed.cases = parsed.cases.map((c: any) => ({ ...c, serviceStops: c.serviceStops || [] }));
-        }
-        // Ensure backward compat for company/vehicle attachments
-        if (parsed.companies) {
-          parsed.companies = parsed.companies.map((c: any) => ({ ...c, attachments: c.attachments || [] }));
-        }
-        if (parsed.vehicles) {
-          parsed.vehicles = parsed.vehicles.map((v: any) => ({ ...v, attachments: v.attachments || [] }));
-        }
-        dispatch({ type: 'LOAD_STATE', payload: { ...initialState, ...parsed } });
+      const raw = localStorage.getItem(LOCAL_KEY);
+      if (raw) {
+        const parsed: LocalConfig = JSON.parse(raw);
+        dispatch({
+          type: 'LOAD_STATE', payload: {
+            statuses: parsed.statuses || DEFAULT_STATUSES,
+            dropdowns: parsed.dropdowns ? { ...initialState.dropdowns, ...parsed.dropdowns } : initialState.dropdowns,
+            schedules: parsed.schedules || [],
+            inspections: parsed.inspections || [],
+            inspectionStatuses: parsed.inspectionStatuses || DEFAULT_INSPECTION_STATUSES,
+          },
+        });
       }
-    } catch {}
-    setLoaded(true);
+    } catch { /* ignore */ }
+    localLoadedRef.current = true;
   }, []);
 
+  /* Persist local-only config. */
   useEffect(() => {
-    if (loaded) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  }, [state, loaded]);
+    if (!localLoadedRef.current) return;
+    const cfg: LocalConfig = {
+      statuses: state.statuses,
+      dropdowns: state.dropdowns,
+      schedules: state.schedules,
+      inspections: state.inspections,
+      inspectionStatuses: state.inspectionStatuses,
+    };
+    localStorage.setItem(LOCAL_KEY, JSON.stringify(cfg));
+  }, [state.statuses, state.dropdowns, state.schedules, state.inspections, state.inspectionStatuses]);
+
+  const fetchAll = useCallback(async () => {
+    const [comps, ags, vehs, cs, sts, pays, logs] = await Promise.all([
+      supabase.from('companies').select('*').order('created_at', { ascending: true }),
+      supabase.from('agents').select('*').order('created_at', { ascending: true }),
+      supabase.from('vehicles').select('*').order('created_at', { ascending: true }),
+      supabase.from('cases').select('*').order('created_at', { ascending: true }),
+      supabase.from('service_stops').select('*').order('created_at', { ascending: true }),
+      supabase.from('payments').select('*').order('created_at', { ascending: true }),
+      supabase.from('activity_logs').select('*').order('created_at', { ascending: false }),
+    ]);
+
+    if (comps.error) logErr('load companies', comps.error);
+    if (ags.error) logErr('load agents', ags.error);
+    if (vehs.error) logErr('load vehicles', vehs.error);
+    if (cs.error) logErr('load cases', cs.error);
+    if (sts.error) logErr('load service_stops', sts.error);
+    if (pays.error) logErr('load payments', pays.error);
+    if (logs.error) logErr('load activity_logs', logs.error);
+
+    const stopsByCase: Record<string, ServiceStop[]> = {};
+    (sts.data || []).forEach((r: any) => {
+      const s = stopFromRow(r);
+      (stopsByCase[s.caseId] ||= []).push(s);
+    });
+
+    dispatch({ type: 'SET_COMPANIES', payload: (comps.data || []).map(companyFromRow) });
+    dispatch({ type: 'SET_AGENTS', payload: (ags.data || []).map((r: any) => ({ id: r.id, name: r.name })) });
+    dispatch({ type: 'SET_VEHICLES', payload: (vehs.data || []).map(vehicleFromRow) });
+    dispatch({ type: 'SET_CASES', payload: (cs.data || []).map((r: any) => caseFromRow(r, stopsByCase[r.id] || [])) });
+    dispatch({ type: 'SET_PAYMENTS', payload: (pays.data || []).map(paymentFromRow) });
+    dispatch({ type: 'SET_LOGS', payload: (logs.data || []).map(logFromRow) });
+  }, []);
+
+  /* Initial cloud load + one-time legacy migration. */
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      try {
+        await maybeMigrateLegacy();
+        if (!cancelled) await fetchAll();
+      } catch (e) {
+        logErr('initial load', e);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [fetchAll]);
+
+  /* Refetch on focus/visibility for cross-device sync. */
+  useEffect(() => {
+    const onFocus = () => { fetchAll(); };
+    const onVis = () => { if (document.visibilityState === 'visible') fetchAll(); };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVis);
+    return () => {
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVis);
+    };
+  }, [fetchAll]);
+
+  /* Helper: collect storage paths from attachments arrays for cleanup on hard delete. */
+  const collectPaths = (...arrs: (any[] | undefined)[]) => {
+    const paths: string[] = [];
+    arrs.forEach(a => (a || []).forEach((x: any) => { if (x?.storagePath) paths.push(x.storagePath); }));
+    return paths;
+  };
+  const cleanupStorage = async (paths: string[]) => {
+    for (const p of paths) { try { await deleteFile(p); } catch { /* ignore */ } };
+  };
 
   const addLog = useCallback((caseId: string, type: ActivityLogEntry['type'], message: string, metadata?: Record<string, string>, replyToId?: string, attachmentId?: string) => {
-    dispatch({ type: 'ADD_LOG', payload: { id: uuid(), caseId, type, message, createdAt: new Date().toISOString(), metadata, replyToId, attachmentId } });
+    const log: ActivityLogEntry = { id: uuid(), caseId, type, message, createdAt: new Date().toISOString(), metadata, replyToId, attachmentId };
+    dispatch({ type: 'ADD_LOG', payload: log });
+    supabase.from('activity_logs').insert(logToRow(log)).then(({ error }) => { if (error) logErr('insert activity_log', error); });
   }, []);
 
   const value: FleetContextValue = {
     state,
+    loading,
+    refetch: fetchAll,
+
     addCompany: (data) => {
       const company: Company = { ...data, id: uuid(), createdAt: new Date().toISOString() };
       dispatch({ type: 'ADD_COMPANY', payload: company });
+      supabase.from('companies').insert(companyToRow(company)).then(({ error }) => { if (error) logErr('insert company', error); });
       return company;
     },
-    updateCompany: (company) => dispatch({ type: 'UPDATE_COMPANY', payload: company }),
-    deleteCompany: (id) => dispatch({ type: 'DELETE_COMPANY', payload: id }),
+    updateCompany: (company) => {
+      dispatch({ type: 'UPDATE_COMPANY', payload: company });
+      const { id, ...patch } = companyToRow(company);
+      supabase.from('companies').update(patch).eq('id', company.id).then(({ error }) => { if (error) logErr('update company', error); });
+    },
+    deleteCompany: (id) => {
+      const company = state.companies.find(c => c.id === id);
+      const childVehicles = state.vehicles.filter(v => v.companyId === id);
+      const childCases = state.cases.filter(c => c.companyId === id);
+      const paths = collectPaths(
+        company?.attachments,
+        ...childVehicles.map(v => v.attachments),
+        ...childCases.map(c => c.attachments),
+      );
+      dispatch({ type: 'DELETE_COMPANY', payload: id });
+      supabase.from('companies').delete().eq('id', id).then(({ error }) => { if (error) logErr('delete company', error); });
+      cleanupStorage(paths);
+    },
+
     addAgent: (name) => {
       const agent: Agent = { id: uuid(), name };
       dispatch({ type: 'ADD_AGENT', payload: agent });
+      supabase.from('agents').insert({ id: agent.id, name }).then(({ error }) => { if (error) logErr('insert agent', error); });
       return agent;
     },
-    deleteAgent: (id) => dispatch({ type: 'DELETE_AGENT', payload: id }),
+    deleteAgent: (id) => {
+      dispatch({ type: 'DELETE_AGENT', payload: id });
+      supabase.from('agents').delete().eq('id', id).then(({ error }) => { if (error) logErr('delete agent', error); });
+    },
+
     addVehicle: (data) => {
       const vehicle: Vehicle = { ...data, id: uuid() };
       dispatch({ type: 'ADD_VEHICLE', payload: vehicle });
+      supabase.from('vehicles').insert(vehicleToRow(vehicle)).then(({ error }) => { if (error) logErr('insert vehicle', error); });
       return vehicle;
     },
-    updateVehicle: (v) => dispatch({ type: 'UPDATE_VEHICLE', payload: v }),
-    deleteVehicle: (id) => dispatch({ type: 'DELETE_VEHICLE', payload: id }),
+    updateVehicle: (vehicle) => {
+      dispatch({ type: 'UPDATE_VEHICLE', payload: vehicle });
+      const { id, ...patch } = vehicleToRow(vehicle);
+      supabase.from('vehicles').update(patch).eq('id', vehicle.id).then(({ error }) => { if (error) logErr('update vehicle', error); });
+    },
+    deleteVehicle: (id) => {
+      const vehicle = state.vehicles.find(v => v.id === id);
+      const childCases = state.cases.filter(c => c.vehicleId === id);
+      const paths = collectPaths(vehicle?.attachments, ...childCases.map(c => c.attachments));
+      dispatch({ type: 'DELETE_VEHICLE', payload: id });
+      supabase.from('vehicles').delete().eq('id', id).then(({ error }) => { if (error) logErr('delete vehicle', error); });
+      cleanupStorage(paths);
+    },
+
     addCase: (data) => {
       const now = new Date().toISOString();
       const c: Case = { ...data, id: uuid(), openDate: now, createdAt: now, attachments: [], serviceStops: [], doneDate: undefined };
       dispatch({ type: 'ADD_CASE', payload: c });
+      supabase.from('cases').insert(caseToRow(c)).then(({ error }) => { if (error) logErr('insert case', error); });
       addLog(c.id, 'created', `Case ${c.caseNumber} created`);
       return c;
     },
-    updateCase: (c) => dispatch({ type: 'UPDATE_CASE', payload: c }),
-    patchCase: (id, updater) => dispatch({ type: 'PATCH_CASE', payload: { id, updater } }),
-    deleteCase: (id) => dispatch({ type: 'DELETE_CASE', payload: id }),
+    updateCase: (c) => {
+      dispatch({ type: 'UPDATE_CASE', payload: c });
+      const { id, ...patch } = caseToRow(c);
+      supabase.from('cases').update(patch).eq('id', c.id).then(({ error }) => { if (error) logErr('update case', error); });
+    },
+    patchCase: (id, updater) => {
+      const current = state.cases.find(c => c.id === id);
+      if (!current) return;
+      const next = updater(current);
+      dispatch({ type: 'UPDATE_CASE', payload: next });
+      const { id: _omit, ...patch } = caseToRow(next);
+      supabase.from('cases').update(patch).eq('id', id).then(({ error }) => { if (error) logErr('patch case', error); });
+    },
+    deleteCase: (id) => {
+      const c = state.cases.find(x => x.id === id);
+      const paths = collectPaths(c?.attachments);
+      dispatch({ type: 'DELETE_CASE', payload: id });
+      supabase.from('cases').delete().eq('id', id).then(({ error }) => { if (error) logErr('delete case', error); });
+      cleanupStorage(paths);
+    },
     updateCaseStatus: (caseId, statusId) => {
       const c = state.cases.find(x => x.id === caseId);
       const newStatus = state.statuses.find(s => s.id === statusId);
       if (!c || !newStatus) return;
       const oldStatus = state.statuses.find(s => s.id === c.statusId);
-      const updated = { ...c, statusId, doneDate: newStatus.isFinal ? new Date().toISOString() : undefined };
+      const updated: Case = { ...c, statusId, doneDate: newStatus.isFinal ? new Date().toISOString() : undefined };
       dispatch({ type: 'UPDATE_CASE', payload: updated });
+      supabase.from('cases').update({ status_id: statusId, done_date: updated.doneDate || null }).eq('id', caseId)
+        .then(({ error }) => { if (error) logErr('update case status', error); });
       addLog(caseId, 'status_change', `Status changed from "${oldStatus?.name || 'Unknown'}" to "${newStatus.name}"`);
     },
+
     addAttachment: (caseId, att) => {
       const c = state.cases.find(x => x.id === caseId);
       if (!c) return;
-      const attachment = { ...att, id: uuid(), createdAt: new Date().toISOString() };
-      dispatch({ type: 'UPDATE_CASE', payload: { ...c, attachments: [...c.attachments, attachment] } });
+      const attachment: Attachment = { ...att, id: uuid(), createdAt: new Date().toISOString() };
+      const next = { ...c, attachments: [...c.attachments, attachment] };
+      dispatch({ type: 'UPDATE_CASE', payload: next });
+      supabase.from('cases').update({ attachments: next.attachments }).eq('id', caseId)
+        .then(({ error }) => { if (error) logErr('add attachment', error); });
       addLog(caseId, 'attachment', `Attachment "${att.name}" added`, undefined, undefined, attachment.id);
     },
     addAttachmentGroup: (caseId, atts, caption) => {
       const c = state.cases.find(x => x.id === caseId);
       if (!c || atts.length === 0) return null;
       const now = new Date().toISOString();
-      const created = atts.map(a => ({ ...a, id: a.id || uuid(), createdAt: now }));
-      dispatch({ type: 'UPDATE_CASE', payload: { ...c, attachments: [...c.attachments, ...created] } });
+      const created: Attachment[] = atts.map(a => ({ ...a, id: a.id || uuid(), createdAt: now } as Attachment));
+      const nextCase = { ...c, attachments: [...c.attachments, ...created] };
+      dispatch({ type: 'UPDATE_CASE', payload: nextCase });
+      supabase.from('cases').update({ attachments: nextCase.attachments }).eq('id', caseId)
+        .then(({ error }) => { if (error) logErr('add attachment group', error); });
       const ids = created.map(x => x.id);
       const log: ActivityLogEntry = {
-        id: uuid(),
-        caseId,
-        type: 'attachment',
+        id: uuid(), caseId, type: 'attachment',
         message: created.length === 1 ? `Attachment "${created[0].name}" added` : `${created.length} attachments added`,
-        createdAt: now,
-        attachmentId: ids[0],
-        attachmentIds: ids,
+        createdAt: now, attachmentId: ids[0], attachmentIds: ids,
         caption: caption?.trim() || undefined,
-        status: created.some(item => item.status === 'uploading') ? 'uploading' : 'done',
+        status: created.some(item => (item as any).status === 'uploading') ? 'uploading' : 'done',
       };
       dispatch({ type: 'ADD_LOG', payload: log });
+      supabase.from('activity_logs').insert(logToRow(log)).then(({ error }) => { if (error) logErr('insert log group', error); });
       return log;
     },
     deleteAttachment: (caseId, attachmentId) => {
       const c = state.cases.find(x => x.id === caseId);
       if (!c) return;
       const att = c.attachments.find(a => a.id === attachmentId);
-      dispatch({ type: 'UPDATE_CASE', payload: { ...c, attachments: c.attachments.filter(a => a.id !== attachmentId) } });
+      const next = { ...c, attachments: c.attachments.filter(a => a.id !== attachmentId) };
+      dispatch({ type: 'UPDATE_CASE', payload: next });
+      supabase.from('cases').update({ attachments: next.attachments }).eq('id', caseId)
+        .then(({ error }) => { if (error) logErr('remove attachment', error); });
+      if (att?.storagePath) deleteFile(att.storagePath).catch(() => {});
       addLog(caseId, 'attachment', `Attachment "${att?.name || 'unknown'}" removed`);
     },
+
     addPayment: (data) => {
       const payment: Payment = { ...data, id: uuid(), createdAt: new Date().toISOString() };
       dispatch({ type: 'ADD_PAYMENT', payload: payment });
+      supabase.from('payments').insert({
+        id: payment.id, case_id: payment.caseId, amount: payment.amount, method: payment.method, created_at: payment.createdAt,
+      }).then(({ error }) => { if (error) logErr('insert payment', error); });
       addLog(data.caseId, 'payment', `Payment of $${data.amount.toFixed(2)} via ${data.method} added`);
       return payment;
     },
     updatePayment: (payment) => {
       dispatch({ type: 'UPDATE_PAYMENT', payload: payment });
+      supabase.from('payments').update({ amount: payment.amount, method: payment.method }).eq('id', payment.id)
+        .then(({ error }) => { if (error) logErr('update payment', error); });
       addLog(payment.caseId, 'payment', `Payment updated to $${payment.amount.toFixed(2)} via ${payment.method}`);
     },
     deletePayment: (id) => {
       const p = state.payments.find(x => x.id === id);
       dispatch({ type: 'DELETE_PAYMENT', payload: id });
+      supabase.from('payments').delete().eq('id', id).then(({ error }) => { if (error) logErr('delete payment', error); });
       if (p) addLog(p.caseId, 'payment', `Payment of $${p.amount.toFixed(2)} removed`);
     },
-    addNote: (caseId, message, replyToId) => {
-      addLog(caseId, 'note', message, undefined, replyToId);
+
+    addNote: (caseId, message, replyToId) => addLog(caseId, 'note', message, undefined, replyToId),
+    updateLog: (log) => {
+      dispatch({ type: 'UPDATE_LOG', payload: log });
+      const { id, ...patch } = logToRow(log);
+      supabase.from('activity_logs').update(patch).eq('id', log.id).then(({ error }) => { if (error) logErr('update log', error); });
     },
-    updateLog: (log) => dispatch({ type: 'UPDATE_LOG', payload: log }),
-    deleteLog: (id) => dispatch({ type: 'DELETE_LOG', payload: id }),
+    deleteLog: (id) => {
+      dispatch({ type: 'DELETE_LOG', payload: id });
+      supabase.from('activity_logs').delete().eq('id', id).then(({ error }) => { if (error) logErr('delete log', error); });
+    },
     togglePinLog: (id) => {
       const log = state.activityLog.find(l => l.id === id);
-      if (log) dispatch({ type: 'UPDATE_LOG', payload: { ...log, pinned: !log.pinned } });
+      if (!log) return;
+      const next = { ...log, pinned: !log.pinned };
+      dispatch({ type: 'UPDATE_LOG', payload: next });
+      supabase.from('activity_logs').update({ pinned: !!next.pinned }).eq('id', id)
+        .then(({ error }) => { if (error) logErr('toggle pin', error); });
     },
+
     addServiceStop: (caseId, stop) => {
       const c = state.cases.find(x => x.id === caseId);
       if (!c) return;
       const serviceStop: ServiceStop = { ...stop, id: uuid(), caseId, createdAt: new Date().toISOString() };
       dispatch({ type: 'UPDATE_CASE', payload: { ...c, serviceStops: [...c.serviceStops, serviceStop] } });
+      supabase.from('service_stops').insert({
+        id: serviceStop.id, case_id: caseId, shop_name: stop.shopName, address: stop.address,
+        phone: stop.phone || null, note: stop.note || null, created_at: serviceStop.createdAt,
+      }).then(({ error }) => { if (error) logErr('insert service stop', error); });
       addLog(caseId, 'service_stop', `Service stop added: ${stop.shopName} — ${stop.address}`, {
-        shopName: stop.shopName,
-        address: stop.address,
+        shopName: stop.shopName, address: stop.address,
         ...(stop.phone ? { phone: stop.phone } : {}),
         ...(stop.note ? { note: stop.note } : {}),
       });
     },
+
     setStatuses: (statuses) => dispatch({ type: 'SET_STATUSES', payload: statuses }),
     setDropdowns: (dropdowns) => dispatch({ type: 'SET_DROPDOWNS', payload: dropdowns }),
     addShift: (agentId, shift) => dispatch({ type: 'ADD_SHIFT', payload: { agentId, shift: { ...shift, id: uuid() } } }),
@@ -323,7 +701,13 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     setInspectionStatuses: (statuses) => dispatch({ type: 'SET_INSPECTION_STATUSES', payload: statuses }),
   };
 
-  if (!loaded) return null;
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-background text-muted-foreground text-sm">
+        Loading…
+      </div>
+    );
+  }
 
   return <FleetContext.Provider value={value}>{children}</FleetContext.Provider>;
 }
