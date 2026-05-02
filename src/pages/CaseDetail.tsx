@@ -20,6 +20,8 @@ import { MessageBubble, type BubbleAttachment } from '@/components/MessageBubble
 import { LightboxGallery, type LightboxItem } from '@/components/LightboxGallery';
 import { SuggestionPopover } from '@/components/SuggestionPopover';
 import { detectLang, getWordAtCaret, suggestWord } from '@/lib/spellcheck';
+import { useAttachments } from '@/hooks/useAttachments';
+import { v4 as uuidv4 } from 'uuid';
 
 /* ── Linkify (used by service stop / address fields) ── */
 function Linkify({ children }: { children: string }) {
