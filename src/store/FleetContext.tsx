@@ -455,7 +455,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = React.useState(true);
 
   const fetchAll = useCallback(async () => {
-    const [comps, ags, vehs, cs, sts, pays, logs] = await Promise.all([
+    const [comps, ags, vehs, cs, sts, pays, logs, wstats, istats, shifts, insps, cfg] = await Promise.all([
       supabase.from('companies').select('*').order('created_at', { ascending: true }),
       supabase.from('agents').select('*').order('created_at', { ascending: true }),
       supabase.from('vehicles').select('*').order('created_at', { ascending: true }),
@@ -463,6 +463,11 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       supabase.from('service_stops').select('*').order('created_at', { ascending: true }),
       supabase.from('payments').select('*').order('created_at', { ascending: true }),
       supabase.from('activity_logs').select('*').order('created_at', { ascending: false }),
+      supabase.from('workflow_statuses').select('*').order('order', { ascending: true }),
+      supabase.from('inspection_statuses').select('*').order('created_at', { ascending: true }),
+      supabase.from('shifts').select('*').order('created_at', { ascending: true }),
+      supabase.from('weekly_inspections').select('*').order('week_start', { ascending: true }),
+      supabase.from('app_config').select('*'),
     ]);
 
     if (comps.error) logErr('load companies', comps.error);
@@ -472,11 +477,31 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     if (sts.error) logErr('load service_stops', sts.error);
     if (pays.error) logErr('load payments', pays.error);
     if (logs.error) logErr('load activity_logs', logs.error);
+    if (wstats.error) logErr('load workflow_statuses', wstats.error);
+    if (istats.error) logErr('load inspection_statuses', istats.error);
+    if (shifts.error) logErr('load shifts', shifts.error);
+    if (insps.error) logErr('load weekly_inspections', insps.error);
+    if (cfg.error) logErr('load app_config', cfg.error);
 
     const stopsByCase: Record<string, ServiceStop[]> = {};
     (sts.data || []).forEach((r: any) => {
       const s = stopFromRow(r);
       (stopsByCase[s.caseId] ||= []).push(s);
+    });
+
+    // Build schedules from shift rows.
+    const schedMap: Record<string, AgentSchedule> = {};
+    (shifts.data || []).forEach((r: any) => {
+      const sched = (schedMap[r.agent_id] ||= { agentId: r.agent_id, shifts: [] });
+      sched.shifts.push({ id: r.id, day: r.day, start: r.start_time, end: r.end_time });
+    });
+
+    // Build dropdowns from app_config rows.
+    const ddPayload = { ...initialState.dropdowns };
+    (cfg.data || []).forEach((r: any) => {
+      if (DROPDOWN_KEYS.includes(r.key) && Array.isArray(r.value)) {
+        (ddPayload as any)[r.key] = r.value;
+      }
     });
 
     dispatch({ type: 'SET_COMPANIES', payload: (comps.data || []).map(companyFromRow) });
@@ -485,6 +510,20 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'SET_CASES', payload: (cs.data || []).map((r: any) => caseFromRow(r, stopsByCase[r.id] || [])) });
     dispatch({ type: 'SET_PAYMENTS', payload: (pays.data || []).map(paymentFromRow) });
     dispatch({ type: 'SET_LOGS', payload: (logs.data || []).map(logFromRow) });
+    dispatch({
+      type: 'LOAD_STATE',
+      payload: {
+        statuses: (wstats.data || []).length
+          ? (wstats.data as any[]).map(statusFromRow)
+          : DEFAULT_STATUSES,
+        inspectionStatuses: (istats.data || []).length
+          ? (istats.data as any[]).map(inspStatusFromRow)
+          : DEFAULT_INSPECTION_STATUSES,
+        schedules: Object.values(schedMap),
+        inspections: (insps.data || []).map(inspectionFromRow),
+        dropdowns: ddPayload,
+      },
+    });
   }, []);
 
   /* Initial cloud load + one-time legacy migration. */
