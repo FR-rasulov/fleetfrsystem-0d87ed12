@@ -684,21 +684,17 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       addLog(caseId, 'attachment', `Attachment "${att.name}" added`, undefined, undefined, attachment.id);
     },
     addAttachmentGroup: (caseId, atts, caption) => {
-      const c = state.cases.find(x => x.id === caseId);
-      if (!c || atts.length === 0) return null;
+      // Phase 3: attachments live in the `attachments` table only — DO NOT mutate
+      // case.attachments. This helper now only emits ONE grouped activity log
+      // referencing pre-existing attachment ids.
+      if (atts.length === 0) return null;
       const now = new Date().toISOString();
-      const created: Attachment[] = atts.map(a => ({ ...a, id: a.id || uuid(), createdAt: now } as Attachment));
-      const nextCase = { ...c, attachments: [...c.attachments, ...created] };
-      dispatch({ type: 'UPDATE_CASE', payload: nextCase });
-      supabase.from('cases').update({ attachments: nextCase.attachments }).eq('id', caseId)
-        .then(({ error }) => { if (error) logErr('add attachment group', error); });
-      const ids = created.map(x => x.id);
+      const ids = atts.map(a => a.id || uuid());
       const log: ActivityLogEntry = {
         id: uuid(), caseId, type: 'attachment',
-        message: created.length === 1 ? `Attachment "${created[0].name}" added` : `${created.length} attachments added`,
+        message: atts.length === 1 ? `Attachment "${atts[0].name}" added` : `${atts.length} attachments added`,
         createdAt: now, attachmentId: ids[0], attachmentIds: ids,
         caption: caption?.trim() || undefined,
-        status: created.some(item => (item as any).status === 'uploading') ? 'uploading' : 'done',
       };
       dispatch({ type: 'ADD_LOG', payload: log });
       supabase.from('activity_logs').insert(logToRow(log)).then(({ error }) => { if (error) logErr('insert log group', error); });

@@ -20,6 +20,8 @@ import { MessageBubble, type BubbleAttachment } from '@/components/MessageBubble
 import { LightboxGallery, type LightboxItem } from '@/components/LightboxGallery';
 import { SuggestionPopover } from '@/components/SuggestionPopover';
 import { detectLang, getWordAtCaret, suggestWord } from '@/lib/spellcheck';
+import { useAttachments } from '@/hooks/useAttachments';
+import { v4 as uuidv4 } from 'uuid';
 
 /* ── Linkify (used by service stop / address fields) ── */
 function Linkify({ children }: { children: string }) {
@@ -171,7 +173,7 @@ function MetaBubble({ log, searchQuery }: { log: ActivityLogEntry; searchQuery: 
 export default function CaseDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { state, updateCase, patchCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachment, addAttachmentGroup, deleteAttachment, addServiceStop, updateLog, deleteLog, togglePinLog, deleteCase } = useFleet();
+  const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachmentGroup, addServiceStop, updateLog, deleteLog, togglePinLog, deleteCase } = useFleet();
   const [showDeleteCase, setShowDeleteCase] = useState(false);
   const [note, setNote] = useState('');
   const [replyToId, setReplyToId] = useState<string | null>(null);
@@ -191,8 +193,7 @@ export default function CaseDetail() {
   const [caption, setCaption] = useState('');
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; startIndex: number } | null>(null);
-  /** Per-attachment-id ephemeral state: object-URL preview + status while uploading. */
-  const [pendingMap, setPendingMap] = useState<Record<string, { url: string; status: 'uploading' | 'error' }>>({});
+  /** (legacy) unused — uploads now go through optimisticAtts merged into allAttachments. */
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -204,6 +205,22 @@ export default function CaseDetail() {
 
   const caseData = state.cases.find(c => c.id === id);
   const logsForAutoScroll = state.activityLog.filter(l => l.caseId === id);
+
+  // DB attachments — single source of truth (Supabase `attachments` table).
+  const { items: dbAttachments, refetch: refetchAttachments, remove: removeAttachment } = useAttachments('case', id || null);
+  // Optimistic in-flight attachments (object-URL previews) keyed by id. Merged with DB list for display.
+  const [optimisticAtts, setOptimisticAtts] = useState<Record<string, { url: string; name: string; mimeType?: string; type: 'image' | 'video' | 'file'; status: 'uploading' | 'error' }>>({});
+
+  /** Merged attachments view: DB rows + still-uploading optimistic ones. DB always wins by id. */
+  const allAttachments = useMemo(() => {
+    const dbIds = new Set(dbAttachments.map(a => a.id));
+    const merged: Array<{ id: string; url: string; name: string; mimeType?: string; type: 'image' | 'video' | 'file'; status?: 'uploading' | 'error' }> =
+      dbAttachments.map(a => ({ id: a.id, url: a.url, name: a.name, mimeType: a.file_type === 'image' ? 'image/*' : a.file_type === 'video' ? 'video/*' : undefined, type: a.file_type }));
+    Object.entries(optimisticAtts).forEach(([oid, o]) => {
+      if (!dbIds.has(oid)) merged.push({ id: oid, url: o.url, name: o.name, mimeType: o.mimeType, type: o.type, status: o.status });
+    });
+    return merged;
+  }, [dbAttachments, optimisticAtts]);
 
   // Track scroll position so we know if user is near bottom BEFORE new messages arrive
   useEffect(() => {
@@ -277,16 +294,14 @@ export default function CaseDetail() {
   // Every image/video attached to this case, in display order — used by the
   // gallery lightbox so prev/next navigates across all media.
   const galleryItems = useMemo(() => {
-    return caseData
-      ? caseData.attachments
-          .map(a => {
-            const kind = getFileType({ url: a.url, name: a.name, mimeType: a.mimeType });
-            if (kind !== 'image' && kind !== 'video') return null;
-            return { id: a.id, url: a.url, name: a.name, type: kind as 'image' | 'video' };
-          })
-          .filter((x): x is { id: string; url: string; name: string; type: 'image' | 'video' } => !!x)
-      : [];
-  }, [caseData?.attachments]);
+    return allAttachments
+      .map(a => {
+        const kind = getFileType({ url: a.url, name: a.name, mimeType: a.mimeType });
+        if (kind !== 'image' && kind !== 'video') return null;
+        return { id: a.id, url: a.url, name: a.name, type: kind as 'image' | 'video' };
+      })
+      .filter((x): x is { id: string; url: string; name: string; type: 'image' | 'video' } => !!x);
+  }, [allAttachments]);
 
   const updateField = (field: string, value: string | undefined) => {
     updateCase({ ...caseData, [field]: value });
@@ -344,8 +359,8 @@ export default function CaseDetail() {
   };
 
   // Telegram-style upload: one bubble with N attachments, instant preview,
-  // background upload that swaps each preview URL with the real Supabase URL.
-  // If `directFiles` is supplied (drag-drop / paste), it bypasses the caption prompt.
+  // background upload that inserts one row per file into Supabase `attachments`
+  // (single source of truth) + ONE grouped activity log with attachmentIds.
   const handleUploadFiles = async (directFiles?: File[], directCaption?: string) => {
     const files = directFiles && directFiles.length > 0 ? directFiles : pendingFiles;
     if (!pendingFiles.length && !directFiles?.length) return;
@@ -353,35 +368,36 @@ export default function CaseDetail() {
     const cap = (directCaption ?? caption).trim();
     if (!directFiles) clearPendingComposer();
 
-    // 1) Build optimistic attachments with object-URL previews + mimeType.
+    // 1) Pre-generate ids + object-URL previews. Same id is used for the DB row.
     const optimistic = files.map(f => {
-      const id = crypto.randomUUID();
+      const aid = uuidv4();
       const url = URL.createObjectURL(f);
       const mime = f.type || '';
       const kind: 'image' | 'video' | 'file' =
         mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : 'file';
-      return { id, file: f, name: f.name, url, type: kind, mimeType: mime };
+      return { id: aid, file: f, name: f.name, url, type: kind, mimeType: mime };
     });
 
-    // 2) Insert into case + create ONE grouped log immediately.
+    // 2) Show optimistic previews immediately + create ONE grouped log referencing the ids.
+    setOptimisticAtts(prev => {
+      const next = { ...prev };
+      optimistic.forEach(o => { next[o.id] = { url: o.url, name: o.name, mimeType: o.mimeType, type: o.type, status: 'uploading' }; });
+      return next;
+    });
+    const ids = optimistic.map(o => o.id);
+    // Create ONE grouped activity log via context (handles local + DB insert).
     addAttachmentGroup(
       caseData.id,
       optimistic.map(o => ({ id: o.id, name: o.name, url: o.url, type: o.type, mimeType: o.mimeType } as any)),
       cap,
     );
 
-    // Mark each as uploading so the bubble overlays a spinner.
-    setPendingMap(prev => {
-      const next = { ...prev };
-      optimistic.forEach(o => { next[o.id] = { url: o.url, status: 'uploading' }; });
-      return next;
-    });
-
-    // 3) Upload each in background; functional patch — never read stale state.
+    // 3) Upload + insert one attachment row per file in parallel.
     await Promise.all(optimistic.map(async (o) => {
       try {
         const u = await uploadFile('cases', caseData.id, o.file);
-        await supabase.from('attachments').insert({
+        const { error } = await supabase.from('attachments').insert({
+          id: o.id,
           entity_type: 'case',
           entity_id: caseData.id,
           name: u.name,
@@ -390,22 +406,21 @@ export default function CaseDetail() {
           file_type: u.type,
           description: cap || null,
         });
-        // Functional patch — only swap the single attachment, never overwrite the case.
-        patchCase(caseData.id, prev => ({
-          ...prev,
-          attachments: prev.attachments.map(a =>
-            a.id === o.id
-              ? { ...a, url: u.url, name: u.name, type: u.type, mimeType: u.mimeType, storagePath: u.path }
-              : a
-          ),
-        }));
-        setPendingMap(prev => { const n = { ...prev }; delete n[o.id]; return n; });
+        if (error) throw error;
         setTimeout(() => URL.revokeObjectURL(o.url), 1000);
       } catch (err) {
         console.error('Case upload failed', err);
-        setPendingMap(prev => ({ ...prev, [o.id]: { url: o.url, status: 'error' } }));
+        setOptimisticAtts(prev => ({ ...prev, [o.id]: { ...prev[o.id], status: 'error' } }));
       }
     }));
+
+    // 4) Refetch DB attachments → optimistic entries are dropped (DB wins by id).
+    await refetchAttachments();
+    setOptimisticAtts(prev => {
+      const next = { ...prev };
+      ids.forEach(i => { delete next[i]; });
+      return next;
+    });
   };
 
   // Drag & drop handlers — open mini composer instead of auto-uploading.
@@ -771,13 +786,15 @@ export default function CaseDetail() {
               )}
               <input ref={fileRef} type="file" accept="*/*" multiple className="hidden" onChange={handleFileSelect} />
             </div>
-            {caseData.attachments.length === 0 ? (
+            {allAttachments.length === 0 ? (
               <p className="text-xs text-muted-foreground">No attachments</p>
             ) : (
               <div className="grid grid-cols-2 gap-2">
-                {caseData.attachments.map(att => {
+                {allAttachments.map(att => {
                   const kind = getFileType({ url: att.url, name: att.name, mimeType: att.mimeType });
+                  const isUploading = att.status === 'uploading';
                   const handleClick = () => {
+                    if (isUploading) return;
                     if (kind === 'image' || kind === 'video') {
                       const idx = galleryItems.findIndex(g => g.id === att.id);
                       setLightbox({ items: galleryItems.map(g => ({ url: g.url, type: g.type, name: g.name })), startIndex: Math.max(0, idx) });
@@ -788,9 +805,9 @@ export default function CaseDetail() {
                   return (
                     <div key={att.id} className="rounded border border-border overflow-hidden relative group cursor-pointer" onClick={handleClick}>
                       {kind === 'image' ? (
-                        <img src={att.url} alt={att.name} loading="lazy" className="w-full h-20 object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+                        <img src={att.url} alt={att.name} loading="lazy" className={`w-full h-20 object-cover ${isUploading ? 'opacity-60' : ''}`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
                       ) : kind === 'video' ? (
-                        <video src={att.url} preload="metadata" className="w-full h-20 object-cover" />
+                        <video src={att.url} preload="metadata" className={`w-full h-20 object-cover ${isUploading ? 'opacity-60' : ''}`} />
                       ) : kind === 'pdf' ? (
                         <div className="w-full h-20 flex items-center justify-center bg-destructive/5">
                           <FileType2 className="h-6 w-6 text-destructive/80" />
@@ -800,12 +817,19 @@ export default function CaseDetail() {
                           <FileTextIcon className="h-6 w-6 text-muted-foreground" />
                         </div>
                       )}
-                      <button
-                        onClick={e => { e.stopPropagation(); deleteAttachment(caseData.id, att.id); }}
-                        className="absolute top-1 right-1 bg-background/80 rounded p-0.5 opacity-0 group-hover:opacity-100 transition-opacity text-destructive"
-                      >
-                        <Trash2 className="h-3 w-3" />
-                      </button>
+                      {isUploading && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-background/40">
+                          <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                        </div>
+                      )}
+                      {!isUploading && (
+                        <button
+                          onClick={e => { e.stopPropagation(); removeAttachment(att.id).catch(() => {}); }}
+                          className="absolute top-1 right-1 bg-background/80 rounded p-0.5 opacity-0 group-hover:opacity-100 transition-opacity text-destructive"
+                        >
+                          <Trash2 className="h-3 w-3" />
+                        </button>
+                      )}
                       <p className="text-[10px] text-muted-foreground truncate px-1.5 py-1">{att.name}</p>
                     </div>
                   );
@@ -882,12 +906,13 @@ export default function CaseDetail() {
                     : (log.attachmentId ? [log.attachmentId] : []);
                   const atts: BubbleAttachment[] = ids
                     .map(aid => {
-                      const a = caseData.attachments.find(x => x.id === aid);
+                      const a = allAttachments.find(x => x.id === aid);
                       if (!a) return null;
-                      const pending = pendingMap[a.id];
-                      return { id: a.id, url: a.url, name: a.name, mimeType: a.mimeType, status: pending?.status } as BubbleAttachment;
+                      return { id: a.id, url: a.url, name: a.name, mimeType: a.mimeType, status: a.status } as BubbleAttachment;
                     })
                     .filter((x: BubbleAttachment | null): x is BubbleAttachment => x !== null);
+                  // Skip empty bubbles: attachment log with ids but none resolved (loading/race).
+                  if (log.type === 'attachment' && ids.length > 0 && atts.length === 0 && !log.caption) return null;
                   const replyTo = log.replyToId ? logs.find(l => l.id === log.replyToId) : null;
                   return (
                     <MessageBubble
