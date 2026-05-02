@@ -207,6 +207,22 @@ export default function CaseDetail() {
   const caseData = state.cases.find(c => c.id === id);
   const logsForAutoScroll = state.activityLog.filter(l => l.caseId === id);
 
+  // DB attachments — single source of truth (Supabase `attachments` table).
+  const { items: dbAttachments, refetch: refetchAttachments, remove: removeAttachment } = useAttachments('case', id || null);
+  // Optimistic in-flight attachments (object-URL previews) keyed by id. Merged with DB list for display.
+  const [optimisticAtts, setOptimisticAtts] = useState<Record<string, { url: string; name: string; mimeType?: string; type: 'image' | 'video' | 'file'; status: 'uploading' | 'error' }>>({});
+
+  /** Merged attachments view: DB rows + still-uploading optimistic ones. DB always wins by id. */
+  const allAttachments = useMemo(() => {
+    const dbIds = new Set(dbAttachments.map(a => a.id));
+    const merged: Array<{ id: string; url: string; name: string; mimeType?: string; type: 'image' | 'video' | 'file'; status?: 'uploading' | 'error' }> =
+      dbAttachments.map(a => ({ id: a.id, url: a.url, name: a.name, mimeType: a.file_type === 'image' ? 'image/*' : a.file_type === 'video' ? 'video/*' : undefined, type: a.file_type }));
+    Object.entries(optimisticAtts).forEach(([oid, o]) => {
+      if (!dbIds.has(oid)) merged.push({ id: oid, url: o.url, name: o.name, mimeType: o.mimeType, type: o.type, status: o.status });
+    });
+    return merged;
+  }, [dbAttachments, optimisticAtts]);
+
   // Track scroll position so we know if user is near bottom BEFORE new messages arrive
   useEffect(() => {
     const el = timelineRef.current;
