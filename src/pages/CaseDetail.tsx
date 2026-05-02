@@ -360,8 +360,8 @@ export default function CaseDetail() {
   };
 
   // Telegram-style upload: one bubble with N attachments, instant preview,
-  // background upload that swaps each preview URL with the real Supabase URL.
-  // If `directFiles` is supplied (drag-drop / paste), it bypasses the caption prompt.
+  // background upload that inserts one row per file into Supabase `attachments`
+  // (single source of truth) + ONE grouped activity log with attachmentIds.
   const handleUploadFiles = async (directFiles?: File[], directCaption?: string) => {
     const files = directFiles && directFiles.length > 0 ? directFiles : pendingFiles;
     if (!pendingFiles.length && !directFiles?.length) return;
@@ -369,35 +369,59 @@ export default function CaseDetail() {
     const cap = (directCaption ?? caption).trim();
     if (!directFiles) clearPendingComposer();
 
-    // 1) Build optimistic attachments with object-URL previews + mimeType.
+    // 1) Pre-generate ids + object-URL previews. Same id is used for the DB row.
     const optimistic = files.map(f => {
-      const id = crypto.randomUUID();
+      const aid = uuidv4();
       const url = URL.createObjectURL(f);
       const mime = f.type || '';
       const kind: 'image' | 'video' | 'file' =
         mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : 'file';
-      return { id, file: f, name: f.name, url, type: kind, mimeType: mime };
+      return { id: aid, file: f, name: f.name, url, type: kind, mimeType: mime };
     });
 
-    // 2) Insert into case + create ONE grouped log immediately.
-    addAttachmentGroup(
-      caseData.id,
-      optimistic.map(o => ({ id: o.id, name: o.name, url: o.url, type: o.type, mimeType: o.mimeType } as any)),
-      cap,
-    );
-
-    // Mark each as uploading so the bubble overlays a spinner.
-    setPendingMap(prev => {
+    // 2) Show optimistic previews immediately + create ONE grouped log referencing the ids.
+    setOptimisticAtts(prev => {
       const next = { ...prev };
-      optimistic.forEach(o => { next[o.id] = { url: o.url, status: 'uploading' }; });
+      optimistic.forEach(o => { next[o.id] = { url: o.url, name: o.name, mimeType: o.mimeType, type: o.type, status: 'uploading' }; });
       return next;
     });
+    const ids = optimistic.map(o => o.id);
+    const logId = uuidv4();
+    const nowIso = new Date().toISOString();
+    const logRow = {
+      id: logId,
+      case_id: caseData.id,
+      type: 'attachment' as const,
+      message: optimistic.length === 1 ? `Attachment "${optimistic[0].name}" added` : `${optimistic.length} attachments added`,
+      attachment_id: ids[0],
+      attachment_ids: ids,
+      caption: cap || null,
+      created_at: nowIso,
+    };
+    // Optimistic local log so the bubble appears instantly.
+    // (FleetContext reducer prepends; useFleet().updateLog isn't strictly needed.)
+    // We insert directly to DB; next refetch will reconcile.
+    supabase.from('activity_logs').insert(logRow).then(({ error }) => {
+      if (error) console.error('insert activity_log group', error);
+    });
+    // Also push into local state for instant render.
+    updateLog({
+      id: logId,
+      caseId: caseData.id,
+      type: 'attachment',
+      message: logRow.message,
+      attachmentId: ids[0],
+      attachmentIds: ids,
+      caption: cap || undefined,
+      createdAt: nowIso,
+    } as ActivityLogEntry);
 
-    // 3) Upload each in background; functional patch — never read stale state.
+    // 3) Upload + insert one attachment row per file in parallel.
     await Promise.all(optimistic.map(async (o) => {
       try {
         const u = await uploadFile('cases', caseData.id, o.file);
-        await supabase.from('attachments').insert({
+        const { error } = await supabase.from('attachments').insert({
+          id: o.id,
           entity_type: 'case',
           entity_id: caseData.id,
           name: u.name,
@@ -406,22 +430,21 @@ export default function CaseDetail() {
           file_type: u.type,
           description: cap || null,
         });
-        // Functional patch — only swap the single attachment, never overwrite the case.
-        patchCase(caseData.id, prev => ({
-          ...prev,
-          attachments: prev.attachments.map(a =>
-            a.id === o.id
-              ? { ...a, url: u.url, name: u.name, type: u.type, mimeType: u.mimeType, storagePath: u.path }
-              : a
-          ),
-        }));
-        setPendingMap(prev => { const n = { ...prev }; delete n[o.id]; return n; });
+        if (error) throw error;
         setTimeout(() => URL.revokeObjectURL(o.url), 1000);
       } catch (err) {
         console.error('Case upload failed', err);
-        setPendingMap(prev => ({ ...prev, [o.id]: { url: o.url, status: 'error' } }));
+        setOptimisticAtts(prev => ({ ...prev, [o.id]: { ...prev[o.id], status: 'error' } }));
       }
     }));
+
+    // 4) Refetch DB attachments → optimistic entries are dropped (DB wins by id).
+    await refetchAttachments();
+    setOptimisticAtts(prev => {
+      const next = { ...prev };
+      ids.forEach(i => { delete next[i]; });
+      return next;
+    });
   };
 
   // Drag & drop handlers — open mini composer instead of auto-uploading.
