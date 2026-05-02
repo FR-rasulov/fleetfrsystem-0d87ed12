@@ -533,6 +533,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       setLoading(true);
       try {
         await maybeMigrateLegacy();
+        await maybeMigrateLegacyConfig();
         if (!cancelled) await fetchAll();
       } catch (e) {
         logErr('initial load', e);
