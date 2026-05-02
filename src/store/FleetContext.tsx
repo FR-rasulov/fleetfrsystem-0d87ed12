@@ -172,18 +172,39 @@ function reducer(state: State, action: Action): State {
   }
 }
 
-// localStorage holds only device-level config (statuses, dropdowns, schedules, inspections, inspectionStatuses).
+// All data lives in Supabase. localStorage is only used to detect/migrate legacy data once.
 const LOCAL_KEY = 'fleet-mgmt-local';
 const LEGACY_KEY = 'fleet-mgmt-state';
 const MIGRATION_FLAG = 'fleet-mgmt-cloud-migrated-v1';
+const CONFIG_MIGRATION_FLAG = 'fleet-mgmt-cloud-config-migrated-v1';
 
-interface LocalConfig {
-  statuses?: WorkflowStatus[];
-  dropdowns?: DynamicDropdowns;
-  schedules?: AgentSchedule[];
-  inspections?: WeeklyInspection[];
-  inspectionStatuses?: InspectionStatus[];
-}
+const DROPDOWN_KEYS = ['paymentMethods', 'categories', 'responsibleParties', 'vehicleStatuses', 'leaseProviders'] as const;
+type DropdownKey = typeof DROPDOWN_KEYS[number];
+
+/* ── Config row mappers ── */
+const statusFromRow = (r: any): WorkflowStatus => ({
+  id: r.id, name: r.name, color: r.color, order: r.order, isFinal: !!r.is_final,
+});
+const statusToRow = (s: WorkflowStatus) => ({
+  id: s.id, name: s.name, color: s.color, order: s.order, is_final: !!s.isFinal,
+});
+const inspStatusFromRow = (r: any): InspectionStatus => ({
+  id: r.id, name: r.name, color: r.color, isFinal: !!r.is_final,
+});
+const inspStatusToRow = (s: InspectionStatus) => ({
+  id: s.id, name: s.name, color: s.color, is_final: !!s.isFinal,
+});
+const inspectionFromRow = (r: any): WeeklyInspection => ({
+  id: r.id, vehicleId: r.vehicle_id, weekStart: r.week_start, statusId: r.status_id,
+  notes: r.notes || undefined, attachments: r.attachments || [],
+  completedAt: r.completed_at || undefined,
+  updatedAt: r.updated_at || r.created_at,
+});
+const inspectionToRow = (i: WeeklyInspection) => ({
+  id: i.id, vehicle_id: i.vehicleId, week_start: i.weekStart, status_id: i.statusId,
+  notes: i.notes || null, attachments: i.attachments || [],
+  completed_at: i.completedAt || null,
+});
 
 /* ── Row mappers (DB ⇆ app) ── */
 const companyFromRow = (r: any): Company => ({
@@ -365,59 +386,76 @@ async function maybeMigrateLegacy(): Promise<void> {
   })));
   if (logs.length) await supabase.from('activity_logs').insert(logs.map(logToRow));
 
-  // Save device-level config (statuses, dropdowns, schedules, inspections) to new local key.
-  const local: LocalConfig = {
-    statuses: parsed.statuses,
-    dropdowns: parsed.dropdowns,
-    schedules: parsed.schedules,
-    inspections: parsed.inspections,
-    inspectionStatuses: parsed.inspectionStatuses,
-  };
-  localStorage.setItem(LOCAL_KEY, JSON.stringify(local));
   localStorage.setItem(MIGRATION_FLAG, '1');
   // Keep legacy key around as a backup but stop using it.
+}
+
+/** One-time push of legacy localStorage CONFIG (statuses/dropdowns/schedules/inspections) to Supabase. */
+async function maybeMigrateLegacyConfig(): Promise<void> {
+  if (localStorage.getItem(CONFIG_MIGRATION_FLAG)) return;
+
+  // Only migrate if cloud config is empty.
+  const [{ count: stCount }, { count: isCount }, { count: shCount }, { count: wiCount }, { count: cfgCount }] = await Promise.all([
+    supabase.from('workflow_statuses').select('*', { count: 'exact', head: true }),
+    supabase.from('inspection_statuses').select('*', { count: 'exact', head: true }),
+    supabase.from('shifts').select('*', { count: 'exact', head: true }),
+    supabase.from('weekly_inspections').select('*', { count: 'exact', head: true }),
+    supabase.from('app_config').select('*', { count: 'exact', head: true }),
+  ]);
+
+  // Pull source from new local key first, fall back to legacy.
+  let local: any = null;
+  try {
+    const rawLocal = localStorage.getItem(LOCAL_KEY);
+    if (rawLocal) local = JSON.parse(rawLocal);
+  } catch { /* ignore */ }
+  if (!local) {
+    try {
+      const rawLegacy = localStorage.getItem(LEGACY_KEY);
+      if (rawLegacy) local = JSON.parse(rawLegacy);
+    } catch { /* ignore */ }
+  }
+
+  // Statuses
+  if ((stCount ?? 0) === 0) {
+    const statuses: WorkflowStatus[] = local?.statuses?.length ? local.statuses : DEFAULT_STATUSES;
+    await supabase.from('workflow_statuses').insert(statuses.map(statusToRow));
+  }
+  // Inspection statuses
+  if ((isCount ?? 0) === 0) {
+    const istats: InspectionStatus[] = local?.inspectionStatuses?.length ? local.inspectionStatuses : DEFAULT_INSPECTION_STATUSES;
+    await supabase.from('inspection_statuses').insert(istats.map(inspStatusToRow));
+  }
+  // Shifts (from legacy schedules)
+  if ((shCount ?? 0) === 0 && Array.isArray(local?.schedules)) {
+    const rows: any[] = [];
+    for (const sch of local.schedules as AgentSchedule[]) {
+      for (const sh of sch.shifts || []) {
+        rows.push({ id: sh.id, agent_id: sch.agentId, day: sh.day, start_time: sh.start, end_time: sh.end });
+      }
+    }
+    if (rows.length) await supabase.from('shifts').insert(rows);
+  }
+  // Weekly inspections
+  if ((wiCount ?? 0) === 0 && Array.isArray(local?.inspections) && local.inspections.length) {
+    await supabase.from('weekly_inspections').insert((local.inspections as WeeklyInspection[]).map(inspectionToRow));
+  }
+  // Dropdowns config
+  if ((cfgCount ?? 0) === 0) {
+    const dd = local?.dropdowns || {};
+    const rows = DROPDOWN_KEYS.map(k => ({ key: k, value: dd[k] || (initialState.dropdowns as any)[k] }));
+    await supabase.from('app_config').insert(rows);
+  }
+
+  localStorage.setItem(CONFIG_MIGRATION_FLAG, '1');
 }
 
 export function FleetProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [loading, setLoading] = React.useState(true);
-  const localLoadedRef = useRef(false);
-
-  /* Load local-only config (statuses/dropdowns/schedules/inspections). */
-  useEffect(() => {
-    try {
-      const raw = localStorage.getItem(LOCAL_KEY);
-      if (raw) {
-        const parsed: LocalConfig = JSON.parse(raw);
-        dispatch({
-          type: 'LOAD_STATE', payload: {
-            statuses: parsed.statuses || DEFAULT_STATUSES,
-            dropdowns: parsed.dropdowns ? { ...initialState.dropdowns, ...parsed.dropdowns } : initialState.dropdowns,
-            schedules: parsed.schedules || [],
-            inspections: parsed.inspections || [],
-            inspectionStatuses: parsed.inspectionStatuses || DEFAULT_INSPECTION_STATUSES,
-          },
-        });
-      }
-    } catch { /* ignore */ }
-    localLoadedRef.current = true;
-  }, []);
-
-  /* Persist local-only config. */
-  useEffect(() => {
-    if (!localLoadedRef.current) return;
-    const cfg: LocalConfig = {
-      statuses: state.statuses,
-      dropdowns: state.dropdowns,
-      schedules: state.schedules,
-      inspections: state.inspections,
-      inspectionStatuses: state.inspectionStatuses,
-    };
-    localStorage.setItem(LOCAL_KEY, JSON.stringify(cfg));
-  }, [state.statuses, state.dropdowns, state.schedules, state.inspections, state.inspectionStatuses]);
 
   const fetchAll = useCallback(async () => {
-    const [comps, ags, vehs, cs, sts, pays, logs] = await Promise.all([
+    const [comps, ags, vehs, cs, sts, pays, logs, wstats, istats, shifts, insps, cfg] = await Promise.all([
       supabase.from('companies').select('*').order('created_at', { ascending: true }),
       supabase.from('agents').select('*').order('created_at', { ascending: true }),
       supabase.from('vehicles').select('*').order('created_at', { ascending: true }),
@@ -425,6 +463,11 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       supabase.from('service_stops').select('*').order('created_at', { ascending: true }),
       supabase.from('payments').select('*').order('created_at', { ascending: true }),
       supabase.from('activity_logs').select('*').order('created_at', { ascending: false }),
+      supabase.from('workflow_statuses').select('*').order('order', { ascending: true }),
+      supabase.from('inspection_statuses').select('*').order('created_at', { ascending: true }),
+      supabase.from('shifts').select('*').order('created_at', { ascending: true }),
+      supabase.from('weekly_inspections').select('*').order('week_start', { ascending: true }),
+      supabase.from('app_config').select('*'),
     ]);
 
     if (comps.error) logErr('load companies', comps.error);
@@ -434,11 +477,31 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     if (sts.error) logErr('load service_stops', sts.error);
     if (pays.error) logErr('load payments', pays.error);
     if (logs.error) logErr('load activity_logs', logs.error);
+    if (wstats.error) logErr('load workflow_statuses', wstats.error);
+    if (istats.error) logErr('load inspection_statuses', istats.error);
+    if (shifts.error) logErr('load shifts', shifts.error);
+    if (insps.error) logErr('load weekly_inspections', insps.error);
+    if (cfg.error) logErr('load app_config', cfg.error);
 
     const stopsByCase: Record<string, ServiceStop[]> = {};
     (sts.data || []).forEach((r: any) => {
       const s = stopFromRow(r);
       (stopsByCase[s.caseId] ||= []).push(s);
+    });
+
+    // Build schedules from shift rows.
+    const schedMap: Record<string, AgentSchedule> = {};
+    (shifts.data || []).forEach((r: any) => {
+      const sched = (schedMap[r.agent_id] ||= { agentId: r.agent_id, shifts: [] });
+      sched.shifts.push({ id: r.id, day: r.day, start: r.start_time, end: r.end_time });
+    });
+
+    // Build dropdowns from app_config rows.
+    const ddPayload = { ...initialState.dropdowns };
+    (cfg.data || []).forEach((r: any) => {
+      if (DROPDOWN_KEYS.includes(r.key) && Array.isArray(r.value)) {
+        (ddPayload as any)[r.key] = r.value;
+      }
     });
 
     dispatch({ type: 'SET_COMPANIES', payload: (comps.data || []).map(companyFromRow) });
@@ -447,6 +510,20 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     dispatch({ type: 'SET_CASES', payload: (cs.data || []).map((r: any) => caseFromRow(r, stopsByCase[r.id] || [])) });
     dispatch({ type: 'SET_PAYMENTS', payload: (pays.data || []).map(paymentFromRow) });
     dispatch({ type: 'SET_LOGS', payload: (logs.data || []).map(logFromRow) });
+    dispatch({
+      type: 'LOAD_STATE',
+      payload: {
+        statuses: (wstats.data || []).length
+          ? (wstats.data as any[]).map(statusFromRow)
+          : DEFAULT_STATUSES,
+        inspectionStatuses: (istats.data || []).length
+          ? (istats.data as any[]).map(inspStatusFromRow)
+          : DEFAULT_INSPECTION_STATUSES,
+        schedules: Object.values(schedMap),
+        inspections: (insps.data || []).map(inspectionFromRow),
+        dropdowns: ddPayload,
+      },
+    });
   }, []);
 
   /* Initial cloud load + one-time legacy migration. */
@@ -456,6 +533,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       setLoading(true);
       try {
         await maybeMigrateLegacy();
+        await maybeMigrateLegacyConfig();
         if (!cancelled) await fetchAll();
       } catch (e) {
         logErr('initial load', e);
@@ -695,14 +773,74 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       });
     },
 
-    setStatuses: (statuses) => dispatch({ type: 'SET_STATUSES', payload: statuses }),
-    setDropdowns: (dropdowns) => dispatch({ type: 'SET_DROPDOWNS', payload: dropdowns }),
-    addShift: (agentId, shift) => dispatch({ type: 'ADD_SHIFT', payload: { agentId, shift: { ...shift, id: uuid() } } }),
-    updateShift: (agentId, shift) => dispatch({ type: 'UPDATE_SHIFT', payload: { agentId, shift } }),
-    deleteShift: (agentId, shiftId) => dispatch({ type: 'DELETE_SHIFT', payload: { agentId, shiftId } }),
-    upsertInspection: (inspection) => dispatch({ type: 'UPSERT_INSPECTION', payload: inspection }),
-    deleteInspection: (id) => dispatch({ type: 'DELETE_INSPECTION', payload: id }),
-    setInspectionStatuses: (statuses) => dispatch({ type: 'SET_INSPECTION_STATUSES', payload: statuses }),
+    setStatuses: (statuses) => {
+      const prev = state.statuses;
+      dispatch({ type: 'SET_STATUSES', payload: statuses });
+      // Diff-based sync: delete removed, upsert current.
+      const nextIds = new Set(statuses.map(s => s.id));
+      const removed = prev.filter(s => !nextIds.has(s.id)).map(s => s.id);
+      (async () => {
+        if (removed.length) {
+          const { error } = await supabase.from('workflow_statuses').delete().in('id', removed);
+          if (error) logErr('delete workflow_statuses', error);
+        }
+        if (statuses.length) {
+          const { error } = await supabase.from('workflow_statuses').upsert(statuses.map(statusToRow));
+          if (error) logErr('upsert workflow_statuses', error);
+        }
+      })();
+    },
+    setDropdowns: (dropdowns) => {
+      dispatch({ type: 'SET_DROPDOWNS', payload: dropdowns });
+      const rows = DROPDOWN_KEYS.map(k => ({ key: k, value: (dropdowns as any)[k] || [] }));
+      supabase.from('app_config').upsert(rows).then(({ error }: any) => { if (error) logErr('upsert app_config', error); });
+    },
+    addShift: (agentId, shift) => {
+      const newShift: Shift = { ...shift, id: uuid() };
+      dispatch({ type: 'ADD_SHIFT', payload: { agentId, shift: newShift } });
+      supabase.from('shifts').insert({
+        id: newShift.id, agent_id: agentId, day: newShift.day, start_time: newShift.start, end_time: newShift.end,
+      }).then(({ error }: any) => { if (error) logErr('insert shift', error); });
+    },
+    updateShift: (agentId, shift) => {
+      dispatch({ type: 'UPDATE_SHIFT', payload: { agentId, shift } });
+      supabase.from('shifts').update({
+        day: shift.day, start_time: shift.start, end_time: shift.end,
+      }).eq('id', shift.id).then(({ error }: any) => { if (error) logErr('update shift', error); });
+    },
+    deleteShift: (agentId, shiftId) => {
+      dispatch({ type: 'DELETE_SHIFT', payload: { agentId, shiftId } });
+      supabase.from('shifts').delete().eq('id', shiftId).then(({ error }: any) => { if (error) logErr('delete shift', error); });
+    },
+    upsertInspection: (inspection) => {
+      const next: WeeklyInspection = { ...inspection, updatedAt: new Date().toISOString() };
+      dispatch({ type: 'UPSERT_INSPECTION', payload: next });
+      supabase.from('weekly_inspections').upsert(inspectionToRow(next), { onConflict: 'id' })
+        .then(({ error }: any) => { if (error) logErr('upsert weekly_inspection', error); });
+    },
+    deleteInspection: (id) => {
+      const insp = state.inspections.find(i => i.id === id);
+      const paths = collectPaths(insp?.attachments);
+      dispatch({ type: 'DELETE_INSPECTION', payload: id });
+      supabase.from('weekly_inspections').delete().eq('id', id).then(({ error }: any) => { if (error) logErr('delete weekly_inspection', error); });
+      cleanupStorage(paths);
+    },
+    setInspectionStatuses: (statuses) => {
+      const prev = state.inspectionStatuses;
+      dispatch({ type: 'SET_INSPECTION_STATUSES', payload: statuses });
+      const nextIds = new Set(statuses.map(s => s.id));
+      const removed = prev.filter(s => !nextIds.has(s.id)).map(s => s.id);
+      (async () => {
+        if (removed.length) {
+          const { error } = await supabase.from('inspection_statuses').delete().in('id', removed);
+          if (error) logErr('delete inspection_statuses', error);
+        }
+        if (statuses.length) {
+          const { error } = await supabase.from('inspection_statuses').upsert(statuses.map(inspStatusToRow));
+          if (error) logErr('upsert inspection_statuses', error);
+        }
+      })();
+    },
   };
 
   if (loading) {
