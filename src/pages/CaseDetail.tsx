@@ -386,35 +386,12 @@ export default function CaseDetail() {
       return next;
     });
     const ids = optimistic.map(o => o.id);
-    const logId = uuidv4();
-    const nowIso = new Date().toISOString();
-    const logRow = {
-      id: logId,
-      case_id: caseData.id,
-      type: 'attachment' as const,
-      message: optimistic.length === 1 ? `Attachment "${optimistic[0].name}" added` : `${optimistic.length} attachments added`,
-      attachment_id: ids[0],
-      attachment_ids: ids,
-      caption: cap || null,
-      created_at: nowIso,
-    };
-    // Optimistic local log so the bubble appears instantly.
-    // (FleetContext reducer prepends; useFleet().updateLog isn't strictly needed.)
-    // We insert directly to DB; next refetch will reconcile.
-    supabase.from('activity_logs').insert(logRow).then(({ error }) => {
-      if (error) console.error('insert activity_log group', error);
-    });
-    // Also push into local state for instant render.
-    updateLog({
-      id: logId,
-      caseId: caseData.id,
-      type: 'attachment',
-      message: logRow.message,
-      attachmentId: ids[0],
-      attachmentIds: ids,
-      caption: cap || undefined,
-      createdAt: nowIso,
-    } as ActivityLogEntry);
+    // Create ONE grouped activity log via context (handles local + DB insert).
+    addAttachmentGroup(
+      caseData.id,
+      optimistic.map(o => ({ id: o.id, name: o.name, url: o.url, type: o.type, mimeType: o.mimeType } as any)),
+      cap,
+    );
 
     // 3) Upload + insert one attachment row per file in parallel.
     await Promise.all(optimistic.map(async (o) => {
