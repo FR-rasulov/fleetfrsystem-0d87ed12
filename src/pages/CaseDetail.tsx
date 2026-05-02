@@ -907,12 +907,13 @@ export default function CaseDetail() {
                     : (log.attachmentId ? [log.attachmentId] : []);
                   const atts: BubbleAttachment[] = ids
                     .map(aid => {
-                      const a = caseData.attachments.find(x => x.id === aid);
+                      const a = allAttachments.find(x => x.id === aid);
                       if (!a) return null;
-                      const pending = pendingMap[a.id];
-                      return { id: a.id, url: a.url, name: a.name, mimeType: a.mimeType, status: pending?.status } as BubbleAttachment;
+                      return { id: a.id, url: a.url, name: a.name, mimeType: a.mimeType, status: a.status } as BubbleAttachment;
                     })
                     .filter((x: BubbleAttachment | null): x is BubbleAttachment => x !== null);
+                  // Skip empty bubbles: attachment log with ids but none resolved (loading/race).
+                  if (log.type === 'attachment' && ids.length > 0 && atts.length === 0 && !log.caption) return null;
                   const replyTo = log.replyToId ? logs.find(l => l.id === log.replyToId) : null;
                   return (
                     <MessageBubble
