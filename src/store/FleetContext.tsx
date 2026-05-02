@@ -773,14 +773,74 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       });
     },
 
-    setStatuses: (statuses) => dispatch({ type: 'SET_STATUSES', payload: statuses }),
-    setDropdowns: (dropdowns) => dispatch({ type: 'SET_DROPDOWNS', payload: dropdowns }),
-    addShift: (agentId, shift) => dispatch({ type: 'ADD_SHIFT', payload: { agentId, shift: { ...shift, id: uuid() } } }),
-    updateShift: (agentId, shift) => dispatch({ type: 'UPDATE_SHIFT', payload: { agentId, shift } }),
-    deleteShift: (agentId, shiftId) => dispatch({ type: 'DELETE_SHIFT', payload: { agentId, shiftId } }),
-    upsertInspection: (inspection) => dispatch({ type: 'UPSERT_INSPECTION', payload: inspection }),
-    deleteInspection: (id) => dispatch({ type: 'DELETE_INSPECTION', payload: id }),
-    setInspectionStatuses: (statuses) => dispatch({ type: 'SET_INSPECTION_STATUSES', payload: statuses }),
+    setStatuses: (statuses) => {
+      const prev = state.statuses;
+      dispatch({ type: 'SET_STATUSES', payload: statuses });
+      // Diff-based sync: delete removed, upsert current.
+      const nextIds = new Set(statuses.map(s => s.id));
+      const removed = prev.filter(s => !nextIds.has(s.id)).map(s => s.id);
+      (async () => {
+        if (removed.length) {
+          const { error } = await supabase.from('workflow_statuses').delete().in('id', removed);
+          if (error) logErr('delete workflow_statuses', error);
+        }
+        if (statuses.length) {
+          const { error } = await supabase.from('workflow_statuses').upsert(statuses.map(statusToRow));
+          if (error) logErr('upsert workflow_statuses', error);
+        }
+      })();
+    },
+    setDropdowns: (dropdowns) => {
+      dispatch({ type: 'SET_DROPDOWNS', payload: dropdowns });
+      const rows = DROPDOWN_KEYS.map(k => ({ key: k, value: (dropdowns as any)[k] || [] }));
+      supabase.from('app_config').upsert(rows).then(({ error }: any) => { if (error) logErr('upsert app_config', error); });
+    },
+    addShift: (agentId, shift) => {
+      const newShift: Shift = { ...shift, id: uuid() };
+      dispatch({ type: 'ADD_SHIFT', payload: { agentId, shift: newShift } });
+      supabase.from('shifts').insert({
+        id: newShift.id, agent_id: agentId, day: newShift.day, start_time: newShift.start, end_time: newShift.end,
+      }).then(({ error }: any) => { if (error) logErr('insert shift', error); });
+    },
+    updateShift: (agentId, shift) => {
+      dispatch({ type: 'UPDATE_SHIFT', payload: { agentId, shift } });
+      supabase.from('shifts').update({
+        day: shift.day, start_time: shift.start, end_time: shift.end,
+      }).eq('id', shift.id).then(({ error }: any) => { if (error) logErr('update shift', error); });
+    },
+    deleteShift: (agentId, shiftId) => {
+      dispatch({ type: 'DELETE_SHIFT', payload: { agentId, shiftId } });
+      supabase.from('shifts').delete().eq('id', shiftId).then(({ error }: any) => { if (error) logErr('delete shift', error); });
+    },
+    upsertInspection: (inspection) => {
+      const next: WeeklyInspection = { ...inspection, updatedAt: new Date().toISOString() };
+      dispatch({ type: 'UPSERT_INSPECTION', payload: next });
+      supabase.from('weekly_inspections').upsert(inspectionToRow(next), { onConflict: 'id' })
+        .then(({ error }: any) => { if (error) logErr('upsert weekly_inspection', error); });
+    },
+    deleteInspection: (id) => {
+      const insp = state.inspections.find(i => i.id === id);
+      const paths = collectPaths(insp?.attachments);
+      dispatch({ type: 'DELETE_INSPECTION', payload: id });
+      supabase.from('weekly_inspections').delete().eq('id', id).then(({ error }: any) => { if (error) logErr('delete weekly_inspection', error); });
+      cleanupStorage(paths);
+    },
+    setInspectionStatuses: (statuses) => {
+      const prev = state.inspectionStatuses;
+      dispatch({ type: 'SET_INSPECTION_STATUSES', payload: statuses });
+      const nextIds = new Set(statuses.map(s => s.id));
+      const removed = prev.filter(s => !nextIds.has(s.id)).map(s => s.id);
+      (async () => {
+        if (removed.length) {
+          const { error } = await supabase.from('inspection_statuses').delete().in('id', removed);
+          if (error) logErr('delete inspection_statuses', error);
+        }
+        if (statuses.length) {
+          const { error } = await supabase.from('inspection_statuses').upsert(statuses.map(inspStatusToRow));
+          if (error) logErr('upsert inspection_statuses', error);
+        }
+      })();
+    },
   };
 
   if (loading) {
