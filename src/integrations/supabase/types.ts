@@ -88,6 +88,24 @@ export type Database = {
         }
         Relationships: []
       }
+      app_config: {
+        Row: {
+          key: string
+          updated_at: string
+          value: Json
+        }
+        Insert: {
+          key: string
+          updated_at?: string
+          value?: Json
+        }
+        Update: {
+          key?: string
+          updated_at?: string
+          value?: Json
+        }
+        Relationships: []
+      }
       attachments: {
         Row: {
           created_at: string
@@ -241,6 +259,30 @@ export type Database = {
         }
         Relationships: []
       }
+      inspection_statuses: {
+        Row: {
+          color: string
+          created_at: string
+          id: string
+          is_final: boolean
+          name: string
+        }
+        Insert: {
+          color?: string
+          created_at?: string
+          id: string
+          is_final?: boolean
+          name: string
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          id?: string
+          is_final?: boolean
+          name?: string
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
           amount: number
@@ -307,6 +349,41 @@ export type Database = {
             columns: ["case_id"]
             isOneToOne: false
             referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shifts: {
+        Row: {
+          agent_id: string
+          created_at: string
+          day: string
+          end_time: string
+          id: string
+          start_time: string
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          day: string
+          end_time: string
+          id?: string
+          start_time: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          day?: string
+          end_time?: string
+          id?: string
+          start_time?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shifts_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "agents"
             referencedColumns: ["id"]
           },
         ]
@@ -396,6 +473,77 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      weekly_inspections: {
+        Row: {
+          attachments: Json
+          completed_at: string | null
+          created_at: string
+          id: string
+          notes: string | null
+          status_id: string
+          updated_at: string
+          vehicle_id: string
+          week_start: string
+        }
+        Insert: {
+          attachments?: Json
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          status_id: string
+          updated_at?: string
+          vehicle_id: string
+          week_start: string
+        }
+        Update: {
+          attachments?: Json
+          completed_at?: string | null
+          created_at?: string
+          id?: string
+          notes?: string | null
+          status_id?: string
+          updated_at?: string
+          vehicle_id?: string
+          week_start?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "weekly_inspections_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      workflow_statuses: {
+        Row: {
+          color: string
+          created_at: string
+          id: string
+          is_final: boolean
+          name: string
+          order: number
+        }
+        Insert: {
+          color?: string
+          created_at?: string
+          id: string
+          is_final?: boolean
+          name: string
+          order?: number
+        }
+        Update: {
+          color?: string
+          created_at?: string
+          id?: string
+          is_final?: boolean
+          name?: string
+          order?: number
+        }
+        Relationships: []
       }
     }
     Views: {
