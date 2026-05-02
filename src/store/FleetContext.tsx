@@ -172,18 +172,39 @@ function reducer(state: State, action: Action): State {
   }
 }
 
-// localStorage holds only device-level config (statuses, dropdowns, schedules, inspections, inspectionStatuses).
+// All data lives in Supabase. localStorage is only used to detect/migrate legacy data once.
 const LOCAL_KEY = 'fleet-mgmt-local';
 const LEGACY_KEY = 'fleet-mgmt-state';
 const MIGRATION_FLAG = 'fleet-mgmt-cloud-migrated-v1';
+const CONFIG_MIGRATION_FLAG = 'fleet-mgmt-cloud-config-migrated-v1';
 
-interface LocalConfig {
-  statuses?: WorkflowStatus[];
-  dropdowns?: DynamicDropdowns;
-  schedules?: AgentSchedule[];
-  inspections?: WeeklyInspection[];
-  inspectionStatuses?: InspectionStatus[];
-}
+const DROPDOWN_KEYS = ['paymentMethods', 'categories', 'responsibleParties', 'vehicleStatuses', 'leaseProviders'] as const;
+type DropdownKey = typeof DROPDOWN_KEYS[number];
+
+/* ── Config row mappers ── */
+const statusFromRow = (r: any): WorkflowStatus => ({
+  id: r.id, name: r.name, color: r.color, order: r.order, isFinal: !!r.is_final,
+});
+const statusToRow = (s: WorkflowStatus) => ({
+  id: s.id, name: s.name, color: s.color, order: s.order, is_final: !!s.isFinal,
+});
+const inspStatusFromRow = (r: any): InspectionStatus => ({
+  id: r.id, name: r.name, color: r.color, isFinal: !!r.is_final,
+});
+const inspStatusToRow = (s: InspectionStatus) => ({
+  id: s.id, name: s.name, color: s.color, is_final: !!s.isFinal,
+});
+const inspectionFromRow = (r: any): WeeklyInspection => ({
+  id: r.id, vehicleId: r.vehicle_id, weekStart: r.week_start, statusId: r.status_id,
+  notes: r.notes || undefined, attachments: r.attachments || [],
+  completedAt: r.completed_at || undefined,
+  updatedAt: r.updated_at || r.created_at,
+});
+const inspectionToRow = (i: WeeklyInspection) => ({
+  id: i.id, vehicle_id: i.vehicleId, week_start: i.weekStart, status_id: i.statusId,
+  notes: i.notes || null, attachments: i.attachments || [],
+  completed_at: i.completedAt || null,
+});
 
 /* ── Row mappers (DB ⇆ app) ── */
 const companyFromRow = (r: any): Company => ({
