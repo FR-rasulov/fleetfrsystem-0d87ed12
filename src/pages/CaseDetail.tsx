@@ -193,8 +193,7 @@ export default function CaseDetail() {
   const [caption, setCaption] = useState('');
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; startIndex: number } | null>(null);
-  /** Per-attachment-id ephemeral state: object-URL preview + status while uploading. */
-  const [pendingMap, setPendingMap] = useState<Record<string, { url: string; status: 'uploading' | 'error' }>>({});
+  /** (legacy) unused — uploads now go through optimisticAtts merged into allAttachments. */
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
