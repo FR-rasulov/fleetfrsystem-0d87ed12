@@ -295,16 +295,14 @@ export default function CaseDetail() {
   // Every image/video attached to this case, in display order — used by the
   // gallery lightbox so prev/next navigates across all media.
   const galleryItems = useMemo(() => {
-    return caseData
-      ? caseData.attachments
-          .map(a => {
-            const kind = getFileType({ url: a.url, name: a.name, mimeType: a.mimeType });
-            if (kind !== 'image' && kind !== 'video') return null;
-            return { id: a.id, url: a.url, name: a.name, type: kind as 'image' | 'video' };
-          })
-          .filter((x): x is { id: string; url: string; name: string; type: 'image' | 'video' } => !!x)
-      : [];
-  }, [caseData?.attachments]);
+    return allAttachments
+      .map(a => {
+        const kind = getFileType({ url: a.url, name: a.name, mimeType: a.mimeType });
+        if (kind !== 'image' && kind !== 'video') return null;
+        return { id: a.id, url: a.url, name: a.name, type: kind as 'image' | 'video' };
+      })
+      .filter((x): x is { id: string; url: string; name: string; type: 'image' | 'video' } => !!x);
+  }, [allAttachments]);
 
   const updateField = (field: string, value: string | undefined) => {
     updateCase({ ...caseData, [field]: value });
