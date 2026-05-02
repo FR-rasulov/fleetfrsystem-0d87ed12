@@ -173,7 +173,7 @@ function MetaBubble({ log, searchQuery }: { log: ActivityLogEntry; searchQuery: 
 export default function CaseDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addServiceStop, updateLog, deleteLog, togglePinLog, deleteCase } = useFleet();
+  const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachmentGroup, addServiceStop, updateLog, deleteLog, togglePinLog, deleteCase } = useFleet();
   const [showDeleteCase, setShowDeleteCase] = useState(false);
   const [note, setNote] = useState('');
   const [replyToId, setReplyToId] = useState<string | null>(null);
