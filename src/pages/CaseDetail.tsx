@@ -900,6 +900,8 @@ export default function CaseDetail() {
               )}
             </div>
 
+            <div className="flex-1" />
+
             {/* Mini composer for paste/drag/file-picker — files are NOT sent until user confirms */}
             {pendingFiles.length > 0 && (
               <div className="px-3 py-2 border-t border-border bg-accent/20">
