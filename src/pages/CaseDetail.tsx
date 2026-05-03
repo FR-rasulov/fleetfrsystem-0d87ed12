@@ -601,7 +601,7 @@ export default function CaseDetail() {
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Left: Info + Payments + Service Stops + Attachments */}
         <div className="lg:col-span-1 space-y-4">
           <div className="surface-1 rounded-lg border border-border p-4">
@@ -804,9 +804,9 @@ export default function CaseDetail() {
         </div>
 
         {/* Right: Timeline */}
-        <div className="lg:col-span-2 h-full">
+        <div className="lg:col-span-2">
           <div
-            className={`surface-1 rounded-lg border flex flex-col h-full min-h-[500px] relative transition-[border-color,height] duration-200 ease-out ${isDragging ? 'border-primary border-2' : 'border-border'}`}
+            className={`surface-1 rounded-lg border flex flex-col min-h-[500px] relative transition-all duration-200 ease-out ${isDragging ? 'border-primary border-2' : 'border-border'}`}
             onDrop={handleDrop}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
@@ -852,7 +852,7 @@ export default function CaseDetail() {
             )}
 
             {/* Messages */}
-            <div ref={timelineRef} className="flex-1 overflow-y-auto px-2 py-3 space-y-0.5">
+            <div ref={timelineRef} className="overflow-y-auto max-h-[600px] px-2 py-3 space-y-0.5">
               {filteredLogs.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8">
                   {searchQuery ? 'No matches found' : 'No activity yet'}
@@ -899,6 +899,8 @@ export default function CaseDetail() {
                 })
               )}
             </div>
+
+            <div className="flex-1" />
 
             {/* Mini composer for paste/drag/file-picker — files are NOT sent until user confirms */}
             {pendingFiles.length > 0 && (
