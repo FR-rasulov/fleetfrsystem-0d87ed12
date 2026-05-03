@@ -790,52 +790,15 @@ export default function CaseDetail() {
             {allAttachments.length === 0 ? (
               <p className="text-xs text-muted-foreground">No attachments</p>
             ) : (
-              <div className="grid grid-cols-2 gap-2">
-                {allAttachments.map(att => {
-                  const kind = getFileType({ url: att.url, name: att.name, mimeType: att.mimeType });
-                  const isUploading = att.status === 'uploading';
-                  const handleClick = () => {
-                    if (isUploading) return;
-                    if (kind === 'image' || kind === 'video') {
-                      const idx = galleryItems.findIndex(g => g.id === att.id);
-                      setLightbox({ items: galleryItems.map(g => ({ url: g.url, type: g.type, name: g.name })), startIndex: Math.max(0, idx) });
-                    }
-                    else if (kind === 'pdf') openInNewTab(att.url, att.name);
-                    else triggerDownload(att.url, att.name);
-                  };
-                  return (
-                    <div key={att.id} className="rounded border border-border overflow-hidden relative group cursor-pointer" onClick={handleClick}>
-                      {kind === 'image' ? (
-                        <img src={att.url} alt={att.name} loading="lazy" className={`w-full h-20 object-cover ${isUploading ? 'opacity-60' : ''}`} onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
-                      ) : kind === 'video' ? (
-                        <video src={att.url} preload="metadata" className={`w-full h-20 object-cover ${isUploading ? 'opacity-60' : ''}`} />
-                      ) : kind === 'pdf' ? (
-                        <div className="w-full h-20 flex items-center justify-center bg-destructive/5">
-                          <FileType2 className="h-6 w-6 text-destructive/80" />
-                        </div>
-                      ) : (
-                        <div className="w-full h-20 flex items-center justify-center bg-muted/30">
-                          <FileTextIcon className="h-6 w-6 text-muted-foreground" />
-                        </div>
-                      )}
-                      {isUploading && (
-                        <div className="absolute inset-0 flex items-center justify-center bg-background/40">
-                          <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                        </div>
-                      )}
-                      {!isUploading && (
-                        <button
-                          onClick={e => { e.stopPropagation(); removeAttachment(att.id).catch(() => {}); }}
-                          className="absolute top-1 right-1 bg-background/80 rounded p-0.5 opacity-0 group-hover:opacity-100 transition-opacity text-destructive"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      )}
-                      <p className="text-[10px] text-muted-foreground truncate px-1.5 py-1">{att.name}</p>
-                    </div>
-                  );
-                })}
-              </div>
+              <AttachmentsBrowser
+                panelId="attachments-panel"
+                attachments={allAttachments.map(a => ({ id: a.id, url: a.url, name: a.name, mimeType: a.mimeType, status: a.status }))}
+                onOpenMedia={(attId) => {
+                  const idx = galleryItems.findIndex(g => g.id === attId);
+                  setLightbox({ items: galleryItems.map(g => ({ url: g.url, type: g.type, name: g.name })), startIndex: Math.max(0, idx) });
+                }}
+                onRemove={(attId) => { removeAttachment(attId).catch(() => {}); }}
+              />
             )}
           </div>
         </div>
