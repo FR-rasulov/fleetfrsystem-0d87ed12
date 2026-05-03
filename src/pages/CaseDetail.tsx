@@ -601,7 +601,7 @@ export default function CaseDetail() {
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
         {/* Left: Info + Payments + Service Stops + Attachments */}
         <div className="lg:col-span-1 space-y-4">
           <div className="surface-1 rounded-lg border border-border p-4">
