@@ -125,7 +125,7 @@ export function MessageBubble({
     }
   };
 
-  const cols = attachments.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
+  
 
   // First attachment used for primary menu actions (Open / Copy image / Download).
   const firstAtt = attachments[0];
