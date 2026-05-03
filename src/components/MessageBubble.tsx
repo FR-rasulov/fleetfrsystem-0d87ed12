@@ -183,63 +183,76 @@ export function MessageBubble({
             </div>
           )}
 
-          {/* Attachments grid (above caption — Telegram style) */}
-          {hasMedia && (
-            <div className={`grid ${cols} gap-1.5 ${(text || editing) ? 'mb-2' : ''}`}>
-              {attachments.map(a => {
-                const kind = getFileType({ url: a.url, name: a.name, mimeType: a.mimeType });
-                const isUploading = a.status === 'uploading';
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    disabled={isUploading}
-                    onClick={() => handleAttClick(a)}
-                    className="relative rounded-lg overflow-hidden border border-border bg-card text-left hover:border-primary/40 transition-colors disabled:cursor-not-allowed"
-                  >
-                    {kind === 'image' ? (
-                      <img
-                        src={a.url}
-                        alt={a.name}
-                        loading="lazy"
-                        className={`w-full h-32 object-cover ${isUploading ? 'opacity-60' : ''}`}
-                        onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
-                      />
-                    ) : kind === 'video' ? (
-                      <video src={a.url} preload="metadata" className={`w-full h-32 object-cover ${isUploading ? 'opacity-60' : ''}`} />
-                    ) : kind === 'pdf' ? (
-                      <div className="flex items-center gap-2 p-3 bg-destructive/5 h-full min-h-[64px]">
-                        <FileType2 className="h-7 w-7 text-destructive/80 shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium truncate">{a.name}</p>
-                          <p className="text-[10px] text-muted-foreground">PDF · open</p>
+          {/* Attachments grid (above caption — Telegram style). Preview max 2; "+N more" overlay opens viewer. */}
+          {hasMedia && (() => {
+            const MAX = 2;
+            const visible = attachments.slice(0, MAX);
+            const extra = attachments.length - visible.length;
+            const visCols = visible.length === 1 ? 'grid-cols-1' : 'grid-cols-2';
+            return (
+              <div className={`grid ${visCols} gap-1.5 ${(text || editing) ? 'mb-2' : ''}`}>
+                {visible.map((a, i) => {
+                  const kind = getFileType({ url: a.url, name: a.name, mimeType: a.mimeType });
+                  const isUploading = a.status === 'uploading';
+                  const showMoreOverlay = extra > 0 && i === visible.length - 1;
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      disabled={isUploading}
+                      onClick={() => handleAttClick(a)}
+                      className="relative rounded-lg overflow-hidden border border-border bg-card text-left hover:border-primary/40 transition-colors disabled:cursor-not-allowed"
+                    >
+                      {kind === 'image' ? (
+                        <img
+                          src={a.url}
+                          alt={a.name}
+                          loading="lazy"
+                          decoding="async"
+                          className={`w-full h-32 object-cover ${isUploading ? 'opacity-60' : ''}`}
+                          onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
+                        />
+                      ) : kind === 'video' ? (
+                        <video src={a.url} preload="metadata" className={`w-full h-32 object-cover ${isUploading ? 'opacity-60' : ''}`} />
+                      ) : kind === 'pdf' ? (
+                        <div className="flex items-center gap-2 p-3 bg-destructive/5 h-full min-h-[64px]">
+                          <FileType2 className="h-7 w-7 text-destructive/80 shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium truncate">{a.name}</p>
+                            <p className="text-[10px] text-muted-foreground">PDF · open</p>
+                          </div>
                         </div>
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2 p-3 bg-muted/30 h-full min-h-[64px]">
-                        <FileTextIcon className="h-7 w-7 text-muted-foreground shrink-0" />
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium truncate">{a.name}</p>
-                          <p className="text-[10px] text-muted-foreground">File · download</p>
+                      ) : (
+                        <div className="flex items-center gap-2 p-3 bg-muted/30 h-full min-h-[64px]">
+                          <FileTextIcon className="h-7 w-7 text-muted-foreground shrink-0" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium truncate">{a.name}</p>
+                            <p className="text-[10px] text-muted-foreground">File · download</p>
+                          </div>
                         </div>
-                      </div>
-                    )}
-                    {isUploading && (
-                      <div className="absolute inset-0 flex items-center justify-center bg-background/40">
-                        <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                      </div>
-                    )}
-                    {a.status === 'error' && (
-                      <div className="absolute inset-0 flex flex-col items-center justify-center bg-destructive/20 gap-1">
-                        <AlertTriangle className="h-4 w-4 text-destructive" />
-                        <span className="text-[10px] text-destructive">Upload failed</span>
-                      </div>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+                      )}
+                      {isUploading && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-background/40">
+                          <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                        </div>
+                      )}
+                      {a.status === 'error' && (
+                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-destructive/20 gap-1">
+                          <AlertTriangle className="h-4 w-4 text-destructive" />
+                          <span className="text-[10px] text-destructive">Upload failed</span>
+                        </div>
+                      )}
+                      {showMoreOverlay && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-background/70 backdrop-blur-sm">
+                          <span className="text-lg font-semibold text-foreground">+{extra}</span>
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
 
           {/* Caption (below attachments — Telegram style). Click to edit inline. */}
           {(text || editing) && (
