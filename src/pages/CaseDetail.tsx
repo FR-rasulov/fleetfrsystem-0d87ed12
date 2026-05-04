@@ -524,7 +524,7 @@ export default function CaseDetail() {
     : parties;
 
   return (
-    <div className="max-w-6xl mx-auto animate-fade-in flex flex-col h-[calc(100vh-80px)]">
+    <div className="max-w-6xl mx-auto animate-fade-in">
       {lightbox && <LightboxGallery items={lightbox.items} startIndex={lightbox.startIndex} onClose={() => setLightbox(null)} />}
 
       <div className="flex items-center justify-between mb-4">
@@ -804,9 +804,9 @@ export default function CaseDetail() {
         </div>
 
         {/* Right: Timeline */}
-        <div className="lg:col-span-2 flex flex-col min-h-0">
+        <div className="lg:col-span-2 flex transition-all duration-300 ease-in-out">
           <div
-            className={`surface-1 rounded-lg border flex flex-col flex-1 min-h-0 relative transition-all duration-200 ease-out ${isDragging ? 'border-primary border-2' : 'border-border'}`}
+            className={`surface-1 rounded-lg border flex flex-col w-full relative ${isDragging ? 'border-primary border-2' : 'border-border'}`}
             onDrop={handleDrop}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
@@ -852,7 +852,7 @@ export default function CaseDetail() {
             )}
 
             {/* Messages */}
-            <div ref={timelineRef} className="flex-1 min-h-0 overflow-y-auto px-2 py-3 space-y-0.5">
+            <div ref={timelineRef} className="flex-1 min-h-[200px] max-h-[600px] overflow-y-auto px-2 py-3 space-y-0.5">
               {filteredLogs.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8">
                   {searchQuery ? 'No matches found' : 'No activity yet'}
