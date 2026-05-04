@@ -601,9 +601,9 @@ export default function CaseDetail() {
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1 min-h-0">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
         {/* Left: Info + Payments + Service Stops + Attachments */}
-        <div className="lg:col-span-1 flex flex-col gap-4 overflow-y-auto pr-2 transition-all duration-200 ease-out">
+        <div className="lg:col-span-1 flex flex-col gap-4 transition-all duration-300 ease-in-out">
           <div className="surface-1 rounded-lg border border-border p-4">
             <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Details</h3>
             <div className="space-y-2.5">
