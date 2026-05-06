@@ -852,7 +852,7 @@ export default function CaseDetail() {
             )}
 
             {/* Messages */}
-            <div ref={timelineRef} className="flex-1 min-h-[200px] max-h-[600px] overflow-y-auto px-2 py-3 space-y-0.5">
+            <div ref={timelineRef} className="flex-1 min-h-0 overflow-y-auto px-2 py-3 space-y-0.5 scroll-smooth">
               {filteredLogs.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8">
                   {searchQuery ? 'No matches found' : 'No activity yet'}
