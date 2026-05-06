@@ -804,9 +804,9 @@ export default function CaseDetail() {
         </div>
 
         {/* Right: Timeline */}
-        <div className="lg:col-span-2 flex transition-all duration-300 ease-in-out">
+        <div className="lg:col-span-2 flex lg:sticky lg:top-4 transition-all duration-200 ease-out h-[750px]">
           <div
-            className={`surface-1 rounded-lg border flex flex-col w-full relative ${isDragging ? 'border-primary border-2' : 'border-border'}`}
+            className={`surface-1 rounded-lg border flex flex-col w-full h-full relative ${isDragging ? 'border-primary border-2' : 'border-border'}`}
             onDrop={handleDrop}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
