@@ -790,15 +790,17 @@ export default function CaseDetail() {
             {allAttachments.length === 0 ? (
               <p className="text-xs text-muted-foreground">No attachments</p>
             ) : (
-              <AttachmentsBrowser
-                panelId="attachments-panel"
-                attachments={allAttachments.map(a => ({ id: a.id, url: a.url, name: a.name, mimeType: a.mimeType, status: a.status }))}
-                onOpenMedia={(attId) => {
-                  const idx = galleryItems.findIndex(g => g.id === attId);
-                  setLightbox({ items: galleryItems.map(g => ({ url: g.url, type: g.type, name: g.name })), startIndex: Math.max(0, idx) });
-                }}
-                onRemove={(attId) => { removeAttachment(attId).catch(() => {}); }}
-              />
+              <div className="max-h-[400px] overflow-y-auto pr-1 transition-all duration-200 ease-out">
+                <AttachmentsBrowser
+                  panelId="attachments-panel"
+                  attachments={allAttachments.map(a => ({ id: a.id, url: a.url, name: a.name, mimeType: a.mimeType, status: a.status }))}
+                  onOpenMedia={(attId) => {
+                    const idx = galleryItems.findIndex(g => g.id === attId);
+                    setLightbox({ items: galleryItems.map(g => ({ url: g.url, type: g.type, name: g.name })), startIndex: Math.max(0, idx) });
+                  }}
+                  onRemove={(attId) => { removeAttachment(attId).catch(() => {}); }}
+                />
+              </div>
             )}
           </div>
         </div>
