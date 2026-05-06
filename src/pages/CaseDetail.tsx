@@ -601,9 +601,9 @@ export default function CaseDetail() {
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Left: Info + Payments + Service Stops + Attachments */}
-        <div className="lg:col-span-1 flex flex-col gap-4 transition-all duration-300 ease-in-out">
+        <div className="lg:col-span-1 flex flex-col gap-4 transition-all duration-200 ease-out">
           <div className="surface-1 rounded-lg border border-border p-4">
             <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Details</h3>
             <div className="space-y-2.5">
@@ -790,23 +790,25 @@ export default function CaseDetail() {
             {allAttachments.length === 0 ? (
               <p className="text-xs text-muted-foreground">No attachments</p>
             ) : (
-              <AttachmentsBrowser
-                panelId="attachments-panel"
-                attachments={allAttachments.map(a => ({ id: a.id, url: a.url, name: a.name, mimeType: a.mimeType, status: a.status }))}
-                onOpenMedia={(attId) => {
-                  const idx = galleryItems.findIndex(g => g.id === attId);
-                  setLightbox({ items: galleryItems.map(g => ({ url: g.url, type: g.type, name: g.name })), startIndex: Math.max(0, idx) });
-                }}
-                onRemove={(attId) => { removeAttachment(attId).catch(() => {}); }}
-              />
+              <div className="max-h-[400px] overflow-y-auto pr-1 transition-all duration-200 ease-out">
+                <AttachmentsBrowser
+                  panelId="attachments-panel"
+                  attachments={allAttachments.map(a => ({ id: a.id, url: a.url, name: a.name, mimeType: a.mimeType, status: a.status }))}
+                  onOpenMedia={(attId) => {
+                    const idx = galleryItems.findIndex(g => g.id === attId);
+                    setLightbox({ items: galleryItems.map(g => ({ url: g.url, type: g.type, name: g.name })), startIndex: Math.max(0, idx) });
+                  }}
+                  onRemove={(attId) => { removeAttachment(attId).catch(() => {}); }}
+                />
+              </div>
             )}
           </div>
         </div>
 
         {/* Right: Timeline */}
-        <div className="lg:col-span-2 flex transition-all duration-300 ease-in-out">
+        <div className="lg:col-span-2 flex lg:sticky lg:top-4 transition-all duration-200 ease-out h-[750px]">
           <div
-            className={`surface-1 rounded-lg border flex flex-col w-full relative ${isDragging ? 'border-primary border-2' : 'border-border'}`}
+            className={`surface-1 rounded-lg border flex flex-col w-full h-full relative ${isDragging ? 'border-primary border-2' : 'border-border'}`}
             onDrop={handleDrop}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
@@ -852,7 +854,7 @@ export default function CaseDetail() {
             )}
 
             {/* Messages */}
-            <div ref={timelineRef} className="flex-1 min-h-[200px] max-h-[600px] overflow-y-auto px-2 py-3 space-y-0.5">
+            <div ref={timelineRef} className="flex-1 min-h-0 overflow-y-auto px-2 py-3 space-y-0.5 scroll-smooth">
               {filteredLogs.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8">
                   {searchQuery ? 'No matches found' : 'No activity yet'}
