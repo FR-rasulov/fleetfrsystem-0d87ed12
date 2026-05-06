@@ -166,9 +166,40 @@ function MetaBubble({ log, searchQuery }: { log: ActivityLogEntry; searchQuery: 
     </div>
   );
 }
+/* ── Attachments expandable container with "Show all" overflow toggle ── */
+function AttachmentsExpandable({ children }: { children: React.ReactNode }) {
+  const [expanded, setExpanded] = useState(false);
+  const innerRef = useRef<HTMLDivElement>(null);
+  const [overflows, setOverflows] = useState(false);
 
+  useEffect(() => {
+    const el = innerRef.current;
+    if (!el) return;
+    const check = () => setOverflows(el.scrollHeight > 400);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
-
+  return (
+    <div className="transition-all duration-200 ease-out">
+      <div
+        className={`${expanded ? '' : 'max-h-[400px]'} overflow-y-auto pr-1 transition-[max-height] duration-300 ease-out`}
+      >
+        <div ref={innerRef}>{children}</div>
+      </div>
+      {overflows && (
+        <button
+          onClick={() => setExpanded(e => !e)}
+          className="mt-2 w-full text-[11px] uppercase tracking-wider text-primary hover:text-primary/80 transition-colors py-1.5 rounded hover:bg-primary/5"
+        >
+          {expanded ? 'Show less' : 'Show all'}
+        </button>
+      )}
+    </div>
+  );
+}
 
 
 export default function CaseDetail() {
@@ -790,7 +821,7 @@ export default function CaseDetail() {
             {allAttachments.length === 0 ? (
               <p className="text-xs text-muted-foreground">No attachments</p>
             ) : (
-              <div className="max-h-[400px] overflow-y-auto pr-1 transition-all duration-200 ease-out">
+              <AttachmentsExpandable>
                 <AttachmentsBrowser
                   panelId="attachments-panel"
                   attachments={allAttachments.map(a => ({ id: a.id, url: a.url, name: a.name, mimeType: a.mimeType, status: a.status }))}
@@ -800,13 +831,13 @@ export default function CaseDetail() {
                   }}
                   onRemove={(attId) => { removeAttachment(attId).catch(() => {}); }}
                 />
-              </div>
+              </AttachmentsExpandable>
             )}
           </div>
         </div>
 
         {/* Right: Timeline */}
-        <div className="lg:col-span-2 flex lg:sticky lg:top-4 transition-all duration-200 ease-out h-[750px]">
+        <div className="lg:col-span-2 flex lg:sticky lg:top-4 transition-all duration-200 ease-out h-[950px]">
           <div
             className={`surface-1 rounded-lg border flex flex-col w-full h-full relative ${isDragging ? 'border-primary border-2' : 'border-border'}`}
             onDrop={handleDrop}
