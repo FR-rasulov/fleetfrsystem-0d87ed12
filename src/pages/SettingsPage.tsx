@@ -126,7 +126,7 @@ export default function SettingsPage() {
     setNewAgent('');
   };
 
-  const updateDropdownList = (key: 'paymentMethods' | 'categories' | 'responsibleParties' | 'vehicleStatuses' | 'leaseProviders', items: string[]) => {
+  const updateDropdownList = (key: 'paymentMethods' | 'categories' | 'responsibleParties' | 'vehicleStatuses' | 'leaseProviders' | 'truckModels' | 'trailerModels', items: string[]) => {
     setDropdowns({ ...state.dropdowns, [key]: items });
   };
 
@@ -245,6 +245,18 @@ export default function SettingsPage() {
         description="Companies that provide leased vehicles (Penske, Ryder, etc.)"
         items={state.dropdowns.leaseProviders}
         onSave={items => updateDropdownList('leaseProviders', items)}
+      />
+      <DynamicListSection
+        title="Truck Models"
+        description="Available truck models (Freightliner Cascadia, Volvo VNL, etc.)"
+        items={state.dropdowns.truckModels || []}
+        onSave={items => updateDropdownList('truckModels', items)}
+      />
+      <DynamicListSection
+        title="Trailer Models"
+        description="Available trailer models (Great Dane, Utility Reefer, etc.)"
+        items={state.dropdowns.trailerModels || []}
+        onSave={items => updateDropdownList('trailerModels', items)}
       />
     </div>
   );
