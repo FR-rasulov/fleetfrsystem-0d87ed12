@@ -21,6 +21,8 @@ interface DynamicDropdowns {
   responsibleParties: string[];
   vehicleStatuses: string[];
   leaseProviders: string[];
+  truckModels: string[];
+  trailerModels: string[];
 }
 
 interface State {
@@ -51,6 +53,8 @@ const initialState: State = {
     responsibleParties: [...RESPONSIBLE_PARTIES],
     vehicleStatuses: [...DEFAULT_VEHICLE_STATUSES],
     leaseProviders: [...DEFAULT_LEASE_PROVIDERS],
+    truckModels: ['Freightliner Cascadia', 'Volvo VNL', 'Kenworth T680', 'Peterbilt 579', 'International LT'],
+    trailerModels: ['Great Dane', 'Utility Reefer', 'Wabash DuraPlate', 'Hyundai Translead', 'Stoughton'],
   },
   schedules: [],
   inspections: [],
@@ -178,7 +182,7 @@ const LEGACY_KEY = 'fleet-mgmt-state';
 const MIGRATION_FLAG = 'fleet-mgmt-cloud-migrated-v1';
 const CONFIG_MIGRATION_FLAG = 'fleet-mgmt-cloud-config-migrated-v1';
 
-const DROPDOWN_KEYS = ['paymentMethods', 'categories', 'responsibleParties', 'vehicleStatuses', 'leaseProviders'] as const;
+const DROPDOWN_KEYS = ['paymentMethods', 'categories', 'responsibleParties', 'vehicleStatuses', 'leaseProviders', 'truckModels', 'trailerModels'] as const;
 type DropdownKey = typeof DROPDOWN_KEYS[number];
 
 /* ── Config row mappers ── */
@@ -226,7 +230,7 @@ const companyToRow = (c: Partial<Company>) => ({
 
 const vehicleFromRow = (r: any): Vehicle => ({
   id: r.id, companyId: r.company_id, type: r.type, unitNumber: r.unit_number || '',
-  vin: r.vin || undefined, model: r.model || undefined, assignedDriver: r.assigned_driver || undefined,
+  vin: r.vin || undefined, model: r.model || undefined, year: r.year ?? undefined, assignedDriver: r.assigned_driver || undefined,
   ownershipType: r.ownership_type || undefined, leaseProvider: r.lease_provider || undefined,
   domicileAddress: r.domicile_address || undefined, ownerName: r.owner_name || undefined,
   stateRegistered: r.state_registered || undefined, linkedTruckId: r.linked_truck_id || undefined,
@@ -243,7 +247,7 @@ const vehicleFromRow = (r: any): Vehicle => ({
 const vehicleToRow = (v: Partial<Vehicle>) => ({
   ...(v.id ? { id: v.id } : {}),
   company_id: v.companyId, type: v.type, unit_number: v.unitNumber || '',
-  vin: v.vin || null, model: v.model || null, assigned_driver: v.assignedDriver || null,
+  vin: v.vin || null, model: v.model || null, year: v.year ?? null, assigned_driver: v.assignedDriver || null,
   ownership_type: v.ownershipType || null, lease_provider: v.leaseProvider || null,
   domicile_address: v.domicileAddress || null, owner_name: v.ownerName || null,
   state_registered: v.stateRegistered || null, linked_truck_id: v.linkedTruckId || null,

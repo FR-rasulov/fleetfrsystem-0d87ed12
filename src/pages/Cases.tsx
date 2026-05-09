@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { Plus, Search, FolderOpen } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { VinDisplay } from '@/components/VinDisplay';
+import { formatModelYear } from '@/lib/vehicleFormat';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -38,20 +39,20 @@ export default function Cases() {
     .filter(c => {
       if (statusFilter !== 'all' && c.statusId !== statusFilter) return false;
       if (search) {
-        const q = search.toLowerCase();
+        const q = search.toLowerCase().trim();
+        const qNorm = q.replace(/^\$/, '');
         const company = state.companies.find(co => co.id === c.companyId);
         const vehicle = state.vehicles.find(v => v.id === c.vehicleId);
         const total = paymentsByCase.get(c.id) || 0;
-        return (
-          c.caseNumber.toLowerCase().includes(q) ||
-          c.issueDescription.toLowerCase().includes(q) ||
-          c.driverName.toLowerCase().includes(q) ||
-          (company?.name || '').toLowerCase().includes(q) ||
-          (vehicle?.unitNumber || '').toLowerCase().includes(q) ||
-          (vehicle?.vin || '').toLowerCase().includes(q) ||
-          (vehicle?.model || '').toLowerCase().includes(q) ||
-          (total ? total.toFixed(2) : '').includes(q)
-        );
+        const hay = [
+          c.caseNumber, c.issueDescription, c.driverName,
+          company?.name,
+          vehicle?.unitNumber, vehicle?.vin, vehicle?.model, vehicle?.year ? String(vehicle.year) : '',
+          c.address, c.responsibleParty, c.category,
+          total ? total.toFixed(2) : '',
+          total ? `$${total.toFixed(2)}` : '',
+        ].filter(Boolean).join(' ').toLowerCase();
+        return hay.includes(q) || hay.includes(qNorm);
       }
       return true;
     })
@@ -151,12 +152,13 @@ export default function Cases() {
                 <tr className="border-b border-border">
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Case #</th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Vehicle</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden xl:table-cell">Model</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden xl:table-cell">Model • Year</th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden xl:table-cell">VIN</th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Driver</th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Company</th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden lg:table-cell">Issue</th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Status</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Paid</th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden sm:table-cell">Date</th>
                 </tr>
               </thead>
@@ -182,7 +184,7 @@ export default function Cases() {
                           </span>
                         ) : '—'}
                       </td>
-                      <td className="px-4 py-2.5 text-xs text-muted-foreground hidden xl:table-cell">{vehicle?.model || '—'}</td>
+                      <td className="px-4 py-2.5 text-xs text-muted-foreground hidden xl:table-cell">{formatModelYear(vehicle) || '—'}</td>
                       <td className="px-4 py-2.5 hidden xl:table-cell" onClick={e => e.stopPropagation()}><VinDisplay vin={vehicle?.vin} /></td>
                       <td className="px-4 py-2.5 text-sm hidden md:table-cell">{c.driverName}</td>
                       <td className="px-4 py-2.5 text-sm">{company?.name || '—'}</td>
@@ -191,6 +193,16 @@ export default function Cases() {
                       </td>
                       <td className="px-4 py-2.5">
                         {status && <StatusBadge name={status.name} color={status.color} />}
+                      </td>
+                      <td className="px-4 py-2.5 hidden md:table-cell">
+                        {(() => {
+                          const total = paymentsByCase.get(c.id) || 0;
+                          return total > 0 ? (
+                            <span className="inline-flex items-center text-[11px] px-2 py-0.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-emerald-500 font-medium whitespace-nowrap">
+                              Paid ${total.toFixed(2)}
+                            </span>
+                          ) : <span className="text-muted-foreground text-xs">—</span>;
+                        })()}
                       </td>
                       <td className="px-4 py-2.5 text-xs text-muted-foreground hidden sm:table-cell whitespace-nowrap">
                         {format(new Date(c.createdAt), 'MMM d, yyyy')}

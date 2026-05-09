@@ -12,6 +12,7 @@ import { v4 as uuid } from 'uuid';
 import type { Vehicle, VehicleAttachment, OwnershipType } from '@/types';
 import { AttachmentTile } from './AttachmentTile';
 import { uploadFile } from '@/lib/storage';
+import { vehicleYearRange } from '@/lib/vehicleFormat';
 
 interface VehicleFormDialogProps {
   open: boolean;
@@ -27,6 +28,7 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
   const [unitNumber, setUnitNumber] = useState('');
   const [vin, setVin] = useState('');
   const [model, setModel] = useState('');
+  const [year, setYear] = useState<string>('');
   const [assignedDriver, setAssignedDriver] = useState('');
   const [ownershipType, setOwnershipType] = useState<OwnershipType | ''>('');
   const [leaseProvider, setLeaseProvider] = useState('');
@@ -48,7 +50,7 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
   useEffect(() => {
     if (vehicle) {
       setType(vehicle.type); setUnitNumber(vehicle.unitNumber);
-      setVin(vehicle.vin || ''); setModel(vehicle.model || ''); setAssignedDriver(vehicle.assignedDriver || '');
+      setVin(vehicle.vin || ''); setModel(vehicle.model || ''); setYear(vehicle.year ? String(vehicle.year) : ''); setAssignedDriver(vehicle.assignedDriver || '');
       setOwnershipType((vehicle.ownershipType as OwnershipType) || '');
       setLeaseProvider(vehicle.leaseProvider || '');
       setDomicileAddress(vehicle.domicileAddress || '');
@@ -59,7 +61,7 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
       setNotes(vehicle.notes || '');
       setAttachments(vehicle.attachments || []);
     } else {
-      setType(defaultType || 'Truck'); setUnitNumber(''); setVin(''); setModel(''); setAssignedDriver('');
+      setType(defaultType || 'Truck'); setUnitNumber(''); setVin(''); setModel(''); setYear(''); setAssignedDriver('');
       setOwnershipType(''); setLeaseProvider(''); setDomicileAddress(''); setOwnerName('');
       setStateRegistered(''); setLinkedTruckId(''); setStatus(''); setNotes(''); setAttachments([]);
     }
@@ -96,7 +98,7 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
     e.preventDefault();
     if (!unitNumber || !companyId) return;
     const data = {
-      type, unitNumber, companyId, vin: vin || undefined, model: model || undefined,
+      type, unitNumber, companyId, vin: vin || undefined, model: model || undefined, year: year ? parseInt(year, 10) : undefined,
       assignedDriver: isTruckType ? (assignedDriver || undefined) : undefined,
       ownershipType: ownershipType || undefined,
       leaseProvider: showLeaseFields ? (leaseProvider || undefined) : undefined,
@@ -147,9 +149,44 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
               <Input value={vin} onChange={e => setVin(e.target.value)} placeholder="Optional" />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Model</Label>
-              <Input value={model} onChange={e => setModel(e.target.value)} placeholder="e.g. Freightliner Cascadia" />
+              <Label className="text-xs">Year</Label>
+              <Select value={year || 'none'} onValueChange={v => setYear(v === 'none' ? '' : v)}>
+                <SelectTrigger><SelectValue placeholder="Select year" /></SelectTrigger>
+                <SelectContent className="max-h-[280px]">
+                  <SelectItem value="none">—</SelectItem>
+                  {vehicleYearRange().map(y => <SelectItem key={y} value={String(y)}>{y}</SelectItem>)}
+                </SelectContent>
+              </Select>
             </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <Label className="text-xs">Model</Label>
+            {(() => {
+              const list = isTruckType ? state.dropdowns.truckModels : state.dropdowns.trailerModels;
+              const inList = !model || list.includes(model);
+              return (
+                <div className="flex gap-2">
+                  <Select value={inList ? (model || 'none') : '__custom'} onValueChange={v => {
+                    if (v === '__custom') return;
+                    setModel(v === 'none' ? '' : v);
+                  }}>
+                    <SelectTrigger className="flex-1"><SelectValue placeholder="Select model" /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">—</SelectItem>
+                      {list.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                      {!inList && model && <SelectItem value="__custom">{model} (custom)</SelectItem>}
+                    </SelectContent>
+                  </Select>
+                  <Input
+                    value={inList ? '' : model}
+                    onChange={e => setModel(e.target.value)}
+                    placeholder="Or type custom"
+                    className="flex-1"
+                  />
+                </div>
+              );
+            })()}
           </div>
 
           {isTruckType && (

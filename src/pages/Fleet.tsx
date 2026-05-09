@@ -10,6 +10,7 @@ import { useDebounce } from '@/hooks/useDebounce';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import type { Vehicle } from '@/types';
+import { formatModelYear } from '@/lib/vehicleFormat';
 
 type Tab = 'trucks' | 'trailers';
 
@@ -82,12 +83,15 @@ export default function Fleet() {
       const caseIds = casesByVehicle.get(v.id) || [];
       const totalPayments = caseIds.reduce((sum, id) => sum + (paymentsByCase.get(id) || 0), 0);
       const hay = [
-        v.unitNumber, v.vin, v.model, v.assignedDriver, v.notes,
+        v.unitNumber, v.vin, v.model, v.year ? String(v.year) : '', v.assignedDriver, v.notes,
         v.ownershipType, v.leaseProvider, v.ownerName, v.stateRegistered, v.status,
         company?.name,
         totalPayments ? totalPayments.toFixed(2) : '',
+        totalPayments ? `$${totalPayments.toFixed(2)}` : '',
       ].filter(Boolean).join(' ').toLowerCase();
-      return hay.includes(q);
+      // strip $ for fuzzy "$250" → matches "250"
+      const qNorm = q.replace(/^\$/, '');
+      return hay.includes(q) || hay.includes(qNorm);
     });
   }, [baseList, search, statusFilter, companyFilter, companyById, casesByVehicle, paymentsByCase]);
 
@@ -167,7 +171,7 @@ export default function Fleet() {
                   <Th>Unit</Th>
                   <Th>Company</Th>
                   <Th>Driver</Th>
-                  <Th>Model</Th>
+                  <Th>Model • Year</Th>
                   <Th>VIN</Th>
                   <Th>Ownership</Th>
                   <Th>State</Th>
@@ -192,7 +196,7 @@ export default function Fleet() {
                         </button>
                       </td>
                       <td className="px-3 py-2.5 text-sm">{v.assignedDriver || '—'}</td>
-                      <td className="px-3 py-2.5 text-sm text-muted-foreground">{v.model || '—'}</td>
+                      <td className="px-3 py-2.5 text-sm text-muted-foreground">{formatModelYear(v) || '—'}</td>
                       <td className="px-3 py-2.5 group"><VinDisplay vin={v.vin} /></td>
                       <td className="px-3 py-2.5 text-xs">
                         <div className="flex flex-col">

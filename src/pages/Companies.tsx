@@ -21,6 +21,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useNavigate } from 'react-router-dom';
 import type { Company, Vehicle, OwnershipType } from '@/types';
 import { OWNERSHIP_TYPES } from '@/types';
+import { formatModelYear } from '@/lib/vehicleFormat';
 
 type TabKey = 'overview' | 'trucks' | 'trailers' | 'files' | 'cases' | 'inspections';
 
@@ -59,7 +60,7 @@ function filterVehicles(list: Vehicle[], q: string): Vehicle[] {
   if (!query) return list;
   return list.filter(v => {
     const hay = [
-      v.unitNumber, v.vin, v.assignedDriver, v.notes,
+      v.unitNumber, v.vin, v.model, v.year ? String(v.year) : '', v.assignedDriver, v.notes,
       v.ownershipType, v.leaseProvider, v.ownerName, v.stateRegistered, v.status,
       ...(v.attachments || []).flatMap(a => [a.name, a.description || '']),
     ].filter(Boolean).join(' ').toLowerCase();
@@ -69,7 +70,7 @@ function filterVehicles(list: Vehicle[], q: string): Vehicle[] {
 
 // Strict 8-column grid — header + every row identical. Files column REMOVED
 // (files live in dedicated Files tab). First col = expand chevron, last = actions.
-const ROW_GRID = 'grid items-stretch gap-x-0 grid-cols-[28px_70px_150px_140px_150px_60px_220px_minmax(220px,1fr)_70px]';
+const ROW_GRID = 'grid items-stretch gap-x-0 grid-cols-[28px_70px_140px_140px_160px_150px_60px_200px_minmax(200px,1fr)_70px]';
 const CELL = 'px-3 py-2.5 border-r border-border/60 last:border-r-0 min-w-0';
 
 function VehicleHeader() {
@@ -79,6 +80,7 @@ function VehicleHeader() {
       <div className={`${CELL} py-2`}>Unit</div>
       <div className={`${CELL} py-2`}>Driver</div>
       <div className={`${CELL} py-2`}>Status</div>
+      <div className={`${CELL} py-2`}>Model • Year</div>
       <div className={`${CELL} py-2`}>VIN</div>
       <div className={`${CELL} py-2`}>State</div>
       <div className={`${CELL} py-2`}>Ownership</div>
@@ -150,8 +152,13 @@ function VehicleRow({
         </Select>
       </div>
 
+      {/* MODEL • YEAR */}
+      <div className={`${CELL} text-xs text-muted-foreground truncate flex items-center`} title={formatModelYear(v) || undefined}>
+        {formatModelYear(v) || '—'}
+      </div>
+
       {/* VIN */}
-      <div className={`${CELL} text-xs font-mono text-muted-foreground truncate flex items-center`} title={v.vin}>
+      <div className={`${CELL} text-xs font-mono text-muted-foreground truncate flex items-center group/vin`} title={v.vin} onClick={e => { e.stopPropagation(); if (v.vin) navigator.clipboard?.writeText(v.vin); }}>
         {v.vin || '—'}
       </div>
 
