@@ -11,6 +11,7 @@ import Dashboard from "@/pages/Dashboard";
 import Cases from "@/pages/Cases";
 import CaseDetail from "@/pages/CaseDetail";
 import Fleet from "@/pages/Fleet";
+import Gallery from "@/pages/Gallery";
 import Companies from "@/pages/Companies";
 import Reports from "@/pages/Reports";
 import SettingsPage from "@/pages/SettingsPage";
@@ -34,6 +35,7 @@ const App = () => (
                 <Route path="/cases" element={<Cases />} />
                 <Route path="/cases/:id" element={<CaseDetail />} />
                 <Route path="/fleet" element={<Fleet />} />
+                <Route path="/gallery" element={<Gallery />} />
                 <Route path="/companies" element={<Companies />} />
                 <Route path="/reports" element={<Reports />} />
                 <Route path="/control-panel" element={<ControlPanel />} />

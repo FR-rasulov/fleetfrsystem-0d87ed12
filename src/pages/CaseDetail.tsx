@@ -598,6 +598,7 @@ export default function CaseDetail() {
             <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span>{vehicle.type} <span className="font-medium text-foreground">{vehicle.unitNumber}</span></span>
               {vehicle.model && <span className="text-foreground/80">· {vehicle.model}</span>}
+              {vehicle.year && <span className="text-foreground/80">· {vehicle.year}</span>}
               {vehicle.vin && <span className="font-mono text-xs text-muted-foreground">· VIN {vehicle.vin}</span>}
             </span>
           ) : '—'}
