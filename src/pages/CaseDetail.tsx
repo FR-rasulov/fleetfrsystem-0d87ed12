@@ -595,7 +595,11 @@ export default function CaseDetail() {
           />
           <span className="text-border">·</span>
           {vehicle ? (
-            <span>{vehicle.type} <span className="font-medium text-foreground">{vehicle.unitNumber}</span></span>
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+              <span>{vehicle.type} <span className="font-medium text-foreground">{vehicle.unitNumber}</span></span>
+              {vehicle.model && <span className="text-foreground/80">· {vehicle.model}</span>}
+              {vehicle.vin && <span className="font-mono text-xs text-muted-foreground">· VIN {vehicle.vin}</span>}
+            </span>
           ) : '—'}
           <span className="text-border">·</span>
           <InlineEdit value={caseData.driverName} onSave={v => updateField('driverName', v)} className="font-medium text-foreground" />
