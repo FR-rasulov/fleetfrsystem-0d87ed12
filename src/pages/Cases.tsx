@@ -3,6 +3,7 @@ import { useFleet } from '@/store/FleetContext';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, FolderOpen } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
+import { VinDisplay } from '@/components/VinDisplay';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -27,6 +28,12 @@ export default function Cases() {
       .map(s => ({ status: s, count: counts.get(s.id) || 0 }));
   }, [state.cases, state.statuses]);
 
+  const paymentsByCase = useMemo(() => {
+    const m = new Map<string, number>();
+    state.payments.forEach(p => m.set(p.caseId, (m.get(p.caseId) || 0) + Number(p.amount || 0)));
+    return m;
+  }, [state.payments]);
+
   const filtered = state.cases
     .filter(c => {
       if (statusFilter !== 'all' && c.statusId !== statusFilter) return false;
@@ -34,12 +41,16 @@ export default function Cases() {
         const q = search.toLowerCase();
         const company = state.companies.find(co => co.id === c.companyId);
         const vehicle = state.vehicles.find(v => v.id === c.vehicleId);
+        const total = paymentsByCase.get(c.id) || 0;
         return (
           c.caseNumber.toLowerCase().includes(q) ||
           c.issueDescription.toLowerCase().includes(q) ||
           c.driverName.toLowerCase().includes(q) ||
           (company?.name || '').toLowerCase().includes(q) ||
-          (vehicle?.unitNumber || '').toLowerCase().includes(q)
+          (vehicle?.unitNumber || '').toLowerCase().includes(q) ||
+          (vehicle?.vin || '').toLowerCase().includes(q) ||
+          (vehicle?.model || '').toLowerCase().includes(q) ||
+          (total ? total.toFixed(2) : '').includes(q)
         );
       }
       return true;
@@ -140,6 +151,8 @@ export default function Cases() {
                 <tr className="border-b border-border">
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Case #</th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Vehicle</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden xl:table-cell">Model</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden xl:table-cell">VIN</th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Driver</th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Company</th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden lg:table-cell">Issue</th>
@@ -156,7 +169,7 @@ export default function Cases() {
                     <tr
                       key={c.id}
                       onClick={() => navigate(`/cases/${c.id}`)}
-                      className="hover:bg-accent/50 cursor-pointer transition-colors"
+                      className="group hover:bg-accent/50 cursor-pointer transition-colors"
                     >
                       <td className="px-4 py-2.5">
                         <span className="text-xs font-mono font-medium">{c.caseNumber}</span>
@@ -169,6 +182,8 @@ export default function Cases() {
                           </span>
                         ) : '—'}
                       </td>
+                      <td className="px-4 py-2.5 text-xs text-muted-foreground hidden xl:table-cell">{vehicle?.model || '—'}</td>
+                      <td className="px-4 py-2.5 hidden xl:table-cell" onClick={e => e.stopPropagation()}><VinDisplay vin={vehicle?.vin} /></td>
                       <td className="px-4 py-2.5 text-sm hidden md:table-cell">{c.driverName}</td>
                       <td className="px-4 py-2.5 text-sm">{company?.name || '—'}</td>
                       <td className="px-4 py-2.5 text-sm hidden lg:table-cell">

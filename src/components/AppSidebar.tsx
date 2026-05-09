@@ -1,11 +1,12 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FolderOpen, Building2, Settings, Sun, Moon, Truck, BarChart3, Gauge } from 'lucide-react';
+import { LayoutDashboard, FolderOpen, Building2, Settings, Sun, Moon, Truck, BarChart3, Gauge, Container } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/utils';
 
 const navItems = [
   { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
   { to: '/cases', icon: FolderOpen, label: 'Cases' },
+  { to: '/fleet', icon: Container, label: 'Fleet' },
   { to: '/companies', icon: Building2, label: 'Companies' },
   { to: '/reports', icon: BarChart3, label: 'Reports' },
   { to: '/control-panel', icon: Gauge, label: 'Control Panel' },

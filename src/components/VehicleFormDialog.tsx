@@ -26,6 +26,7 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
   const [type, setType] = useState<'Truck' | 'Trailer' | 'Truck&Trailer'>('Truck');
   const [unitNumber, setUnitNumber] = useState('');
   const [vin, setVin] = useState('');
+  const [model, setModel] = useState('');
   const [assignedDriver, setAssignedDriver] = useState('');
   const [ownershipType, setOwnershipType] = useState<OwnershipType | ''>('');
   const [leaseProvider, setLeaseProvider] = useState('');
@@ -47,7 +48,7 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
   useEffect(() => {
     if (vehicle) {
       setType(vehicle.type); setUnitNumber(vehicle.unitNumber);
-      setVin(vehicle.vin || ''); setAssignedDriver(vehicle.assignedDriver || '');
+      setVin(vehicle.vin || ''); setModel(vehicle.model || ''); setAssignedDriver(vehicle.assignedDriver || '');
       setOwnershipType((vehicle.ownershipType as OwnershipType) || '');
       setLeaseProvider(vehicle.leaseProvider || '');
       setDomicileAddress(vehicle.domicileAddress || '');
@@ -58,7 +59,7 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
       setNotes(vehicle.notes || '');
       setAttachments(vehicle.attachments || []);
     } else {
-      setType(defaultType || 'Truck'); setUnitNumber(''); setVin(''); setAssignedDriver('');
+      setType(defaultType || 'Truck'); setUnitNumber(''); setVin(''); setModel(''); setAssignedDriver('');
       setOwnershipType(''); setLeaseProvider(''); setDomicileAddress(''); setOwnerName('');
       setStateRegistered(''); setLinkedTruckId(''); setStatus(''); setNotes(''); setAttachments([]);
     }
@@ -95,7 +96,7 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
     e.preventDefault();
     if (!unitNumber || !companyId) return;
     const data = {
-      type, unitNumber, companyId, vin: vin || undefined,
+      type, unitNumber, companyId, vin: vin || undefined, model: model || undefined,
       assignedDriver: isTruckType ? (assignedDriver || undefined) : undefined,
       ownershipType: ownershipType || undefined,
       leaseProvider: showLeaseFields ? (leaseProvider || undefined) : undefined,
@@ -140,9 +141,15 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <Label className="text-xs">VIN</Label>
-            <Input value={vin} onChange={e => setVin(e.target.value)} placeholder="Optional" />
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs">VIN</Label>
+              <Input value={vin} onChange={e => setVin(e.target.value)} placeholder="Optional" />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Model</Label>
+              <Input value={model} onChange={e => setModel(e.target.value)} placeholder="e.g. Freightliner Cascadia" />
+            </div>
           </div>
 
           {isTruckType && (

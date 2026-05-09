@@ -403,6 +403,7 @@ export type Database = {
           lease_provider: string | null
           linked_truck_id: string | null
           maintenance_enabled: boolean | null
+          model: string | null
           notes: string | null
           oil_change_interval: number | null
           oil_type: string | null
@@ -428,6 +429,7 @@ export type Database = {
           lease_provider?: string | null
           linked_truck_id?: string | null
           maintenance_enabled?: boolean | null
+          model?: string | null
           notes?: string | null
           oil_change_interval?: number | null
           oil_type?: string | null
@@ -453,6 +455,7 @@ export type Database = {
           lease_provider?: string | null
           linked_truck_id?: string | null
           maintenance_enabled?: boolean | null
+          model?: string | null
           notes?: string | null
           oil_change_interval?: number | null
           oil_type?: string | null

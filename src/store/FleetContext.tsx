@@ -226,7 +226,7 @@ const companyToRow = (c: Partial<Company>) => ({
 
 const vehicleFromRow = (r: any): Vehicle => ({
   id: r.id, companyId: r.company_id, type: r.type, unitNumber: r.unit_number || '',
-  vin: r.vin || undefined, assignedDriver: r.assigned_driver || undefined,
+  vin: r.vin || undefined, model: r.model || undefined, assignedDriver: r.assigned_driver || undefined,
   ownershipType: r.ownership_type || undefined, leaseProvider: r.lease_provider || undefined,
   domicileAddress: r.domicile_address || undefined, ownerName: r.owner_name || undefined,
   stateRegistered: r.state_registered || undefined, linkedTruckId: r.linked_truck_id || undefined,
@@ -243,7 +243,7 @@ const vehicleFromRow = (r: any): Vehicle => ({
 const vehicleToRow = (v: Partial<Vehicle>) => ({
   ...(v.id ? { id: v.id } : {}),
   company_id: v.companyId, type: v.type, unit_number: v.unitNumber || '',
-  vin: v.vin || null, assigned_driver: v.assignedDriver || null,
+  vin: v.vin || null, model: v.model || null, assigned_driver: v.assignedDriver || null,
   ownership_type: v.ownershipType || null, lease_provider: v.leaseProvider || null,
   domicile_address: v.domicileAddress || null, owner_name: v.ownerName || null,
   state_registered: v.stateRegistered || null, linked_truck_id: v.linkedTruckId || null,
