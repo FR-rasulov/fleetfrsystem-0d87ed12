@@ -414,6 +414,7 @@ export type Database = {
           type: string
           unit_number: string
           vin: string | null
+          year: number | null
         }
         Insert: {
           assigned_driver?: string | null
@@ -440,6 +441,7 @@ export type Database = {
           type: string
           unit_number?: string
           vin?: string | null
+          year?: number | null
         }
         Update: {
           assigned_driver?: string | null
@@ -466,6 +468,7 @@ export type Database = {
           type?: string
           unit_number?: string
           vin?: string | null
+          year?: number | null
         }
         Relationships: [
           {
