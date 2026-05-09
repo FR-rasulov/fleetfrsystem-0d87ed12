@@ -99,6 +99,7 @@ export interface Vehicle {
   companyId: string;
   vin?: string;
   model?: string;
+  year?: number;
   assignedDriver?: string;
   ownershipType?: OwnershipType;
   leaseProvider?: string;       // when ownershipType === 'Lease'
