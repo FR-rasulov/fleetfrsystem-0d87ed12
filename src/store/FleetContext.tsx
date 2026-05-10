@@ -879,6 +879,85 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         }
       })();
     },
+    setResolutionMethods: (methods) => {
+      const prev = state.resolutionMethods;
+      dispatch({ type: 'LOAD_STATE', payload: { resolutionMethods: methods } });
+      const nextIds = new Set(methods.map(m => m.id));
+      const removed = prev.filter(m => !nextIds.has(m.id)).map(m => m.id);
+      (async () => {
+        if (removed.length) {
+          const { error } = await supabase.from('resolution_methods').delete().in('id', removed);
+          if (error) logErr('delete resolution_methods', error);
+        }
+        if (methods.length) {
+          const { error } = await supabase.from('resolution_methods').upsert(methods.map(m => ({ id: m.id, name: m.name })));
+          if (error) logErr('upsert resolution_methods', error);
+        }
+      })();
+    },
+    setOperationalOutcomes: (outcomes) => {
+      const prev = state.operationalOutcomes;
+      dispatch({ type: 'LOAD_STATE', payload: { operationalOutcomes: outcomes } });
+      const nextIds = new Set(outcomes.map(o => o.id));
+      const removed = prev.filter(o => !nextIds.has(o.id)).map(o => o.id);
+      (async () => {
+        if (removed.length) {
+          const { error } = await supabase.from('operational_outcomes').delete().in('id', removed);
+          if (error) logErr('delete operational_outcomes', error);
+        }
+        if (outcomes.length) {
+          const { error } = await supabase.from('operational_outcomes').upsert(outcomes.map(o => ({ id: o.id, name: o.name })));
+          if (error) logErr('upsert operational_outcomes', error);
+        }
+      })();
+    },
+    setPartyMethodMap: (map) => {
+      dispatch({ type: 'LOAD_STATE', payload: { partyMethodMap: map } });
+      (async () => {
+        const { error: delErr } = await supabase.from('responsible_party_methods').delete().neq('responsible_party', '__none__');
+        if (delErr) logErr('clear rpm', delErr);
+        const rows: any[] = [];
+        Object.entries(map).forEach(([party, methodIds]) => {
+          (methodIds || []).forEach(mid => rows.push({ responsible_party: party, method_id: mid }));
+        });
+        if (rows.length) {
+          const { error } = await supabase.from('responsible_party_methods').insert(rows);
+          if (error) logErr('insert rpm', error);
+        }
+      })();
+    },
+    deleteAttachmentEverywhere: async ({ id, url, storagePath }) => {
+      // 1. Remove from attachments table (by id or url)
+      try {
+        if (id) await supabase.from('attachments').delete().eq('id', id);
+        else if (url) await supabase.from('attachments').delete().eq('url', url);
+      } catch (e) { logErr('delete attachment row', e); }
+      // 2. Remove storage object
+      if (storagePath) { try { await deleteFile(storagePath); } catch { /* ignore */ } }
+      // 3. Strip from cases/companies/vehicles JSON arrays
+      const matches = (a: any) => (id && a.id === id) || (url && a.url === url);
+      for (const c of state.cases) {
+        if ((c.attachments || []).some(matches)) {
+          const next = { ...c, attachments: c.attachments.filter(a => !matches(a)) };
+          dispatch({ type: 'UPDATE_CASE', payload: next });
+          await supabase.from('cases').update({ attachments: next.attachments }).eq('id', c.id);
+        }
+      }
+      for (const co of state.companies) {
+        if ((co.attachments || []).some(matches)) {
+          const next = { ...co, attachments: (co.attachments || []).filter(a => !matches(a)) };
+          dispatch({ type: 'UPDATE_COMPANY', payload: next });
+          await supabase.from('companies').update({ attachments: next.attachments }).eq('id', co.id);
+        }
+      }
+      for (const v of state.vehicles) {
+        if ((v.attachments || []).some(matches)) {
+          const next = { ...v, attachments: (v.attachments || []).filter(a => !matches(a)) };
+          dispatch({ type: 'UPDATE_VEHICLE', payload: next });
+          await supabase.from('vehicles').update({ attachments: next.attachments }).eq('id', v.id);
+        }
+      }
+    },
   };
 
   if (loading) {
