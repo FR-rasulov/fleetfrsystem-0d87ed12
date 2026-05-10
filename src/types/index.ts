@@ -201,12 +201,44 @@ export interface Case {
   agentId?: string;
   address?: string;
   responsibleParty?: string;
+  resolutionMethodId?: string;
+  operationalOutcomeId?: string;
   attachments: Attachment[];
   serviceStops: ServiceStop[];
   openDate: string;
   doneDate?: string;
   createdAt: string;
 }
+
+export interface ResolutionMethod {
+  id: string;
+  name: string;
+}
+
+export interface OperationalOutcome {
+  id: string;
+  name: string;
+}
+
+/** Mapping: responsible party name → list of allowed resolution method ids. */
+export type PartyMethodMap = Record<string, string[]>;
+
+export const DEFAULT_RESOLUTION_METHODS: ResolutionMethod[] = [
+  { id: 'efs', name: 'EFS' },
+  { id: 'fleetone', name: 'FleetOne' },
+  { id: 'credit-card', name: 'Credit Card' },
+  { id: 'ta-national', name: 'TA National Account' },
+  { id: 'loves-account', name: 'Loves Account' },
+  { id: 'insurance-claim', name: 'Insurance Claim' },
+  { id: 'dealer-warranty', name: 'Dealer Warranty' },
+];
+
+export const DEFAULT_OPERATIONAL_OUTCOMES: OperationalOutcome[] = [
+  { id: 'planned-yard', name: 'Planned at Yard' },
+  { id: 'no-expense', name: 'No Expense' },
+  { id: 'driver-fixed', name: 'Driver Fixed' },
+  { id: 'warranty-covered', name: 'Warranty Covered' },
+];
 
 export const OWNERSHIP_TYPES: OwnershipType[] = [
   'Company Owned', 'Lease', 'Owner Operator', 'External Owner'
