@@ -361,6 +361,11 @@ interface FleetContextValue {
   upsertInspection: (inspection: WeeklyInspection) => void;
   deleteInspection: (id: string) => void;
   setInspectionStatuses: (statuses: InspectionStatus[]) => void;
+  setResolutionMethods: (methods: ResolutionMethod[]) => void;
+  setOperationalOutcomes: (outcomes: OperationalOutcome[]) => void;
+  setPartyMethodMap: (map: PartyMethodMap) => void;
+  /** Globally delete an attachment: DB row + storage + strip from any case/company/vehicle attachments JSON arrays. */
+  deleteAttachmentEverywhere: (target: { id?: string; url?: string; storagePath?: string | null }) => Promise<void>;
 }
 
 const FleetContext = createContext<FleetContextValue | null>(null);
