@@ -225,6 +225,8 @@ const companyFromRow = (r: any): Company => ({
   notes: r.notes || undefined,
   supportedPaymentMethods: r.supported_payment_methods || [],
   attachments: r.attachments || [],
+  logoUrl: r.logo_url || undefined,
+  contacts: r.contacts || [],
   createdAt: r.created_at,
 });
 const companyToRow = (c: Partial<Company>) => ({
@@ -233,6 +235,8 @@ const companyToRow = (c: Partial<Company>) => ({
   description: c.description || null, mc: c.mc || null, dot: c.dot || null, notes: c.notes || null,
   supported_payment_methods: c.supportedPaymentMethods || [],
   attachments: c.attachments || [],
+  logo_url: c.logoUrl || null,
+  contacts: c.contacts || [],
   ...(c.createdAt ? { created_at: c.createdAt } : {}),
 });
 
