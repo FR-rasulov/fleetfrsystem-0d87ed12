@@ -162,6 +162,8 @@ export type Database = {
           id: string
           issue_description: string
           open_date: string
+          operational_outcome_id: string | null
+          resolution_method_id: string | null
           responsible_party: string | null
           status_id: string
           vehicle_id: string
@@ -179,6 +181,8 @@ export type Database = {
           id?: string
           issue_description?: string
           open_date?: string
+          operational_outcome_id?: string | null
+          resolution_method_id?: string | null
           responsible_party?: string | null
           status_id: string
           vehicle_id: string
@@ -196,6 +200,8 @@ export type Database = {
           id?: string
           issue_description?: string
           open_date?: string
+          operational_outcome_id?: string | null
+          resolution_method_id?: string | null
           responsible_party?: string | null
           status_id?: string
           vehicle_id?: string
@@ -221,10 +227,12 @@ export type Database = {
         Row: {
           address: string | null
           attachments: Json
+          contacts: Json
           created_at: string
           description: string | null
           dot: string | null
           id: string
+          logo_url: string | null
           mc: string | null
           name: string
           notes: string | null
@@ -234,10 +242,12 @@ export type Database = {
         Insert: {
           address?: string | null
           attachments?: Json
+          contacts?: Json
           created_at?: string
           description?: string | null
           dot?: string | null
           id?: string
+          logo_url?: string | null
           mc?: string | null
           name: string
           notes?: string | null
@@ -247,10 +257,12 @@ export type Database = {
         Update: {
           address?: string | null
           attachments?: Json
+          contacts?: Json
           created_at?: string
           description?: string | null
           dot?: string | null
           id?: string
+          logo_url?: string | null
           mc?: string | null
           name?: string
           notes?: string | null
@@ -283,6 +295,24 @@ export type Database = {
         }
         Relationships: []
       }
+      operational_outcomes: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
       payments: {
         Row: {
           amount: number
@@ -311,6 +341,47 @@ export type Database = {
             columns: ["case_id"]
             isOneToOne: false
             referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      resolution_methods: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+        }
+        Insert: {
+          created_at?: string
+          id: string
+          name: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      responsible_party_methods: {
+        Row: {
+          method_id: string
+          responsible_party: string
+        }
+        Insert: {
+          method_id: string
+          responsible_party: string
+        }
+        Update: {
+          method_id?: string
+          responsible_party?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "responsible_party_methods_method_id_fkey"
+            columns: ["method_id"]
+            isOneToOne: false
+            referencedRelation: "resolution_methods"
             referencedColumns: ["id"]
           },
         ]

@@ -9,10 +9,12 @@ const supabase = supabaseTyped as any;
 import type {
   Company, Agent, Vehicle, Case, Payment, ActivityLogEntry, WorkflowStatus,
   ServiceStop, Attachment, AgentSchedule, Shift, WeeklyInspection, InspectionStatus,
+  ResolutionMethod, OperationalOutcome, PartyMethodMap,
 } from '@/types';
 import {
   DEFAULT_STATUSES, CASE_CATEGORIES, RESPONSIBLE_PARTIES, PAYMENT_METHODS,
   DEFAULT_VEHICLE_STATUSES, DEFAULT_LEASE_PROVIDERS, DEFAULT_INSPECTION_STATUSES,
+  DEFAULT_RESOLUTION_METHODS, DEFAULT_OPERATIONAL_OUTCOMES,
 } from '@/types';
 
 interface DynamicDropdowns {
@@ -37,6 +39,9 @@ interface State {
   schedules: AgentSchedule[];
   inspections: WeeklyInspection[];
   inspectionStatuses: InspectionStatus[];
+  resolutionMethods: ResolutionMethod[];
+  operationalOutcomes: OperationalOutcome[];
+  partyMethodMap: PartyMethodMap;
 }
 
 const initialState: State = {
@@ -59,6 +64,9 @@ const initialState: State = {
   schedules: [],
   inspections: [],
   inspectionStatuses: DEFAULT_INSPECTION_STATUSES,
+  resolutionMethods: DEFAULT_RESOLUTION_METHODS,
+  operationalOutcomes: DEFAULT_OPERATIONAL_OUTCOMES,
+  partyMethodMap: {},
 };
 
 type Action =
@@ -217,6 +225,8 @@ const companyFromRow = (r: any): Company => ({
   notes: r.notes || undefined,
   supportedPaymentMethods: r.supported_payment_methods || [],
   attachments: r.attachments || [],
+  logoUrl: r.logo_url || undefined,
+  contacts: r.contacts || [],
   createdAt: r.created_at,
 });
 const companyToRow = (c: Partial<Company>) => ({
@@ -225,6 +235,8 @@ const companyToRow = (c: Partial<Company>) => ({
   description: c.description || null, mc: c.mc || null, dot: c.dot || null, notes: c.notes || null,
   supported_payment_methods: c.supportedPaymentMethods || [],
   attachments: c.attachments || [],
+  logo_url: c.logoUrl || null,
+  contacts: c.contacts || [],
   ...(c.createdAt ? { created_at: c.createdAt } : {}),
 });
 
@@ -267,6 +279,8 @@ const caseFromRow = (r: any, stops: ServiceStop[] = []): Case => ({
   driverName: r.driver_name || '', category: r.category || '', issueDescription: r.issue_description || '',
   statusId: r.status_id, agentId: r.agent_id || undefined,
   address: r.address || undefined, responsibleParty: r.responsible_party || undefined,
+  resolutionMethodId: r.resolution_method_id || undefined,
+  operationalOutcomeId: r.operational_outcome_id || undefined,
   attachments: r.attachments || [], serviceStops: stops,
   openDate: r.open_date, doneDate: r.done_date || undefined, createdAt: r.created_at,
 });
@@ -276,6 +290,8 @@ const caseToRow = (c: Partial<Case>) => ({
   driver_name: c.driverName || '', category: c.category || '',
   issue_description: c.issueDescription || '', status_id: c.statusId,
   agent_id: c.agentId || null, address: c.address || null, responsible_party: c.responsibleParty || null,
+  resolution_method_id: c.resolutionMethodId || null,
+  operational_outcome_id: c.operationalOutcomeId || null,
   attachments: c.attachments || [],
   ...(c.openDate ? { open_date: c.openDate } : {}),
   done_date: c.doneDate || null,
@@ -345,6 +361,11 @@ interface FleetContextValue {
   upsertInspection: (inspection: WeeklyInspection) => void;
   deleteInspection: (id: string) => void;
   setInspectionStatuses: (statuses: InspectionStatus[]) => void;
+  setResolutionMethods: (methods: ResolutionMethod[]) => void;
+  setOperationalOutcomes: (outcomes: OperationalOutcome[]) => void;
+  setPartyMethodMap: (map: PartyMethodMap) => void;
+  /** Globally delete an attachment: DB row + storage + strip from any case/company/vehicle attachments JSON arrays. */
+  deleteAttachmentEverywhere: (target: { id?: string; url?: string; storagePath?: string | null }) => Promise<void>;
 }
 
 const FleetContext = createContext<FleetContextValue | null>(null);
@@ -459,7 +480,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = React.useState(true);
 
   const fetchAll = useCallback(async () => {
-    const [comps, ags, vehs, cs, sts, pays, logs, wstats, istats, shifts, insps, cfg] = await Promise.all([
+    const [comps, ags, vehs, cs, sts, pays, logs, wstats, istats, shifts, insps, cfg, rms, oos, rpms] = await Promise.all([
       supabase.from('companies').select('*').order('created_at', { ascending: true }),
       supabase.from('agents').select('*').order('created_at', { ascending: true }),
       supabase.from('vehicles').select('*').order('created_at', { ascending: true }),
@@ -472,6 +493,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       supabase.from('shifts').select('*').order('created_at', { ascending: true }),
       supabase.from('weekly_inspections').select('*').order('week_start', { ascending: true }),
       supabase.from('app_config').select('*'),
+      supabase.from('resolution_methods').select('*').order('created_at', { ascending: true }),
+      supabase.from('operational_outcomes').select('*').order('created_at', { ascending: true }),
+      supabase.from('responsible_party_methods').select('*'),
     ]);
 
     if (comps.error) logErr('load companies', comps.error);
@@ -493,20 +517,31 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       (stopsByCase[s.caseId] ||= []).push(s);
     });
 
-    // Build schedules from shift rows.
     const schedMap: Record<string, AgentSchedule> = {};
     (shifts.data || []).forEach((r: any) => {
       const sched = (schedMap[r.agent_id] ||= { agentId: r.agent_id, shifts: [] });
       sched.shifts.push({ id: r.id, day: r.day, start: r.start_time, end: r.end_time });
     });
 
-    // Build dropdowns from app_config rows.
     const ddPayload = { ...initialState.dropdowns };
     (cfg.data || []).forEach((r: any) => {
       if (DROPDOWN_KEYS.includes(r.key) && Array.isArray(r.value)) {
         (ddPayload as any)[r.key] = r.value;
       }
     });
+
+    // Build party→methods map
+    const partyMap: PartyMethodMap = {};
+    (rpms.data || []).forEach((r: any) => {
+      (partyMap[r.responsible_party] ||= []).push(r.method_id);
+    });
+
+    const resolutionMethods: ResolutionMethod[] = (rms.data || []).length
+      ? (rms.data as any[]).map((r: any) => ({ id: r.id, name: r.name }))
+      : DEFAULT_RESOLUTION_METHODS;
+    const operationalOutcomes: OperationalOutcome[] = (oos.data || []).length
+      ? (oos.data as any[]).map((r: any) => ({ id: r.id, name: r.name }))
+      : DEFAULT_OPERATIONAL_OUTCOMES;
 
     dispatch({ type: 'SET_COMPANIES', payload: (comps.data || []).map(companyFromRow) });
     dispatch({ type: 'SET_AGENTS', payload: (ags.data || []).map((r: any) => ({ id: r.id, name: r.name })) });
@@ -526,6 +561,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         schedules: Object.values(schedMap),
         inspections: (insps.data || []).map(inspectionFromRow),
         dropdowns: ddPayload,
+        resolutionMethods,
+        operationalOutcomes,
+        partyMethodMap: partyMap,
       },
     });
   }, []);
@@ -840,6 +878,85 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           if (error) logErr('upsert inspection_statuses', error);
         }
       })();
+    },
+    setResolutionMethods: (methods) => {
+      const prev = state.resolutionMethods;
+      dispatch({ type: 'LOAD_STATE', payload: { resolutionMethods: methods } });
+      const nextIds = new Set(methods.map(m => m.id));
+      const removed = prev.filter(m => !nextIds.has(m.id)).map(m => m.id);
+      (async () => {
+        if (removed.length) {
+          const { error } = await supabase.from('resolution_methods').delete().in('id', removed);
+          if (error) logErr('delete resolution_methods', error);
+        }
+        if (methods.length) {
+          const { error } = await supabase.from('resolution_methods').upsert(methods.map(m => ({ id: m.id, name: m.name })));
+          if (error) logErr('upsert resolution_methods', error);
+        }
+      })();
+    },
+    setOperationalOutcomes: (outcomes) => {
+      const prev = state.operationalOutcomes;
+      dispatch({ type: 'LOAD_STATE', payload: { operationalOutcomes: outcomes } });
+      const nextIds = new Set(outcomes.map(o => o.id));
+      const removed = prev.filter(o => !nextIds.has(o.id)).map(o => o.id);
+      (async () => {
+        if (removed.length) {
+          const { error } = await supabase.from('operational_outcomes').delete().in('id', removed);
+          if (error) logErr('delete operational_outcomes', error);
+        }
+        if (outcomes.length) {
+          const { error } = await supabase.from('operational_outcomes').upsert(outcomes.map(o => ({ id: o.id, name: o.name })));
+          if (error) logErr('upsert operational_outcomes', error);
+        }
+      })();
+    },
+    setPartyMethodMap: (map) => {
+      dispatch({ type: 'LOAD_STATE', payload: { partyMethodMap: map } });
+      (async () => {
+        const { error: delErr } = await supabase.from('responsible_party_methods').delete().neq('responsible_party', '__none__');
+        if (delErr) logErr('clear rpm', delErr);
+        const rows: any[] = [];
+        Object.entries(map).forEach(([party, methodIds]) => {
+          (methodIds || []).forEach(mid => rows.push({ responsible_party: party, method_id: mid }));
+        });
+        if (rows.length) {
+          const { error } = await supabase.from('responsible_party_methods').insert(rows);
+          if (error) logErr('insert rpm', error);
+        }
+      })();
+    },
+    deleteAttachmentEverywhere: async ({ id, url, storagePath }) => {
+      // 1. Remove from attachments table (by id or url)
+      try {
+        if (id) await supabase.from('attachments').delete().eq('id', id);
+        else if (url) await supabase.from('attachments').delete().eq('url', url);
+      } catch (e) { logErr('delete attachment row', e); }
+      // 2. Remove storage object
+      if (storagePath) { try { await deleteFile(storagePath); } catch { /* ignore */ } }
+      // 3. Strip from cases/companies/vehicles JSON arrays
+      const matches = (a: any) => (id && a.id === id) || (url && a.url === url);
+      for (const c of state.cases) {
+        if ((c.attachments || []).some(matches)) {
+          const next = { ...c, attachments: c.attachments.filter(a => !matches(a)) };
+          dispatch({ type: 'UPDATE_CASE', payload: next });
+          await supabase.from('cases').update({ attachments: next.attachments }).eq('id', c.id);
+        }
+      }
+      for (const co of state.companies) {
+        if ((co.attachments || []).some(matches)) {
+          const next = { ...co, attachments: (co.attachments || []).filter(a => !matches(a)) };
+          dispatch({ type: 'UPDATE_COMPANY', payload: next });
+          await supabase.from('companies').update({ attachments: next.attachments }).eq('id', co.id);
+        }
+      }
+      for (const v of state.vehicles) {
+        if ((v.attachments || []).some(matches)) {
+          const next = { ...v, attachments: (v.attachments || []).filter(a => !matches(a)) };
+          dispatch({ type: 'UPDATE_VEHICLE', payload: next });
+          await supabase.from('vehicles').update({ attachments: next.attachments }).eq('id', v.id);
+        }
+      }
     },
   };
 
