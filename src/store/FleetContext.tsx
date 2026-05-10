@@ -39,10 +39,19 @@ interface State {
   schedules: AgentSchedule[];
   inspections: WeeklyInspection[];
   inspectionStatuses: InspectionStatus[];
+  resolutionMethods: ResolutionMethod[];
+  operationalOutcomes: OperationalOutcome[];
+  partyMethodMap: PartyMethodMap;
 }
 
 const initialState: State = {
   companies: [],
+  agents: [],
+  vehicles: [],
+  cases: [],
+  payments: [],
+  activityLog: [],
+  statuses: DEFAULT_STATUSES,
   agents: [],
   vehicles: [],
   cases: [],
