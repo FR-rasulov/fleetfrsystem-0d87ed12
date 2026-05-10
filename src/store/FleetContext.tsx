@@ -480,7 +480,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = React.useState(true);
 
   const fetchAll = useCallback(async () => {
-    const [comps, ags, vehs, cs, sts, pays, logs, wstats, istats, shifts, insps, cfg] = await Promise.all([
+    const [comps, ags, vehs, cs, sts, pays, logs, wstats, istats, shifts, insps, cfg, rms, oos, rpms] = await Promise.all([
       supabase.from('companies').select('*').order('created_at', { ascending: true }),
       supabase.from('agents').select('*').order('created_at', { ascending: true }),
       supabase.from('vehicles').select('*').order('created_at', { ascending: true }),
@@ -493,6 +493,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       supabase.from('shifts').select('*').order('created_at', { ascending: true }),
       supabase.from('weekly_inspections').select('*').order('week_start', { ascending: true }),
       supabase.from('app_config').select('*'),
+      supabase.from('resolution_methods').select('*').order('created_at', { ascending: true }),
+      supabase.from('operational_outcomes').select('*').order('created_at', { ascending: true }),
+      supabase.from('responsible_party_methods').select('*'),
     ]);
 
     if (comps.error) logErr('load companies', comps.error);
@@ -514,20 +517,31 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       (stopsByCase[s.caseId] ||= []).push(s);
     });
 
-    // Build schedules from shift rows.
     const schedMap: Record<string, AgentSchedule> = {};
     (shifts.data || []).forEach((r: any) => {
       const sched = (schedMap[r.agent_id] ||= { agentId: r.agent_id, shifts: [] });
       sched.shifts.push({ id: r.id, day: r.day, start: r.start_time, end: r.end_time });
     });
 
-    // Build dropdowns from app_config rows.
     const ddPayload = { ...initialState.dropdowns };
     (cfg.data || []).forEach((r: any) => {
       if (DROPDOWN_KEYS.includes(r.key) && Array.isArray(r.value)) {
         (ddPayload as any)[r.key] = r.value;
       }
     });
+
+    // Build party→methods map
+    const partyMap: PartyMethodMap = {};
+    (rpms.data || []).forEach((r: any) => {
+      (partyMap[r.responsible_party] ||= []).push(r.method_id);
+    });
+
+    const resolutionMethods: ResolutionMethod[] = (rms.data || []).length
+      ? (rms.data as any[]).map((r: any) => ({ id: r.id, name: r.name }))
+      : DEFAULT_RESOLUTION_METHODS;
+    const operationalOutcomes: OperationalOutcome[] = (oos.data || []).length
+      ? (oos.data as any[]).map((r: any) => ({ id: r.id, name: r.name }))
+      : DEFAULT_OPERATIONAL_OUTCOMES;
 
     dispatch({ type: 'SET_COMPANIES', payload: (comps.data || []).map(companyFromRow) });
     dispatch({ type: 'SET_AGENTS', payload: (ags.data || []).map((r: any) => ({ id: r.id, name: r.name })) });
@@ -547,6 +561,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         schedules: Object.values(schedMap),
         inspections: (insps.data || []).map(inspectionFromRow),
         dropdowns: ddPayload,
+        resolutionMethods,
+        operationalOutcomes,
+        partyMethodMap: partyMap,
       },
     });
   }, []);
