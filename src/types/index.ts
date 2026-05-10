@@ -10,6 +10,17 @@ export interface CompanyAttachment {
   status?: 'uploading' | 'done' | 'error';
 }
 
+export type ContactRole = 'owner' | 'manager' | 'employee';
+
+export interface Contact {
+  id: string;
+  role: ContactRole;
+  name: string;
+  phone?: string;
+  email?: string;
+  title?: string;
+}
+
 export interface Company {
   id: string;
   name: string;
@@ -21,6 +32,9 @@ export interface Company {
   notes?: string;
   supportedPaymentMethods: string[];
   attachments?: CompanyAttachment[];
+  logoUrl?: string;
+  logoStoragePath?: string;
+  contacts?: Contact[];
   createdAt: string;
 }
 
