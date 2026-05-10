@@ -52,12 +52,6 @@ const initialState: State = {
   payments: [],
   activityLog: [],
   statuses: DEFAULT_STATUSES,
-  agents: [],
-  vehicles: [],
-  cases: [],
-  payments: [],
-  activityLog: [],
-  statuses: DEFAULT_STATUSES,
   dropdowns: {
     paymentMethods: [...PAYMENT_METHODS],
     categories: [...CASE_CATEGORIES],
@@ -70,6 +64,9 @@ const initialState: State = {
   schedules: [],
   inspections: [],
   inspectionStatuses: DEFAULT_INSPECTION_STATUSES,
+  resolutionMethods: DEFAULT_RESOLUTION_METHODS,
+  operationalOutcomes: DEFAULT_OPERATIONAL_OUTCOMES,
+  partyMethodMap: {},
 };
 
 type Action =
