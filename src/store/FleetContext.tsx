@@ -279,6 +279,8 @@ const caseFromRow = (r: any, stops: ServiceStop[] = []): Case => ({
   driverName: r.driver_name || '', category: r.category || '', issueDescription: r.issue_description || '',
   statusId: r.status_id, agentId: r.agent_id || undefined,
   address: r.address || undefined, responsibleParty: r.responsible_party || undefined,
+  resolutionMethodId: r.resolution_method_id || undefined,
+  operationalOutcomeId: r.operational_outcome_id || undefined,
   attachments: r.attachments || [], serviceStops: stops,
   openDate: r.open_date, doneDate: r.done_date || undefined, createdAt: r.created_at,
 });
@@ -288,6 +290,8 @@ const caseToRow = (c: Partial<Case>) => ({
   driver_name: c.driverName || '', category: c.category || '',
   issue_description: c.issueDescription || '', status_id: c.statusId,
   agent_id: c.agentId || null, address: c.address || null, responsible_party: c.responsibleParty || null,
+  resolution_method_id: c.resolutionMethodId || null,
+  operational_outcome_id: c.operationalOutcomeId || null,
   attachments: c.attachments || [],
   ...(c.openDate ? { open_date: c.openDate } : {}),
   done_date: c.doneDate || null,
