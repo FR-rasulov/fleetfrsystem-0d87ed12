@@ -335,21 +335,34 @@ export default function Companies() {
           </div>
         </div>
 
-        {/* Dense Company Header */}
+        {/* Company Header with logo */}
         <div className="surface-1 rounded-lg border border-border px-5 py-4 mb-5">
-          <h1 className="text-xl font-semibold tracking-tight mb-2">{selectedCompany.name}</h1>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>State: <span className="text-foreground font-medium">{selectedCompany.state}</span></span>
-            <span className="text-border">|</span>
-            <span>MC: <span className="text-foreground font-medium">{selectedCompany.mc || '—'}</span></span>
-            <span className="text-border">|</span>
-            <span>DOT: <span className="text-foreground font-medium">{selectedCompany.dot || '—'}</span></span>
-            <span className="text-border">|</span>
-            <span>Trucks: <span className="text-foreground font-semibold">{trucks.length}</span></span>
-            <span className="text-border">|</span>
-            <span>Trailers: <span className="text-foreground font-semibold">{trailers.length}</span></span>
-            <span className="text-border">|</span>
-            <span>Cases: <span className="text-foreground font-semibold">{cases.length}</span></span>
+          <div className="flex items-start gap-4">
+            <div className="h-16 w-16 rounded-lg border border-border bg-muted/40 flex items-center justify-center overflow-hidden shrink-0">
+              {selectedCompany.logoUrl ? (
+                <img src={selectedCompany.logoUrl} alt={selectedCompany.name} className="h-full w-full object-cover" />
+              ) : (
+                <span className="text-lg font-semibold text-muted-foreground">
+                  {selectedCompany.name.split(' ').map(s => s[0]).join('').slice(0, 2).toUpperCase()}
+                </span>
+              )}
+            </div>
+            <div className="flex-1 min-w-0">
+              <h1 className="text-xl font-semibold tracking-tight mb-1.5 truncate">{selectedCompany.name}</h1>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <span>State: <span className="text-foreground font-medium">{selectedCompany.state}</span></span>
+                <span className="text-border">|</span>
+                <span>MC: <span className="text-foreground font-medium">{selectedCompany.mc || '—'}</span></span>
+                <span className="text-border">|</span>
+                <span>DOT: <span className="text-foreground font-medium">{selectedCompany.dot || '—'}</span></span>
+                <span className="text-border">|</span>
+                <span>Trucks: <span className="text-foreground font-semibold">{trucks.length}</span></span>
+                <span className="text-border">|</span>
+                <span>Trailers: <span className="text-foreground font-semibold">{trailers.length}</span></span>
+                <span className="text-border">|</span>
+                <span>Cases: <span className="text-foreground font-semibold">{cases.length}</span></span>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -377,67 +390,94 @@ export default function Companies() {
         </div>
 
         {/* OVERVIEW */}
-        {activeTab === 'overview' && (
-          <div className="surface-1 rounded-lg border border-border p-5 space-y-5">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <span className="text-xs text-muted-foreground">Address</span>
-                <p className="text-sm font-medium mt-0.5">{selectedCompany.address || '—'}</p>
+        {activeTab === 'overview' && (() => {
+          const owner = (selectedCompany.contacts || []).find(c => c.role === 'owner');
+          const managers = (selectedCompany.contacts || []).filter(c => c.role === 'manager');
+          const employees = (selectedCompany.contacts || []).filter(c => c.role === 'employee');
+          return (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+            <div className="lg:col-span-2 space-y-4">
+              <div className="surface-1 rounded-lg border border-border p-5">
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Company Info</h3>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <span className="text-xs text-muted-foreground">Address</span>
+                    <p className="text-sm font-medium mt-0.5">{selectedCompany.address || '—'}</p>
+                  </div>
+                  <div>
+                    <span className="text-xs text-muted-foreground">State</span>
+                    <p className="text-sm font-medium mt-0.5">{selectedCompany.state}</p>
+                  </div>
+                  <div>
+                    <span className="text-xs text-muted-foreground">MC #</span>
+                    <p className="text-sm font-medium mt-0.5">{selectedCompany.mc || '—'}</p>
+                  </div>
+                  <div>
+                    <span className="text-xs text-muted-foreground">DOT #</span>
+                    <p className="text-sm font-medium mt-0.5">{selectedCompany.dot || '—'}</p>
+                  </div>
+                </div>
+                {selectedCompany.description && (
+                  <div className="mt-4">
+                    <span className="text-xs text-muted-foreground">Description</span>
+                    <p className="text-sm mt-0.5 line-clamp-3">{selectedCompany.description}</p>
+                  </div>
+                )}
+                {selectedCompany.notes && (
+                  <div className="mt-4">
+                    <span className="text-xs text-muted-foreground">Notes</span>
+                    <p className="text-sm mt-0.5 whitespace-pre-wrap">{selectedCompany.notes}</p>
+                  </div>
+                )}
               </div>
-              <div>
-                <span className="text-xs text-muted-foreground">State</span>
-                <p className="text-sm font-medium mt-0.5">{selectedCompany.state}</p>
+
+              {selectedCompany.supportedPaymentMethods.length > 0 && (
+                <div className="surface-1 rounded-lg border border-border p-5">
+                  <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Payment Methods</h3>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedCompany.supportedPaymentMethods.map(m => <PaymentBadge key={m} method={m} />)}
+                  </div>
+                </div>
+              )}
+
+              {(selectedCompany.attachments || []).length > 0 && (
+                <div className="surface-1 rounded-lg border border-border p-5">
+                  <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Attachments</h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                    {selectedCompany.attachments!.map(att => (
+                      <AttachmentTile
+                        key={att.id} attachment={att} scope="companies" ownerId={selectedCompany.id}
+                        onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
+                        onRename={renameCompanyAttachment} onDelete={deleteCompanyAttachment} onReplace={replaceCompanyAttachment}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Contacts column */}
+            <div className="space-y-4">
+              <div className="surface-1 rounded-lg border border-border p-4">
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Owner</h3>
+                {owner ? <ContactRow contact={owner} /> : <p className="text-xs text-muted-foreground italic">No owner set</p>}
               </div>
-              <div>
-                <span className="text-xs text-muted-foreground">MC #</span>
-                <p className="text-sm font-medium mt-0.5">{selectedCompany.mc || '—'}</p>
+              <div className="surface-1 rounded-lg border border-border p-4">
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Managers</h3>
+                {managers.length === 0 ? <p className="text-xs text-muted-foreground italic">None</p> : (
+                  <div className="space-y-2">{managers.map(c => <ContactRow key={c.id} contact={c} />)}</div>
+                )}
               </div>
-              <div>
-                <span className="text-xs text-muted-foreground">DOT #</span>
-                <p className="text-sm font-medium mt-0.5">{selectedCompany.dot || '—'}</p>
+              <div className="surface-1 rounded-lg border border-border p-4">
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Employees</h3>
+                {employees.length === 0 ? <p className="text-xs text-muted-foreground italic">None</p> : (
+                  <div className="space-y-2">{employees.map(c => <ContactRow key={c.id} contact={c} />)}</div>
+                )}
               </div>
             </div>
-            {selectedCompany.description && (
-              <div>
-                <span className="text-xs text-muted-foreground">Description</span>
-                <p className="text-sm mt-0.5">{selectedCompany.description}</p>
-              </div>
-            )}
-            {selectedCompany.notes && (
-              <div>
-                <span className="text-xs text-muted-foreground">Notes</span>
-                <p className="text-sm mt-0.5 whitespace-pre-wrap">{selectedCompany.notes}</p>
-              </div>
-            )}
-            {selectedCompany.supportedPaymentMethods.length > 0 && (
-              <div>
-                <span className="text-xs text-muted-foreground">Payment Methods</span>
-                <div className="flex flex-wrap gap-1.5 mt-1.5">
-                  {selectedCompany.supportedPaymentMethods.map(m => <PaymentBadge key={m} method={m} />)}
-                </div>
-              </div>
-            )}
-            {(selectedCompany.attachments || []).length > 0 && (
-              <div>
-                <span className="text-xs text-muted-foreground">Attachments</span>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2 mt-2">
-                  {selectedCompany.attachments!.map(att => (
-                    <AttachmentTile
-                      key={att.id}
-                      attachment={att}
-                      scope="companies"
-                      ownerId={selectedCompany.id}
-                      onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
-                      onRename={renameCompanyAttachment}
-                      onDelete={deleteCompanyAttachment}
-                      onReplace={replaceCompanyAttachment}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
           </div>
-        )}
+          );
+        })()}
 
         {/* TRUCKS */}
         {activeTab === 'trucks' && (
