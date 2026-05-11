@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ interface CaseFormDialogProps {
 }
 
 export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
-  const { state, addCase } = useFleet();
+  const { state, addCase, patchCase } = useFleet();
   const [caseNumber, setCaseNumber] = useState('');
   const [companyId, setCompanyId] = useState('');
   const [vehicleId, setVehicleId] = useState('');
@@ -23,47 +23,62 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
   const [agentId, setAgentId] = useState('');
   const [address, setAddress] = useState('');
   const [responsibleParty, setResponsibleParty] = useState('');
+  const [resolutionMethodId, setResolutionMethodId] = useState('');
+  const [operationalOutcomeId, setOperationalOutcomeId] = useState('');
 
   const companyVehicles = state.vehicles.filter(v => v.companyId === companyId);
   const defaultStatus = state.statuses.sort((a, b) => a.order - b.order)[0];
   const categories = state.dropdowns.categories;
   const parties = state.dropdowns.responsibleParties;
 
-  // Driver auto-fill when vehicle changes
+  // Cascading: filter resolution methods by responsibleParty mapping
+  const allowedMethods = useMemo(() => {
+    if (!responsibleParty) return state.resolutionMethods;
+    const allowedIds = state.partyMethodMap?.[responsibleParty];
+    if (!allowedIds || allowedIds.length === 0) return state.resolutionMethods;
+    return state.resolutionMethods.filter(m => allowedIds.includes(m.id));
+  }, [responsibleParty, state.resolutionMethods, state.partyMethodMap]);
+
   useEffect(() => {
     if (!vehicleId) return;
     const vehicle = state.vehicles.find(v => v.id === vehicleId);
-    if (vehicle?.assignedDriver) {
-      setDriverName(vehicle.assignedDriver);
-    }
+    if (vehicle?.assignedDriver) setDriverName(vehicle.assignedDriver);
   }, [vehicleId, state.vehicles]);
 
+  useEffect(() => {
+    // Clear method if it's no longer allowed under new party
+    if (resolutionMethodId && !allowedMethods.some(m => m.id === resolutionMethodId)) {
+      setResolutionMethodId('');
+    }
+  }, [allowedMethods, resolutionMethodId]);
+
   const handleCompanyChange = (v: string) => {
-    setCompanyId(v);
-    setVehicleId('');
-    setDriverName('');
+    setCompanyId(v); setVehicleId(''); setDriverName('');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!companyId || !vehicleId || !driverName || !category || !issueDescription || !defaultStatus || !caseNumber.trim()) return;
 
-    addCase({
-      caseNumber: caseNumber.trim(),
-      companyId,
-      vehicleId,
-      driverName,
-      category,
-      issueDescription,
-      statusId: defaultStatus.id,
-      agentId: agentId || undefined,
-      address: address || undefined,
+    const created = addCase({
+      caseNumber: caseNumber.trim(), companyId, vehicleId, driverName,
+      category, issueDescription, statusId: defaultStatus.id,
+      agentId: agentId || undefined, address: address || undefined,
       responsibleParty: responsibleParty || undefined,
     });
 
+    // Persist resolution/outcome after creation
+    if (created && (resolutionMethodId || operationalOutcomeId)) {
+      patchCase(created.id, c => ({
+        ...c,
+        resolutionMethodId: resolutionMethodId || undefined,
+        operationalOutcomeId: operationalOutcomeId || undefined,
+      }));
+    }
+
     setCaseNumber(''); setCompanyId(''); setVehicleId(''); setDriverName('');
     setCategory(''); setIssueDescription(''); setAgentId('');
-    setAddress(''); setResponsibleParty('');
+    setAddress(''); setResponsibleParty(''); setResolutionMethodId(''); setOperationalOutcomeId('');
     onOpenChange(false);
   };
 
@@ -137,6 +152,27 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
                 <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
                 <SelectContent>
                   {parties.map(r => <SelectItem key={r} value={r}>{r}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-1.5">
+              <Label className="text-xs">Resolution Method</Label>
+              <Select value={resolutionMethodId} onValueChange={setResolutionMethodId} disabled={!responsibleParty}>
+                <SelectTrigger><SelectValue placeholder={responsibleParty ? 'Select method' : 'Choose party first'} /></SelectTrigger>
+                <SelectContent>
+                  {allowedMethods.map(m => <SelectItem key={m.id} value={m.id}>{m.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">Operational Outcome</Label>
+              <Select value={operationalOutcomeId} onValueChange={setOperationalOutcomeId}>
+                <SelectTrigger><SelectValue placeholder="Optional" /></SelectTrigger>
+                <SelectContent>
+                  {state.operationalOutcomes.map(o => <SelectItem key={o.id} value={o.id}>{o.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
