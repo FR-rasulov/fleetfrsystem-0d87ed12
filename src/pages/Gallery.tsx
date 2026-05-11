@@ -2,9 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { useFleet } from '@/store/FleetContext';
 import { useNavigate } from 'react-router-dom';
-import { Search, Image as ImageIcon, Video, FileText, Download, ExternalLink } from 'lucide-react';
+import { Search, Image as ImageIcon, Video, FileText, Download, ExternalLink, Trash2, CheckSquare, Square, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
 import { Lightbox } from '@/components/Lightbox';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { useDebounce } from '@/hooks/useDebounce';
@@ -25,7 +30,7 @@ interface DBAttachment {
 }
 
 export default function Gallery() {
-  const { state } = useFleet();
+  const { state, deleteAttachmentEverywhere } = useFleet();
   const navigate = useNavigate();
   const [items, setItems] = useState<DBAttachment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -34,14 +39,18 @@ export default function Gallery() {
   const search = useDebounce(searchInput, 200);
   const [lightbox, setLightbox] = useState<{ url: string; type: 'image' | 'video'; name?: string } | null>(null);
 
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [confirmDelete, setConfirmDelete] = useState<DBAttachment | null>(null);
+  const [confirmBulk, setConfirmBulk] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
   useEffect(() => {
     let cancelled = false;
     (async () => {
       setLoading(true);
       const { data, error } = await (supabase as any)
-        .from('attachments')
-        .select('*')
-        .order('created_at', { ascending: false });
+        .from('attachments').select('*').order('created_at', { ascending: false });
       if (!cancelled) {
         if (error) console.error('[Gallery] load:', error);
         setItems(((data as DBAttachment[]) || []));
@@ -51,7 +60,6 @@ export default function Gallery() {
     return () => { cancelled = true; };
   }, []);
 
-  // Embedded attachments inside cases (jsonb), companies, vehicles — also include them.
   const embedded = useMemo(() => {
     const out: DBAttachment[] = [];
     state.cases.forEach(c => (c.attachments || []).forEach((a: any) => out.push({
@@ -75,7 +83,6 @@ export default function Gallery() {
     return out;
   }, [state.cases, state.companies, state.vehicles]);
 
-  // Merge DB + embedded, dedupe by url.
   const all = useMemo(() => {
     const seen = new Set<string>();
     return [...items, ...embedded].filter(a => {
@@ -133,52 +140,122 @@ export default function Gallery() {
     }
   };
 
+  const toggleSelect = (id: string) => {
+    setSelected(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const exitSelectMode = () => { setSelectMode(false); setSelected(new Set()); };
+
+  const performDelete = async (atts: DBAttachment[]) => {
+    setDeleting(true);
+    for (const a of atts) {
+      // Embedded items have synthetic id (prefixed); match by url+path for those.
+      const isEmbedded = a.id.includes('-emb-');
+      await deleteAttachmentEverywhere({
+        id: isEmbedded ? undefined : a.id,
+        url: a.url,
+        storagePath: a.storage_path || undefined,
+      });
+    }
+    // Remove from local list
+    const urls = new Set(atts.map(a => a.url));
+    setItems(prev => prev.filter(p => !urls.has(p.url)));
+    setSelected(new Set());
+    setDeleting(false);
+    setConfirmDelete(null);
+    setConfirmBulk(false);
+  };
+
   return (
     <div className="max-w-[1400px] mx-auto animate-fade-in">
       {lightbox && <Lightbox url={lightbox.url} type={lightbox.type} name={lightbox.name} onClose={() => setLightbox(null)} />}
+
+      <AlertDialog open={!!confirmDelete} onOpenChange={v => !v && setConfirmDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this file?</AlertDialogTitle>
+            <AlertDialogDescription>
+              <span className="font-medium text-foreground">{confirmDelete?.name}</span> will be permanently removed from storage and any case, company, or vehicle that references it. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={deleting} onClick={() => confirmDelete && performDelete([confirmDelete])} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {deleting ? 'Deleting…' : 'Delete'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmBulk} onOpenChange={v => !v && setConfirmBulk(false)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {selected.size} files?</AlertDialogTitle>
+            <AlertDialogDescription>
+              All selected files will be permanently removed from storage and any case, company, or vehicle that references them. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={deleting} onClick={() => {
+              const toDel = filtered.filter(a => selected.has(a.id));
+              performDelete(toDel);
+            }} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {deleting ? 'Deleting…' : `Delete ${selected.size}`}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div className="flex items-center justify-between mb-5">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Gallery</h1>
           <p className="text-sm text-muted-foreground mt-1">{counts.all} files across cases, companies, and vehicles</p>
         </div>
+        <div className="flex items-center gap-2">
+          {selectMode ? (
+            <>
+              <Button variant="destructive" size="sm" disabled={selected.size === 0} onClick={() => setConfirmBulk(true)}>
+                <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete ({selected.size})
+              </Button>
+              <Button variant="ghost" size="sm" onClick={exitSelectMode}>
+                <X className="h-3.5 w-3.5 mr-1" /> Cancel
+              </Button>
+            </>
+          ) : (
+            <Button variant="outline" size="sm" onClick={() => setSelectMode(true)}>
+              <CheckSquare className="h-3.5 w-3.5 mr-1" /> Select
+            </Button>
+          )}
+        </div>
       </div>
 
-      {/* Sticky filter/search */}
       <div className="sticky top-0 z-20 -mx-1 px-1 py-3 bg-background/85 backdrop-blur border-b border-border mb-4 space-y-2">
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search filenames, descriptions, owners…"
-            value={searchInput}
-            onChange={e => setSearchInput(e.target.value)}
-            className="pl-9 h-9"
-          />
+          <Input placeholder="Search filenames, descriptions, owners…" value={searchInput} onChange={e => setSearchInput(e.target.value)} className="pl-9 h-9" />
         </div>
         <div className="flex flex-wrap gap-1">
           {tabs.map(t => (
-            <button
-              key={t.key}
-              onClick={() => setTab(t.key)}
+            <button key={t.key} onClick={() => setTab(t.key)}
               className={cn(
                 'inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-all',
                 tab === t.key
                   ? 'bg-primary/10 border-primary/40 text-primary'
                   : 'bg-card border-border text-muted-foreground hover:text-foreground hover:border-primary/20',
-              )}
-            >
-              {t.icon}
-              {t.label}
-              <span className="ml-0.5 opacity-60">{counts[t.key]}</span>
+              )}>
+              {t.icon}{t.label}<span className="ml-0.5 opacity-60">{counts[t.key]}</span>
             </button>
           ))}
         </div>
       </div>
 
       {loading ? (
-        <div className="surface-1 rounded-lg border border-border p-12 text-center text-sm text-muted-foreground">
-          Loading…
-        </div>
+        <div className="surface-1 rounded-lg border border-border p-12 text-center text-sm text-muted-foreground">Loading…</div>
       ) : filtered.length === 0 ? (
         <div className="surface-1 rounded-lg border border-border p-12 text-center">
           <ImageIcon className="h-8 w-8 text-muted-foreground/40 mx-auto mb-3" />
@@ -192,28 +269,43 @@ export default function Gallery() {
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5">
                 {media.map(a => {
                   const owner = ownerLabel(a, state);
+                  const isSelected = selected.has(a.id);
                   return (
-                    <button
-                      key={a.id}
-                      onClick={() => setLightbox({ url: a.url, type: a.file_type as 'image' | 'video', name: a.name })}
-                      className="group relative aspect-square overflow-hidden rounded-lg border border-border bg-muted/30 hover:border-primary/30 transition-all hover:shadow-lg"
-                    >
-                      {a.file_type === 'image' ? (
-                        <img src={a.url} alt={a.name} loading="lazy" className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center bg-black/40">
-                          <video src={a.url} muted className="w-full h-full object-cover" />
-                          <Video className="absolute h-8 w-8 text-white/80 drop-shadow" />
-                        </div>
-                      )}
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                    <div key={a.id} className={cn(
+                      "group relative aspect-square overflow-hidden rounded-lg border bg-muted/30 transition-all",
+                      isSelected ? "border-primary ring-2 ring-primary/40" : "border-border hover:border-primary/30 hover:shadow-lg"
+                    )}>
+                      <button
+                        onClick={() => selectMode ? toggleSelect(a.id) : setLightbox({ url: a.url, type: a.file_type as 'image' | 'video', name: a.name })}
+                        className="absolute inset-0 w-full h-full"
+                      >
+                        {a.file_type === 'image' ? (
+                          <img src={a.url} alt={a.name} loading="lazy" className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center bg-black/40">
+                            <video src={a.url} muted className="w-full h-full object-cover" />
+                            <Video className="absolute h-8 w-8 text-white/80 drop-shadow" />
+                          </div>
+                        )}
+                      </button>
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
                         <p className="text-[11px] text-white truncate font-medium">{a.name}</p>
                         <p className="text-[10px] text-white/70 truncate">{owner}</p>
                       </div>
                       <span className="absolute top-1.5 left-1.5 text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-background/80 backdrop-blur text-muted-foreground border border-border">
                         {a.entity_type}
                       </span>
-                    </button>
+                      {selectMode ? (
+                        <button onClick={() => toggleSelect(a.id)} className="absolute top-1.5 right-1.5 bg-background/90 rounded p-1 border border-border">
+                          {isSelected ? <CheckSquare className="h-3.5 w-3.5 text-primary" /> : <Square className="h-3.5 w-3.5 text-muted-foreground" />}
+                        </button>
+                      ) : (
+                        <button onClick={(e) => { e.stopPropagation(); setConfirmDelete(a); }}
+                          className="absolute top-1.5 right-1.5 bg-background/90 rounded p-1 border border-border opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:bg-destructive hover:text-destructive-foreground">
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -227,6 +319,7 @@ export default function Gallery() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-border bg-muted/30">
+                      {selectMode && <th className="w-10 px-3 py-2.5" />}
                       <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-3 py-2.5">Name</th>
                       <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-3 py-2.5 hidden md:table-cell">Owner</th>
                       <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-3 py-2.5 hidden lg:table-cell">Description</th>
@@ -235,29 +328,40 @@ export default function Gallery() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
-                    {docs.map(a => (
-                      <tr key={a.id} className="group hover:bg-accent/30 transition-colors">
-                        <td className="px-3 py-2.5 text-sm">
-                          <div className="flex items-center gap-2 min-w-0">
-                            <FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                            <a href={a.url} target="_blank" rel="noopener noreferrer" className="truncate hover:text-primary">{a.name}</a>
-                          </div>
-                        </td>
-                        <td className="px-3 py-2.5 text-xs hidden md:table-cell">
-                          <button onClick={() => goToOwner(a)} className="text-primary hover:underline truncate inline-block max-w-[200px] align-middle">
-                            {ownerLabel(a, state)}
-                          </button>
-                        </td>
-                        <td className="px-3 py-2.5 text-xs text-muted-foreground hidden lg:table-cell truncate max-w-[300px]">{a.description || '—'}</td>
-                        <td className="px-3 py-2.5 text-xs text-muted-foreground hidden sm:table-cell whitespace-nowrap">{format(new Date(a.created_at), 'MMM d, yyyy')}</td>
-                        <td className="px-3 py-2.5">
-                          <div className="flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <a href={a.url} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground p-1" title="Open"><ExternalLink className="h-3.5 w-3.5" /></a>
-                            <a href={a.url} download={a.name} className="text-muted-foreground hover:text-foreground p-1" title="Download"><Download className="h-3.5 w-3.5" /></a>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                    {docs.map(a => {
+                      const isSelected = selected.has(a.id);
+                      return (
+                        <tr key={a.id} className={cn("group transition-colors", isSelected ? "bg-primary/5" : "hover:bg-accent/30")}>
+                          {selectMode && (
+                            <td className="px-3 py-2.5">
+                              <button onClick={() => toggleSelect(a.id)}>
+                                {isSelected ? <CheckSquare className="h-4 w-4 text-primary" /> : <Square className="h-4 w-4 text-muted-foreground" />}
+                              </button>
+                            </td>
+                          )}
+                          <td className="px-3 py-2.5 text-sm">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <FileText className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              <a href={a.url} target="_blank" rel="noopener noreferrer" className="truncate hover:text-primary">{a.name}</a>
+                            </div>
+                          </td>
+                          <td className="px-3 py-2.5 text-xs hidden md:table-cell">
+                            <button onClick={() => goToOwner(a)} className="text-primary hover:underline truncate inline-block max-w-[200px] align-middle">{ownerLabel(a, state)}</button>
+                          </td>
+                          <td className="px-3 py-2.5 text-xs text-muted-foreground hidden lg:table-cell truncate max-w-[300px]">{a.description || '—'}</td>
+                          <td className="px-3 py-2.5 text-xs text-muted-foreground hidden sm:table-cell whitespace-nowrap">{format(new Date(a.created_at), 'MMM d, yyyy')}</td>
+                          <td className="px-3 py-2.5">
+                            <div className="flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                              <a href={a.url} target="_blank" rel="noopener noreferrer" className="text-muted-foreground hover:text-foreground p-1" title="Open"><ExternalLink className="h-3.5 w-3.5" /></a>
+                              <a href={a.url} download={a.name} className="text-muted-foreground hover:text-foreground p-1" title="Download"><Download className="h-3.5 w-3.5" /></a>
+                              {!selectMode && (
+                                <button onClick={() => setConfirmDelete(a)} className="text-muted-foreground hover:text-destructive p-1" title="Delete"><Trash2 className="h-3.5 w-3.5" /></button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
