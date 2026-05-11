@@ -694,10 +694,47 @@ export default function CaseDetail() {
                 <InlineSelectEdit
                   value={caseData.responsibleParty || ''}
                   options={partyOptions.map(r => ({ id: r, label: r }))}
-                  onSave={v => updateField('responsibleParty', v || undefined)}
+                  onSave={v => {
+                    updateField('responsibleParty', v || undefined);
+                    // Clear resolution method if no longer allowed for new party
+                    const allowed = state.partyMethodMap?.[v] || [];
+                    if (caseData.resolutionMethodId && allowed.length > 0 && !allowed.includes(caseData.resolutionMethodId)) {
+                      updateField('resolutionMethodId', undefined);
+                    }
+                  }}
                   renderValue={<span className="font-medium">{caseData.responsibleParty || '—'}</span>}
                 />
               </div>
+              {(() => {
+                const allowed = caseData.responsibleParty ? (state.partyMethodMap?.[caseData.responsibleParty] || []) : [];
+                const methodOpts = allowed.length > 0
+                  ? state.resolutionMethods.filter(m => allowed.includes(m.id))
+                  : state.resolutionMethods;
+                const currentMethod = state.resolutionMethods.find(m => m.id === caseData.resolutionMethodId);
+                const currentOutcome = state.operationalOutcomes.find(o => o.id === caseData.operationalOutcomeId);
+                return (
+                  <>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Resolution</span>
+                      <InlineSelectEdit
+                        value={caseData.resolutionMethodId || ''}
+                        options={methodOpts.map(m => ({ id: m.id, label: m.name }))}
+                        onSave={v => updateField('resolutionMethodId', v || undefined)}
+                        renderValue={<span className="font-medium">{currentMethod?.name || '—'}</span>}
+                      />
+                    </div>
+                    <div className="flex justify-between text-sm">
+                      <span className="text-muted-foreground">Outcome</span>
+                      <InlineSelectEdit
+                        value={caseData.operationalOutcomeId || ''}
+                        options={state.operationalOutcomes.map(o => ({ id: o.id, label: o.name }))}
+                        onSave={v => updateField('operationalOutcomeId', v || undefined)}
+                        renderValue={<span className="font-medium">{currentOutcome?.name || '—'}</span>}
+                      />
+                    </div>
+                  </>
+                );
+              })()}
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Address</span>
                 <InlineEdit value={caseData.address || ''} onSave={v => updateField('address', v || undefined)} className="font-medium text-right max-w-[60%]" />
