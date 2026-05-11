@@ -19,9 +19,28 @@ import { PullToRefresh } from '@/components/PullToRefresh';
 import { useDebounce } from '@/hooks/useDebounce';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useNavigate } from 'react-router-dom';
-import type { Company, Vehicle, OwnershipType } from '@/types';
+import type { Company, Vehicle, OwnershipType, Contact } from '@/types';
 import { OWNERSHIP_TYPES } from '@/types';
 import { formatModelYear } from '@/lib/vehicleFormat';
+import { Phone, Mail } from 'lucide-react';
+
+function ContactRow({ contact }: { contact: Contact }) {
+  return (
+    <div className="space-y-1">
+      <p className="text-sm font-medium">{contact.name || <span className="italic text-muted-foreground">Unnamed</span>}</p>
+      {contact.phone && (
+        <a href={`tel:${contact.phone}`} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary">
+          <Phone className="h-3 w-3" /> {contact.phone}
+        </a>
+      )}
+      {contact.email && (
+        <a href={`mailto:${contact.email}`} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-primary truncate">
+          <Mail className="h-3 w-3" /> {contact.email}
+        </a>
+      )}
+    </div>
+  );
+}
 
 type TabKey = 'overview' | 'trucks' | 'trailers' | 'files' | 'cases' | 'inspections';
 
