@@ -25,6 +25,7 @@ interface DynamicDropdowns {
   leaseProviders: string[];
   truckModels: string[];
   trailerModels: string[];
+  shopServices: string[];
 }
 
 interface State {
@@ -42,6 +43,8 @@ interface State {
   resolutionMethods: ResolutionMethod[];
   operationalOutcomes: OperationalOutcome[];
   partyMethodMap: PartyMethodMap;
+  shops: Shop[];
+  caseShops: CaseShop[];
 }
 
 const initialState: State = {
@@ -60,6 +63,7 @@ const initialState: State = {
     leaseProviders: [...DEFAULT_LEASE_PROVIDERS],
     truckModels: ['Freightliner Cascadia', 'Volvo VNL', 'Kenworth T680', 'Peterbilt 579', 'International LT'],
     trailerModels: ['Great Dane', 'Utility Reefer', 'Wabash DuraPlate', 'Hyundai Translead', 'Stoughton'],
+    shopServices: [...DEFAULT_SHOP_SERVICES],
   },
   schedules: [],
   inspections: [],
@@ -67,6 +71,8 @@ const initialState: State = {
   resolutionMethods: DEFAULT_RESOLUTION_METHODS,
   operationalOutcomes: DEFAULT_OPERATIONAL_OUTCOMES,
   partyMethodMap: {},
+  shops: [],
+  caseShops: [],
 };
 
 type Action =
