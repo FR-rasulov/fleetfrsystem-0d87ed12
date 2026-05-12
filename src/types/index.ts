@@ -277,6 +277,54 @@ export const US_STATES = [
   'VA','WA','WV','WI','WY','DC'
 ];
 
+export type ShopStatus = 'Active' | 'Preferred' | 'Blocked';
+export const SHOP_STATUSES: ShopStatus[] = ['Active', 'Preferred', 'Blocked'];
+
+export interface ShopAttachment {
+  id: string;
+  name: string;
+  url: string;
+  storagePath?: string;
+  type: 'image' | 'video' | 'file';
+  mimeType?: string;
+  description?: string;
+  createdAt: string;
+  status?: 'uploading' | 'done' | 'error';
+}
+
+export interface Shop {
+  id: string;
+  name: string;
+  logoUrl?: string;
+  address?: string;
+  state?: string;
+  city?: string;
+  phone?: string;
+  email?: string;
+  hourlyRate?: number;
+  discountNotes?: string;
+  internalNotes?: string;
+  status: ShopStatus;
+  services: string[];
+  attachments?: ShopAttachment[];
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface CaseShop {
+  id: string;
+  caseId: string;
+  shopId?: string;          // optional — keeps link even if shop deleted
+  shopNameSnapshot: string; // preserved historical data
+  shopAddressSnapshot: string;
+  createdAt: string;
+}
+
+export const DEFAULT_SHOP_SERVICES = [
+  'Tires', 'Brakes', 'Engine Diagnostics', 'Oil Change', 'Welding',
+  'Trailer Repair', 'Tow Service', 'Electrical', 'DOT Inspection', 'Mobile Repair',
+];
+
 export const DEFAULT_STATUSES: WorkflowStatus[] = [
   { id: 'new', name: 'New', color: '#3b82f6', order: 0, isFinal: false },
   { id: 'in-progress', name: 'In Progress', color: '#f59e0b', order: 1, isFinal: false },
