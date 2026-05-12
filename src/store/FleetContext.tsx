@@ -957,7 +957,55 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         }
       })();
     },
-    deleteAttachmentEverywhere: async ({ id, url, storagePath }) => {
+    addShop: (data) => {
+      const shop: Shop = { ...data, id: uuid(), createdAt: new Date().toISOString() };
+      dispatch({ type: 'LOAD_STATE', payload: { shops: [...state.shops, shop] } });
+      supabase.from('shops').insert({
+        id: shop.id, name: shop.name, logo_url: shop.logoUrl || null,
+        address: shop.address || null, state: shop.state || null, city: shop.city || null,
+        phone: shop.phone || null, email: shop.email || null,
+        hourly_rate: shop.hourlyRate ?? null,
+        discount_notes: shop.discountNotes || null, internal_notes: shop.internalNotes || null,
+        status: shop.status, services: shop.services || [], attachments: shop.attachments || [],
+      }).then(({ error }: any) => { if (error) logErr('insert shop', error); });
+      return shop;
+    },
+    updateShop: (shop) => {
+      dispatch({ type: 'LOAD_STATE', payload: { shops: state.shops.map(s => s.id === shop.id ? shop : s) } });
+      supabase.from('shops').update({
+        name: shop.name, logo_url: shop.logoUrl || null,
+        address: shop.address || null, state: shop.state || null, city: shop.city || null,
+        phone: shop.phone || null, email: shop.email || null,
+        hourly_rate: shop.hourlyRate ?? null,
+        discount_notes: shop.discountNotes || null, internal_notes: shop.internalNotes || null,
+        status: shop.status, services: shop.services || [], attachments: shop.attachments || [],
+      }).eq('id', shop.id).then(({ error }: any) => { if (error) logErr('update shop', error); });
+    },
+    deleteShop: async (id) => {
+      dispatch({ type: 'LOAD_STATE', payload: {
+        shops: state.shops.filter(s => s.id !== id),
+        caseShops: state.caseShops.filter(cs => cs.shopId !== id),
+      } });
+      await supabase.from('case_shops').delete().eq('shop_id', id);
+      await supabase.from('shops').delete().eq('id', id);
+    },
+    addCaseShop: (caseId, shop) => {
+      const cs: CaseShop = {
+        id: uuid(), caseId, shopId: shop.id,
+        shopNameSnapshot: shop.name,
+        shopAddressSnapshot: [shop.address, shop.city, shop.state].filter(Boolean).join(', '),
+        createdAt: new Date().toISOString(),
+      };
+      dispatch({ type: 'LOAD_STATE', payload: { caseShops: [...state.caseShops, cs] } });
+      supabase.from('case_shops').insert({
+        id: cs.id, case_id: cs.caseId, shop_id: cs.shopId,
+        shop_name_snapshot: cs.shopNameSnapshot, shop_address_snapshot: cs.shopAddressSnapshot,
+      }).then(({ error }: any) => { if (error) logErr('insert case_shop', error); });
+    },
+    removeCaseShop: (id) => {
+      dispatch({ type: 'LOAD_STATE', payload: { caseShops: state.caseShops.filter(cs => cs.id !== id) } });
+      supabase.from('case_shops').delete().eq('id', id).then(({ error }: any) => { if (error) logErr('delete case_shop', error); });
+    },
       // 1. Remove from attachments table (by id or url)
       try {
         if (id) await supabase.from('attachments').delete().eq('id', id);
