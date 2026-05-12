@@ -575,6 +575,21 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         resolutionMethods,
         operationalOutcomes,
         partyMethodMap: partyMap,
+        shops: (shopsRes.data || []).map((r: any) => ({
+          id: r.id, name: r.name, logoUrl: r.logo_url || undefined,
+          address: r.address || undefined, state: r.state || undefined, city: r.city || undefined,
+          phone: r.phone || undefined, email: r.email || undefined,
+          hourlyRate: r.hourly_rate != null ? Number(r.hourly_rate) : undefined,
+          discountNotes: r.discount_notes || undefined, internalNotes: r.internal_notes || undefined,
+          status: (r.status || 'Active') as any, services: r.services || [],
+          attachments: r.attachments || [],
+          createdAt: r.created_at, updatedAt: r.updated_at,
+        })),
+        caseShops: (csRes.data || []).map((r: any) => ({
+          id: r.id, caseId: r.case_id, shopId: r.shop_id || undefined,
+          shopNameSnapshot: r.shop_name_snapshot || '', shopAddressSnapshot: r.shop_address_snapshot || '',
+          createdAt: r.created_at,
+        })),
       },
     });
   }, []);
