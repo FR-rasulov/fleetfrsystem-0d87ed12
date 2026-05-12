@@ -372,6 +372,11 @@ interface FleetContextValue {
   setPartyMethodMap: (map: PartyMethodMap) => void;
   /** Globally delete an attachment: DB row + storage + strip from any case/company/vehicle attachments JSON arrays. */
   deleteAttachmentEverywhere: (target: { id?: string; url?: string; storagePath?: string | null }) => Promise<void>;
+  addShop: (data: Omit<Shop, 'id' | 'createdAt'>) => Shop;
+  updateShop: (shop: Shop) => void;
+  deleteShop: (id: string) => Promise<void>;
+  addCaseShop: (caseId: string, shop: Shop) => void;
+  removeCaseShop: (id: string) => void;
 }
 
 const FleetContext = createContext<FleetContextValue | null>(null);
