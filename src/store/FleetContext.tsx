@@ -1006,6 +1006,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       dispatch({ type: 'LOAD_STATE', payload: { caseShops: state.caseShops.filter(cs => cs.id !== id) } });
       supabase.from('case_shops').delete().eq('id', id).then(({ error }: any) => { if (error) logErr('delete case_shop', error); });
     },
+    deleteAttachmentEverywhere: async ({ id, url, storagePath }) => {
       // 1. Remove from attachments table (by id or url)
       try {
         if (id) await supabase.from('attachments').delete().eq('id', id);
