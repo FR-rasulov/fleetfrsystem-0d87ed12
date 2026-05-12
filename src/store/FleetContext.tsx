@@ -196,7 +196,7 @@ const LEGACY_KEY = 'fleet-mgmt-state';
 const MIGRATION_FLAG = 'fleet-mgmt-cloud-migrated-v1';
 const CONFIG_MIGRATION_FLAG = 'fleet-mgmt-cloud-config-migrated-v1';
 
-const DROPDOWN_KEYS = ['paymentMethods', 'categories', 'responsibleParties', 'vehicleStatuses', 'leaseProviders', 'truckModels', 'trailerModels'] as const;
+const DROPDOWN_KEYS = ['paymentMethods', 'categories', 'responsibleParties', 'vehicleStatuses', 'leaseProviders', 'truckModels', 'trailerModels', 'shopServices'] as const;
 type DropdownKey = typeof DROPDOWN_KEYS[number];
 
 /* ── Config row mappers ── */
