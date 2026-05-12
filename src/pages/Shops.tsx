@@ -1,0 +1,981 @@
+import { useMemo, useState, useEffect } from "react";
+
+import {
+  Plus,
+  Search,
+  Pencil,
+  Trash2,
+  MapPin,
+  Phone,
+  Mail,
+  Wrench,
+  Activity,
+  DollarSign,
+  Building2,
+  Paperclip,
+  FileText,
+} from "lucide-react";
+
+import { useFleet } from "@/store/FleetContext";
+
+import type { Shop } from "@/types";
+
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+import { ShopModal } from "@/components/shops/ShopModal";
+
+export default function Shops() {
+  const { shops, addShop, updateShop, deleteShop, dropdowns } = useFleet();
+
+  const [query, setQuery] = useState("");
+  const [selectedState, setSelectedState] = useState("all");
+  const [selectedStatus, setSelectedStatus] = useState("all");
+  const [selectedService, setSelectedService] = useState("all");
+
+  const [modalOpen, setModalOpen] = useState(false);
+
+  const [editingShop, setEditingShop] = useState<Shop | null>(null);
+
+  const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
+
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setSelectedShop(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  const [deleteTarget, setDeleteTarget] = useState<Shop | null>(null);
+
+  const filtered = useMemo(() => {
+    return shops.filter((shop) => {
+      const searchBlob = [
+        shop.name,
+        shop.city,
+        shop.state,
+        shop.phone,
+        shop.email,
+        shop.address,
+        shop.status,
+        shop.internalNotes,
+        shop.discountNotes,
+        ...(shop.services || []),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      const matchesSearch = searchBlob.includes(query.toLowerCase());
+
+      const matchesState =
+        selectedState === "all" || shop.state === selectedState;
+
+      const matchesStatus =
+        selectedStatus === "all" || shop.status === selectedStatus;
+
+      const matchesService =
+        selectedService === "all" ||
+        (shop.services || []).includes(selectedService);
+
+      return matchesSearch && matchesState && matchesStatus && matchesService;
+    });
+  }, [shops, query, selectedState, selectedStatus, selectedService]);
+
+  const totalHourly = shops.reduce((acc, s) => acc + (s.hourlyRate || 0), 0);
+
+  const avgRate = shops.length ? Math.round(totalHourly / shops.length) : 0;
+
+  const totalServices = new Set(shops.flatMap((s) => s.services || [])).size;
+
+  const activeShops = shops.filter((s) => s.status === "Active").length;
+
+  return (
+    <>
+      <div className="space-y-4">
+        {/* HEADER */}
+
+        <div className="flex items-start justify-between">
+          <div className="space-y-1">
+            <h1 className="text-2xl font-semibold tracking-tight">
+              Repair Shops
+            </h1>
+
+            <p className="text-[11px] text-muted-foreground">
+              Manage repair vendors, pricing, contacts, and service operations.
+            </p>
+          </div>
+
+          <Button
+            className="h-9 rounded-xl px-5 shadow-lg shadow-primary/10"
+            onClick={() => {
+              setEditingShop(null);
+              setModalOpen(true);
+            }}
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Add Shop
+          </Button>
+        </div>
+
+        {/* STATS */}
+
+        <div className="grid gap-4 md:grid-cols-4">
+          <StatsCard
+            icon={Building2}
+            label="Total Shops"
+            value={shops.length}
+          />
+
+          <StatsCard icon={Activity} label="Active Shops" value={activeShops} />
+
+          <StatsCard
+            icon={DollarSign}
+            label="Avg Hourly Rate"
+            value={`$${avgRate}`}
+          />
+
+          <StatsCard
+            icon={Wrench}
+            label="Total Services"
+            value={totalServices}
+          />
+        </div>
+
+        {/* FILTERS */}
+
+        <Card className="rounded-2xl border-border bg-[#0F1117]/80 p-3 backdrop-blur-xl">
+          <div className="flex flex-wrap gap-3">
+            <div className="relative min-w-[260px] flex-1">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+
+              <Input
+                placeholder="Search shops, contacts, services, notes..."
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="h-10 rounded-xl border-border bg-background/40 pl-9"
+              />
+            </div>
+
+            <Select value={selectedState} onValueChange={setSelectedState}>
+              <SelectTrigger className="h-10 w-[150px] rounded-xl bg-background/40">
+                <SelectValue placeholder="State" />
+              </SelectTrigger>
+
+              <SelectContent>
+                <SelectItem value="all">All States</SelectItem>
+
+                {[...new Set(shops.map((s) => s.state).filter(Boolean))].map(
+                  (state) => (
+                    <SelectItem key={state} value={state}>
+                      {state}
+                    </SelectItem>
+                  ),
+                )}
+              </SelectContent>
+            </Select>
+
+            <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+              <SelectTrigger className="h-10 w-[150px] rounded-xl bg-background/40">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="Active">Active</SelectItem>
+                <SelectItem value="Inactive">Inactive</SelectItem>
+                <SelectItem value="Preferred">Preferred</SelectItem>
+                <SelectItem value="Blocked">Blocked</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={selectedService} onValueChange={setSelectedService}>
+              <SelectTrigger className="h-10 w-[180px] rounded-xl bg-background/40">
+                <SelectValue placeholder="Service" />
+              </SelectTrigger>
+
+              <SelectContent>
+                <SelectItem value="all">All Services</SelectItem>
+
+                {dropdowns.shopServices.map((service) => (
+                  <SelectItem key={service} value={service}>
+                    {service}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </Card>
+
+        {/* TABLE */}
+
+        <Card className="overflow-hidden rounded-2xl border border-border bg-[#0F1117]/70 backdrop-blur-xl">
+          <div className="overflow-x-auto">
+            <table className="w-full">
+              <thead className="border-b border-border bg-muted/20">
+                <tr>
+                  {[
+                    "SHOP",
+                    "LOCATION",
+                    "CONTACT",
+                    "SERVICES",
+                    "ATTACH",
+                    "NOTES",
+                    "RATE",
+                    "STATUS",
+                    "",
+                  ].map((item) => (
+                    <th
+                      key={item}
+                      className="px-6 py-4 text-left text-[11px] font-medium tracking-[0.12em] text-muted-foreground"
+                    >
+                      {item}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+
+              <tbody>
+                {filtered.map((shop) => (
+                  <tr
+                    key={shop.id}
+                    onClick={() => setSelectedShop(shop)}
+                    className={`
+                      cursor-pointer
+                      border-b
+                      border-border/40
+                      transition-colors
+                      hover:bg-white/[0.025]
+
+                      ${selectedShop?.id === shop.id ? "bg-primary/[0.04]" : ""}
+                    `}
+                  >
+                    {/* SHOP */}
+
+                    <td className="px-6 py-5">
+                      <div className="space-y-1">
+                        <p className="whitespace-nowrap text-[13px] font-medium text-white">
+                          {shop.name}
+                        </p>
+
+                        <div className="flex items-center gap-2">
+                          <div
+                            className={`
+                              h-2 w-2 rounded-full
+
+                              ${
+                                shop.status === "Active"
+                                  ? "bg-emerald-400"
+                                  : shop.status === "Preferred"
+                                    ? "bg-blue-400"
+                                    : shop.status === "Blocked"
+                                      ? "bg-red-400"
+                                      : "bg-zinc-500"
+                              }
+                            `}
+                          />
+
+                          <span className="text-[11px] text-muted-foreground">
+                            {shop.status}
+                          </span>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* LOCATION */}
+
+                    <td className="min-w-[160px] px-6 py-5">
+                      <div className="flex gap-3">
+                        <MapPin className="mt-0.5 h-4 w-4 text-muted-foreground" />
+
+                        <div className="space-y-1">
+                          <p className="text-[12px] text-white">
+                            {shop.city || "—"}, {shop.state || "—"}
+                          </p>
+
+                          <p className="max-w-[240px] truncate text-[11px] text-muted-foreground">
+                            {shop.address || "No address"}
+                          </p>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* CONTACT */}
+
+                    <td className="px-6 py-5">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-[12px]">
+                          <Phone className="h-3.5 w-3.5 text-muted-foreground" />
+
+                          <span>{shop.phone || "No phone"}</span>
+                        </div>
+
+                        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+                          <Mail className="h-3.5 w-3.5" />
+
+                          <span>{shop.email || "No email"}</span>
+                        </div>
+                      </div>
+                    </td>
+
+                    {/* SERVICES */}
+
+                    <td className="px-6 py-5">
+                      <div className="flex max-w-[240px] flex-wrap gap-2">
+                        {(shop.services || []).slice(0, 2).map((service) => (
+                          <div
+                            key={service}
+                            className="rounded-lg border border-primary/10 bg-primary/10 px-2 py-0.5 text-[10px] text-primary"
+                          >
+                            {service}
+                          </div>
+                        ))}
+
+                        {(shop.services || []).length > 2 && (
+                          <div className="rounded-lg bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
+                            +{(shop.services || []).length - 2}
+                          </div>
+                        )}
+                      </div>
+                    </td>
+
+                    {/* ATTACHMENTS */}
+
+                    <td className="px-6 py-5">
+                      {shop.attachments?.length ? (
+                        <div className="inline-flex items-center gap-2 rounded-full border border-primary/10 bg-primary/10 px-2.5 py-1 text-[10px] text-primary">
+                          <Paperclip className="h-3 w-3" />
+
+                          {shop.attachments.length}
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground">
+                          —
+                        </span>
+                      )}
+                    </td>
+
+                    {/* NOTES */}
+
+                    <td className="max-w-[220px] px-6 py-5">
+                      <p className="line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
+                        {shop.internalNotes || shop.discountNotes || "No notes"}
+                      </p>
+                    </td>
+
+                    {/* RATE */}
+
+                    <td className="px-6 py-5">
+                      <p className="text-[13px] font-semibold text-white">
+                        ${shop.hourlyRate || 0}/hr
+                      </p>
+                    </td>
+
+                    {/* STATUS */}
+
+                    <td className="px-6 py-5">
+                      <div
+                        className={`
+                          inline-flex
+                          rounded-full
+                          border
+                          px-2
+                          py-0.5
+                          text-[10px]
+                          font-medium
+
+                          ${
+                            shop.status === "Active"
+                              ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
+                              : shop.status === "Preferred"
+                                ? "border-blue-500/20 bg-blue-500/10 text-blue-400"
+                                : shop.status === "Blocked"
+                                  ? "border-red-500/20 bg-red-500/10 text-red-400"
+                                  : "border-zinc-500/20 bg-zinc-500/10 text-zinc-400"
+                          }
+                        `}
+                      >
+                        {shop.status}
+                      </div>
+                    </td>
+
+                    {/* ACTIONS */}
+
+                    <td className="px-6 py-5">
+                      <div className="flex justify-end gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 rounded-xl hover:bg-white/5"
+                          onClick={(e) => {
+                            e.stopPropagation();
+
+                            setEditingShop(shop);
+                            setModalOpen(true);
+                          }}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-8 w-8 rounded-xl text-red-400 hover:bg-red-500/10"
+                          onClick={(e) => {
+                            e.stopPropagation();
+
+                            setDeleteTarget(shop);
+                          }}
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      </div>
+
+      {/* RIGHT PANEL */}
+
+      {selectedShop && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm"
+          onClick={() => setSelectedShop(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="
+        h-screen
+        w-[760px]
+        overflow-y-auto
+        border-l
+        border-border
+        bg-[#0B0D12]
+        shadow-2xl
+      "
+          >
+            {/* HEADER */}
+
+            <div className="border-b border-border px-7 py-6">
+              <div className="flex items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h2 className="truncate text-[32px] font-semibold tracking-tight text-white">
+                    {selectedShop.name}
+                  </h2>
+
+                  <p className="mt-1 text-[15px] text-zinc-400">
+                    {selectedShop.city}, {selectedShop.state}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="
+                            h-10
+                            rounded-xl
+                            border
+                            border-red-500/20
+                            bg-red-500/10
+                            px-4
+                            text-[12px]
+                            font-medium
+                            text-red-400
+                            transition-all
+                            hover:border-red-500/40
+                            hover:bg-red-500/20
+                          "
+                    onClick={() => {
+                      setDeleteTarget(selectedShop);
+                      setSelectedShop(null);
+                    }}
+                  >
+                    <Trash2 className="mr-2 h-4 w-4" />
+                    Delete
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="
+                            h-10
+                            rounded-xl
+                            border-primary/20
+                            bg-primary/10
+                            px-4
+                            text-[12px]
+                            font-semibold
+                            text-primary
+                            transition-all
+                            hover:border-primary/40
+                            hover:bg-primary/20
+                          "
+                    onClick={() => {
+                      setEditingShop(selectedShop);
+                      setSelectedShop(null);
+                      setModalOpen(true);
+                    }}
+                  >
+                    <Pencil className="mr-2 h-4 w-4" />
+                    Edit Shop
+                  </Button>
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setSelectedShop(null)}
+                    className="
+                            h-10
+                            rounded-xl
+                            border
+                            border-border
+                            bg-background/40
+                            px-4
+                            text-[12px]
+                            font-medium
+                            text-muted-foreground
+                            transition-all
+                            hover:border-primary/20
+                            hover:bg-primary/10
+                            hover:text-white
+                          "
+                  >
+                    Close
+                  </Button>
+                </div>
+              </div>
+            </div>
+
+            {/* CONTENT */}
+
+            <div className="grid gap-5 p-6 2xl:grid-cols-2">
+              {/* STATUS */}
+
+              <Card className="rounded-2xl border-border bg-[#11141D] p-5 xl:col-span-2">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                      Status
+                    </p>
+
+                    <p className="mt-2 text-[13px] text-muted-foreground">
+                      Manage operational relationship and availability.
+                    </p>
+                  </div>
+
+                  <Select
+                    value={selectedShop.status}
+                    onValueChange={(value) => {
+                      const updated: Shop = {
+                        ...selectedShop,
+                        status: value as Shop["status"],
+                      };
+
+                      updateShop(updated);
+                      setSelectedShop(updated);
+                    }}
+                  >
+                    <SelectTrigger className="h-10 w-[180px] rounded-xl text-[12px]">
+                      <SelectValue />
+                    </SelectTrigger>
+
+                    <SelectContent>
+                      <SelectItem value="Active">Active</SelectItem>
+                      <SelectItem value="Inactive">Inactive</SelectItem>
+                      <SelectItem value="Preferred">Preferred</SelectItem>
+                      <SelectItem value="Blocked">Blocked</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </Card>
+
+              {/* CONTACT */}
+
+              <Card className="rounded-2xl border-border bg-[#11141D] p-5">
+                <p className="mb-5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                  Contact
+                </p>
+
+                <div className="space-y-5">
+                  <div>
+                    <p className="mb-1 text-[11px] text-muted-foreground">
+                      Phone
+                    </p>
+
+                    <p className="text-[14px] font-medium text-white">
+                      {selectedShop.phone || "No phone"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="mb-1 text-[11px] text-muted-foreground">
+                      Email
+                    </p>
+
+                    <p className="break-all text-[13px] text-white">
+                      {selectedShop.email || "No email"}
+                    </p>
+                  </div>
+                </div>
+              </Card>
+
+              {/* RATE */}
+
+              <Card className="rounded-2xl border-border bg-[#11141D] p-5">
+                <p className="mb-3 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                  Hourly Rate
+                </p>
+
+                <h2 className="text-[25px] font-semibold text-white">
+                  ${selectedShop.hourlyRate || 0}/hr
+                </h2>
+              </Card>
+
+              {/* LOCATION */}
+
+              <Card className="rounded-2xl border-border bg-[#11141D] p-5 xl:col-span-2">
+                <p className="mb-5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                  Location
+                </p>
+
+                <div className="grid gap-5 md:grid-cols-2">
+                  <div>
+                    <p className="mb-1 text-[11px] text-muted-foreground">
+                      Address
+                    </p>
+
+                    <p className="text-[16px] font-semibold leading-7 text-white">
+                      {selectedShop.address || "No address"}
+                    </p>
+                  </div>
+
+                  <div>
+                    <p className="mb-1 text-[11px] text-muted-foreground">
+                      City / State
+                    </p>
+
+                    <p className="text-[16px] font-semibold text-white">
+                      {selectedShop.city}, {selectedShop.state}
+                    </p>
+                  </div>
+                </div>
+              </Card>
+
+              {/* SERVICES */}
+
+              <Card className="rounded-2xl border-border bg-[#11141D] p-5 xl:col-span-2">
+                <p className="mb-5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                  Services
+                </p>
+
+                <div className="flex flex-wrap gap-2">
+                  {(selectedShop.services || []).length ? (
+                    selectedShop.services.map((service) => (
+                      <div
+                        key={service}
+                        className="
+                            rounded-2xl
+                            border
+                            border-primary/20
+                            bg-gradient-to-b
+                            from-primary/20
+                            to-primary/5
+                            px-4
+                            py-2
+                            text-[11px]
+                            font-medium
+                            text-primary
+                            shadow-[0_0_20px_rgba(37,99,235,0.08)]
+                          "
+                      >
+                        {service}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      No services
+                    </p>
+                  )}
+                </div>
+              </Card>
+
+              {/* ATTACHMENTS */}
+
+              <Card className="rounded-2xl border-border bg-[#11141D] p-5 xl:col-span-2">
+                <div className="mb-5 flex items-center justify-between">
+                  <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                    Attachments
+                  </p>
+
+                  <div className="rounded-full bg-primary/10 px-2 py-1 text-[10px] text-primary">
+                    {selectedShop.attachments?.length || 0}
+                  </div>
+                </div>
+
+                <div className="space-y-3">
+                  {selectedShop.attachments?.length ? (
+                    selectedShop.attachments.map((attachment) => (
+                      <button
+                        key={attachment.id}
+                        type="button"
+                        onClick={() => {
+                          if (!attachment.url) return;
+
+                          const isImage = attachment.type?.startsWith("image/");
+
+                          const isVideo = attachment.type?.startsWith("video/");
+
+                          if (isImage) {
+                            const imageWindow = window.open("", "_blank");
+
+                            if (!imageWindow) return;
+
+                            imageWindow.document.body.style.margin = "0";
+                            imageWindow.document.body.style.background = "#000";
+                            imageWindow.document.body.style.display = "flex";
+                            imageWindow.document.body.style.alignItems =
+                              "center";
+                            imageWindow.document.body.style.justifyContent =
+                              "center";
+                            imageWindow.document.body.style.height = "100vh";
+
+                            const img =
+                              imageWindow.document.createElement("img");
+
+                            img.src = attachment.url;
+
+                            img.style.maxWidth = "100%";
+                            img.style.maxHeight = "100%";
+                            img.style.objectFit = "contain";
+
+                            imageWindow.document.body.appendChild(img);
+
+                            return;
+                          }
+
+                          if (isVideo) {
+                            const videoWindow = window.open("", "_blank");
+
+                            if (!videoWindow) return;
+
+                            videoWindow.document.body.style.margin = "0";
+                            videoWindow.document.body.style.background = "#000";
+                            videoWindow.document.body.style.display = "flex";
+                            videoWindow.document.body.style.alignItems =
+                              "center";
+                            videoWindow.document.body.style.justifyContent =
+                              "center";
+                            videoWindow.document.body.style.height = "100vh";
+
+                            const video =
+                              videoWindow.document.createElement("video");
+
+                            video.src = attachment.url;
+
+                            video.controls = true;
+                            video.autoplay = true;
+
+                            video.style.maxWidth = "100%";
+                            video.style.maxHeight = "100%";
+
+                            videoWindow.document.body.appendChild(video);
+
+                            return;
+                          }
+
+                          window.open(attachment.url, "_blank");
+                        }}
+                        className="
+                              flex
+                              w-full
+                              items-center
+                              gap-3
+                              rounded-2xl
+                              border
+                              border-border
+                              bg-background/40
+                              px-4
+                              py-3
+                              text-left
+                              transition-all
+                              hover:border-primary/20
+                              hover:bg-primary/[0.06]
+                              hover:scale-[1.01]
+                            "
+                      >
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+                          <FileText className="h-4 w-4 text-primary" />
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-[12px] font-medium text-white">
+                            {attachment.name}
+                          </p>
+
+                          <p className="text-[10px] text-muted-foreground">
+                            Click to preview
+                          </p>
+                        </div>
+                      </button>
+                    ))
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      No attachments uploaded.
+                    </p>
+                  )}
+                </div>
+              </Card>
+
+              {/* INTERNAL NOTES */}
+
+              <Card className="rounded-2xl border-border bg-[#11141D] p-5">
+                <p className="mb-3 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                  Internal Notes
+                </p>
+
+                <p className="whitespace-pre-wrap text-[14px] leading-7 text-zinc-200">
+                  {selectedShop.internalNotes || "No internal notes."}
+                </p>
+              </Card>
+
+              {/* DISCOUNT NOTES */}
+
+              <Card className="rounded-2xl border-border bg-[#11141D] p-5">
+                <p className="mb-3 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                  Discount Notes
+                </p>
+
+                <p className="whitespace-pre-wrap text-[14px] leading-7 text-white/90">
+                  {selectedShop.discountNotes || "No discount notes."}
+                </p>
+              </Card>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL */}
+
+      <ShopModal
+        open={modalOpen}
+        onClose={() => {
+          setModalOpen(false);
+          setEditingShop(null);
+        }}
+        initialData={editingShop}
+        onSave={(data) => {
+          if (editingShop) {
+            updateShop({
+              ...editingShop,
+              ...data,
+            });
+          } else {
+            addShop({
+              name: data.name || "",
+              city: data.city,
+              state: data.state,
+              address: data.address,
+              phone: data.phone,
+              email: data.email,
+              hourlyRate: data.hourlyRate,
+              services: data.services || [],
+              internalNotes: data.internalNotes,
+              discountNotes: data.discountNotes,
+              status: data.status || "Active",
+              attachments: data.attachments || [],
+            });
+          }
+        }}
+      />
+
+      {/* DELETE */}
+
+      <AlertDialog
+        open={!!deleteTarget}
+        onOpenChange={() => setDeleteTarget(null)}
+      >
+        <AlertDialogContent className="border-border bg-[#0B0D12]">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete Shop</AlertDialogTitle>
+
+            <AlertDialogDescription>
+              This will permanently delete <strong>{deleteTarget?.name}</strong>
+              .
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+
+            <AlertDialogAction
+              className="bg-red-500 text-white hover:bg-red-600"
+              onClick={() => {
+                if (deleteTarget) {
+                  deleteShop(deleteTarget.id);
+                }
+
+                setDeleteTarget(null);
+              }}
+            >
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  );
+}
+
+function StatsCard({ icon: Icon, label, value }: any) {
+  return (
+    <Card className="relative overflow-hidden rounded-2xl border-border bg-[#0F1117]/80 p-3 backdrop-blur-xl transition-colors duration-200 hover:border-primary/20 hover:bg-[#12141c]">
+      <div className="absolute right-0 top-0 h-20 w-20 bg-primary/5 blur-3xl" />
+
+      <div className="relative flex items-start justify-between">
+        <div className="space-y-2">
+          <p className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+            {label}
+          </p>
+
+          <h2 className="text-[24px] font-semibold tracking-tight text-white">
+            {value}
+          </h2>
+        </div>
+
+        <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-primary/10 bg-primary/10">
+          <Icon className="h-5 w-5 text-primary" />
+        </div>
+      </div>
+    </Card>
+  );
+}
