@@ -486,7 +486,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = React.useState(true);
 
   const fetchAll = useCallback(async () => {
-    const [comps, ags, vehs, cs, sts, pays, logs, wstats, istats, shifts, insps, cfg, rms, oos, rpms] = await Promise.all([
+    const [comps, ags, vehs, cs, sts, pays, logs, wstats, istats, shifts, insps, cfg, rms, oos, rpms, shopsRes, csRes] = await Promise.all([
       supabase.from('companies').select('*').order('created_at', { ascending: true }),
       supabase.from('agents').select('*').order('created_at', { ascending: true }),
       supabase.from('vehicles').select('*').order('created_at', { ascending: true }),
@@ -502,7 +502,12 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       supabase.from('resolution_methods').select('*').order('created_at', { ascending: true }),
       supabase.from('operational_outcomes').select('*').order('created_at', { ascending: true }),
       supabase.from('responsible_party_methods').select('*'),
+      supabase.from('shops').select('*').order('created_at', { ascending: true }),
+      supabase.from('case_shops').select('*').order('created_at', { ascending: true }),
     ]);
+
+    if (shopsRes.error) logErr('load shops', shopsRes.error);
+    if (csRes.error) logErr('load case_shops', csRes.error);
 
     if (comps.error) logErr('load companies', comps.error);
     if (ags.error) logErr('load agents', ags.error);
