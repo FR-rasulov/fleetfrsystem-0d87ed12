@@ -9,12 +9,12 @@ const supabase = supabaseTyped as any;
 import type {
   Company, Agent, Vehicle, Case, Payment, ActivityLogEntry, WorkflowStatus,
   ServiceStop, Attachment, AgentSchedule, Shift, WeeklyInspection, InspectionStatus,
-  ResolutionMethod, OperationalOutcome, PartyMethodMap,
+  ResolutionMethod, OperationalOutcome, PartyMethodMap, Shop, CaseShop,
 } from '@/types';
 import {
   DEFAULT_STATUSES, CASE_CATEGORIES, RESPONSIBLE_PARTIES, PAYMENT_METHODS,
   DEFAULT_VEHICLE_STATUSES, DEFAULT_LEASE_PROVIDERS, DEFAULT_INSPECTION_STATUSES,
-  DEFAULT_RESOLUTION_METHODS, DEFAULT_OPERATIONAL_OUTCOMES,
+  DEFAULT_RESOLUTION_METHODS, DEFAULT_OPERATIONAL_OUTCOMES, DEFAULT_SHOP_SERVICES,
 } from '@/types';
 
 interface DynamicDropdowns {
