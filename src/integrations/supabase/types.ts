@@ -148,6 +148,33 @@ export type Database = {
         }
         Relationships: []
       }
+      case_shops: {
+        Row: {
+          case_id: string
+          created_at: string
+          id: string
+          shop_address_snapshot: string
+          shop_id: string | null
+          shop_name_snapshot: string
+        }
+        Insert: {
+          case_id: string
+          created_at?: string
+          id?: string
+          shop_address_snapshot?: string
+          shop_id?: string | null
+          shop_name_snapshot?: string
+        }
+        Update: {
+          case_id?: string
+          created_at?: string
+          id?: string
+          shop_address_snapshot?: string
+          shop_id?: string | null
+          shop_name_snapshot?: string
+        }
+        Relationships: []
+      }
       cases: {
         Row: {
           address: string | null
@@ -458,6 +485,63 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      shops: {
+        Row: {
+          address: string | null
+          attachments: Json
+          city: string | null
+          created_at: string
+          discount_notes: string | null
+          email: string | null
+          hourly_rate: number | null
+          id: string
+          internal_notes: string | null
+          logo_url: string | null
+          name: string
+          phone: string | null
+          services: Json
+          state: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          address?: string | null
+          attachments?: Json
+          city?: string | null
+          created_at?: string
+          discount_notes?: string | null
+          email?: string | null
+          hourly_rate?: number | null
+          id?: string
+          internal_notes?: string | null
+          logo_url?: string | null
+          name: string
+          phone?: string | null
+          services?: Json
+          state?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          address?: string | null
+          attachments?: Json
+          city?: string | null
+          created_at?: string
+          discount_notes?: string | null
+          email?: string | null
+          hourly_rate?: number | null
+          id?: string
+          internal_notes?: string | null
+          logo_url?: string | null
+          name?: string
+          phone?: string | null
+          services?: Json
+          state?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
       }
       vehicles: {
         Row: {

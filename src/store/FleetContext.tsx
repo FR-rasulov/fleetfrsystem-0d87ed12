@@ -9,12 +9,12 @@ const supabase = supabaseTyped as any;
 import type {
   Company, Agent, Vehicle, Case, Payment, ActivityLogEntry, WorkflowStatus,
   ServiceStop, Attachment, AgentSchedule, Shift, WeeklyInspection, InspectionStatus,
-  ResolutionMethod, OperationalOutcome, PartyMethodMap,
+  ResolutionMethod, OperationalOutcome, PartyMethodMap, Shop, CaseShop,
 } from '@/types';
 import {
   DEFAULT_STATUSES, CASE_CATEGORIES, RESPONSIBLE_PARTIES, PAYMENT_METHODS,
   DEFAULT_VEHICLE_STATUSES, DEFAULT_LEASE_PROVIDERS, DEFAULT_INSPECTION_STATUSES,
-  DEFAULT_RESOLUTION_METHODS, DEFAULT_OPERATIONAL_OUTCOMES,
+  DEFAULT_RESOLUTION_METHODS, DEFAULT_OPERATIONAL_OUTCOMES, DEFAULT_SHOP_SERVICES,
 } from '@/types';
 
 interface DynamicDropdowns {
@@ -25,6 +25,7 @@ interface DynamicDropdowns {
   leaseProviders: string[];
   truckModels: string[];
   trailerModels: string[];
+  shopServices: string[];
 }
 
 interface State {
@@ -42,6 +43,8 @@ interface State {
   resolutionMethods: ResolutionMethod[];
   operationalOutcomes: OperationalOutcome[];
   partyMethodMap: PartyMethodMap;
+  shops: Shop[];
+  caseShops: CaseShop[];
 }
 
 const initialState: State = {
@@ -60,6 +63,7 @@ const initialState: State = {
     leaseProviders: [...DEFAULT_LEASE_PROVIDERS],
     truckModels: ['Freightliner Cascadia', 'Volvo VNL', 'Kenworth T680', 'Peterbilt 579', 'International LT'],
     trailerModels: ['Great Dane', 'Utility Reefer', 'Wabash DuraPlate', 'Hyundai Translead', 'Stoughton'],
+    shopServices: [...DEFAULT_SHOP_SERVICES],
   },
   schedules: [],
   inspections: [],
@@ -67,6 +71,8 @@ const initialState: State = {
   resolutionMethods: DEFAULT_RESOLUTION_METHODS,
   operationalOutcomes: DEFAULT_OPERATIONAL_OUTCOMES,
   partyMethodMap: {},
+  shops: [],
+  caseShops: [],
 };
 
 type Action =
@@ -190,7 +196,7 @@ const LEGACY_KEY = 'fleet-mgmt-state';
 const MIGRATION_FLAG = 'fleet-mgmt-cloud-migrated-v1';
 const CONFIG_MIGRATION_FLAG = 'fleet-mgmt-cloud-config-migrated-v1';
 
-const DROPDOWN_KEYS = ['paymentMethods', 'categories', 'responsibleParties', 'vehicleStatuses', 'leaseProviders', 'truckModels', 'trailerModels'] as const;
+const DROPDOWN_KEYS = ['paymentMethods', 'categories', 'responsibleParties', 'vehicleStatuses', 'leaseProviders', 'truckModels', 'trailerModels', 'shopServices'] as const;
 type DropdownKey = typeof DROPDOWN_KEYS[number];
 
 /* ── Config row mappers ── */
@@ -366,6 +372,11 @@ interface FleetContextValue {
   setPartyMethodMap: (map: PartyMethodMap) => void;
   /** Globally delete an attachment: DB row + storage + strip from any case/company/vehicle attachments JSON arrays. */
   deleteAttachmentEverywhere: (target: { id?: string; url?: string; storagePath?: string | null }) => Promise<void>;
+  addShop: (data: Omit<Shop, 'id' | 'createdAt'>) => Shop;
+  updateShop: (shop: Shop) => void;
+  deleteShop: (id: string) => Promise<void>;
+  addCaseShop: (caseId: string, shop: Shop) => void;
+  removeCaseShop: (id: string) => void;
 }
 
 const FleetContext = createContext<FleetContextValue | null>(null);
@@ -480,7 +491,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = React.useState(true);
 
   const fetchAll = useCallback(async () => {
-    const [comps, ags, vehs, cs, sts, pays, logs, wstats, istats, shifts, insps, cfg, rms, oos, rpms] = await Promise.all([
+    const [comps, ags, vehs, cs, sts, pays, logs, wstats, istats, shifts, insps, cfg, rms, oos, rpms, shopsRes, csRes] = await Promise.all([
       supabase.from('companies').select('*').order('created_at', { ascending: true }),
       supabase.from('agents').select('*').order('created_at', { ascending: true }),
       supabase.from('vehicles').select('*').order('created_at', { ascending: true }),
@@ -496,7 +507,12 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       supabase.from('resolution_methods').select('*').order('created_at', { ascending: true }),
       supabase.from('operational_outcomes').select('*').order('created_at', { ascending: true }),
       supabase.from('responsible_party_methods').select('*'),
+      supabase.from('shops').select('*').order('created_at', { ascending: true }),
+      supabase.from('case_shops').select('*').order('created_at', { ascending: true }),
     ]);
+
+    if (shopsRes.error) logErr('load shops', shopsRes.error);
+    if (csRes.error) logErr('load case_shops', csRes.error);
 
     if (comps.error) logErr('load companies', comps.error);
     if (ags.error) logErr('load agents', ags.error);
@@ -564,6 +580,21 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         resolutionMethods,
         operationalOutcomes,
         partyMethodMap: partyMap,
+        shops: (shopsRes.data || []).map((r: any) => ({
+          id: r.id, name: r.name, logoUrl: r.logo_url || undefined,
+          address: r.address || undefined, state: r.state || undefined, city: r.city || undefined,
+          phone: r.phone || undefined, email: r.email || undefined,
+          hourlyRate: r.hourly_rate != null ? Number(r.hourly_rate) : undefined,
+          discountNotes: r.discount_notes || undefined, internalNotes: r.internal_notes || undefined,
+          status: (r.status || 'Active') as any, services: r.services || [],
+          attachments: r.attachments || [],
+          createdAt: r.created_at, updatedAt: r.updated_at,
+        })),
+        caseShops: (csRes.data || []).map((r: any) => ({
+          id: r.id, caseId: r.case_id, shopId: r.shop_id || undefined,
+          shopNameSnapshot: r.shop_name_snapshot || '', shopAddressSnapshot: r.shop_address_snapshot || '',
+          createdAt: r.created_at,
+        })),
       },
     });
   }, []);
@@ -925,6 +956,55 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           if (error) logErr('insert rpm', error);
         }
       })();
+    },
+    addShop: (data) => {
+      const shop: Shop = { ...data, id: uuid(), createdAt: new Date().toISOString() };
+      dispatch({ type: 'LOAD_STATE', payload: { shops: [...state.shops, shop] } });
+      supabase.from('shops').insert({
+        id: shop.id, name: shop.name, logo_url: shop.logoUrl || null,
+        address: shop.address || null, state: shop.state || null, city: shop.city || null,
+        phone: shop.phone || null, email: shop.email || null,
+        hourly_rate: shop.hourlyRate ?? null,
+        discount_notes: shop.discountNotes || null, internal_notes: shop.internalNotes || null,
+        status: shop.status, services: shop.services || [], attachments: shop.attachments || [],
+      }).then(({ error }: any) => { if (error) logErr('insert shop', error); });
+      return shop;
+    },
+    updateShop: (shop) => {
+      dispatch({ type: 'LOAD_STATE', payload: { shops: state.shops.map(s => s.id === shop.id ? shop : s) } });
+      supabase.from('shops').update({
+        name: shop.name, logo_url: shop.logoUrl || null,
+        address: shop.address || null, state: shop.state || null, city: shop.city || null,
+        phone: shop.phone || null, email: shop.email || null,
+        hourly_rate: shop.hourlyRate ?? null,
+        discount_notes: shop.discountNotes || null, internal_notes: shop.internalNotes || null,
+        status: shop.status, services: shop.services || [], attachments: shop.attachments || [],
+      }).eq('id', shop.id).then(({ error }: any) => { if (error) logErr('update shop', error); });
+    },
+    deleteShop: async (id) => {
+      dispatch({ type: 'LOAD_STATE', payload: {
+        shops: state.shops.filter(s => s.id !== id),
+        caseShops: state.caseShops.filter(cs => cs.shopId !== id),
+      } });
+      await supabase.from('case_shops').delete().eq('shop_id', id);
+      await supabase.from('shops').delete().eq('id', id);
+    },
+    addCaseShop: (caseId, shop) => {
+      const cs: CaseShop = {
+        id: uuid(), caseId, shopId: shop.id,
+        shopNameSnapshot: shop.name,
+        shopAddressSnapshot: [shop.address, shop.city, shop.state].filter(Boolean).join(', '),
+        createdAt: new Date().toISOString(),
+      };
+      dispatch({ type: 'LOAD_STATE', payload: { caseShops: [...state.caseShops, cs] } });
+      supabase.from('case_shops').insert({
+        id: cs.id, case_id: cs.caseId, shop_id: cs.shopId,
+        shop_name_snapshot: cs.shopNameSnapshot, shop_address_snapshot: cs.shopAddressSnapshot,
+      }).then(({ error }: any) => { if (error) logErr('insert case_shop', error); });
+    },
+    removeCaseShop: (id) => {
+      dispatch({ type: 'LOAD_STATE', payload: { caseShops: state.caseShops.filter(cs => cs.id !== id) } });
+      supabase.from('case_shops').delete().eq('id', id).then(({ error }: any) => { if (error) logErr('delete case_shop', error); });
     },
     deleteAttachmentEverywhere: async ({ id, url, storagePath }) => {
       // 1. Remove from attachments table (by id or url)
