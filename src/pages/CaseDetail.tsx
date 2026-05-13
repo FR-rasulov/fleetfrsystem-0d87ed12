@@ -23,6 +23,11 @@ import { SuggestionPopover } from '@/components/SuggestionPopover';
 import { detectLang, getWordAtCaret, suggestWord } from '@/lib/spellcheck';
 import { useAttachments } from '@/hooks/useAttachments';
 import { v4 as uuidv4 } from 'uuid';
+import { LinkShopModal } from '@/components/shops/LinkShopModal';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 
 /* ── Linkify (used by service stop / address fields) ── */
 function Linkify({ children }: { children: string }) {
