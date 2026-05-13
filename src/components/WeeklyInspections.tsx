@@ -2,6 +2,8 @@ import { useMemo, useState, useRef } from 'react';
 import { v4 as uuid } from 'uuid';
 import { useFleet } from '@/store/FleetContext';
 import { uploadFile } from '@/lib/storage';
+import { usePremiumUploads } from '@/hooks/usePremiumUploads';
+import { UploadingRows } from '@/components/uploads/UploadingRows';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
