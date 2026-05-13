@@ -45,7 +45,31 @@ import {
 
 import { ShopModal } from "@/components/shops/ShopModal";
 import { LightboxGallery, type LightboxItem } from "@/components/LightboxGallery";
-import { openInNewTab } from "@/lib/fileUtils";
+import { openInNewTab, getFileType, isLegacyUrl, triggerDownload } from "@/lib/fileUtils";
+import { toast } from "@/hooks/use-toast";
+
+/** Resolve attachment kind regardless of whether `type` is short ('image') or a mime ('image/png'). */
+const attachmentKind = (a: any): 'image' | 'video' | 'pdf' | 'other' => {
+  if (a?.type === 'image' || a?.type === 'video') return a.type;
+  const ft = getFileType({ url: a?.url, name: a?.name, mimeType: a?.mimeType || a?.type });
+  return ft;
+};
+
+/** Open a non-media shop attachment safely. Legacy blob:/data: URLs from old sessions are dead — warn instead of crashing. */
+const openShopFile = (a: any) => {
+  if (!a?.url) return;
+  if (isLegacyUrl(a.url)) {
+    toast({
+      title: 'Attachment unavailable',
+      description: 'This file was uploaded in a previous session and can no longer be opened. Please re-upload it.',
+      variant: 'destructive',
+    });
+    return;
+  }
+  const kind = attachmentKind(a);
+  if (kind === 'other') triggerDownload(a.url, a.name || 'file');
+  else openInNewTab(a.url, a.name);
+};
 
 export default function Shops() {
   const { shops, addShop, updateShop, deleteShop, dropdowns, state } = useFleet();
