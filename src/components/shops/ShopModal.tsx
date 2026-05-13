@@ -190,38 +190,81 @@ export function ShopModal({
     });
   };
 
-  const [uploading, setUploading] = useState(false);
+  // Live upload tracker — each item shows skeleton + progress while uploading
+  const [pendingUploads, setPendingUploads] = useState<
+    { id: string; name: string; size: number; progress: number }[]
+  >([]);
 
   const handleAttachmentUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    setUploading(true);
-    const ownerId = initialData?.id || "new";
-    const uploaded: any[] = [];
-    for (const file of files) {
-      try {
-        const u = await uploadFile("shops", ownerId, file);
-        uploaded.push({
-          id: uuid(),
-          name: u.name,
-          url: u.url,
-          storagePath: u.path,
-          type: u.type, // 'image' | 'video' | 'file'
-          mimeType: u.mimeType,
-          createdAt: new Date().toISOString(),
-        });
-      } catch (err) {
-        console.error("Shop attachment upload failed", err);
-      }
-    }
-    setForm((prev) => ({
-      ...prev,
-      attachments: [...prev.attachments, ...uploaded],
-    }));
-    setUploading(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (!files.length) return;
+    const ownerId = initialData?.id || "new";
+
+    // Seed pending entries so user sees them instantly
+    const pending = files.map((f) => ({
+      id: uuid(),
+      name: f.name,
+      size: f.size,
+      progress: 8,
+    }));
+    setPendingUploads((prev) => [...prev, ...pending]);
+
+    // Smooth animated progress until upload resolves
+    const intervals = pending.map((p) =>
+      setInterval(() => {
+        setPendingUploads((prev) =>
+          prev.map((x) =>
+            x.id === p.id && x.progress < 90
+              ? { ...x, progress: Math.min(90, x.progress + Math.random() * 12) }
+              : x,
+          ),
+        );
+      }, 220),
+    );
+
+    // Run uploads in parallel — non-blocking, save can proceed
+    await Promise.all(
+      files.map(async (file, i) => {
+        const pid = pending[i].id;
+        try {
+          const u = await uploadFile("shops", ownerId, file);
+          clearInterval(intervals[i]);
+          setPendingUploads((prev) =>
+            prev.map((x) => (x.id === pid ? { ...x, progress: 100 } : x)),
+          );
+          const att = {
+            id: uuid(),
+            name: u.name,
+            url: u.url,
+            storagePath: u.path,
+            type: u.type,
+            mimeType: u.mimeType,
+            size: file.size,
+            createdAt: new Date().toISOString(),
+          };
+          setForm((prev) => ({
+            ...prev,
+            attachments: [...prev.attachments, att],
+          }));
+          // Briefly show 100% then remove placeholder
+          setTimeout(() => {
+            setPendingUploads((prev) => prev.filter((x) => x.id !== pid));
+          }, 350);
+        } catch (err) {
+          clearInterval(intervals[i]);
+          console.error("Shop attachment upload failed", err);
+          toast({
+            title: "Upload failed",
+            description: file.name,
+            variant: "destructive",
+          });
+          setPendingUploads((prev) => prev.filter((x) => x.id !== pid));
+        }
+      }),
+    );
   };
 
   const removeAttachment = (id: string) => {
@@ -229,6 +272,24 @@ export function ShopModal({
       ...prev,
       attachments: prev.attachments.filter((a: any) => a.id !== id),
     }));
+  };
+
+  const openAttachment = (a: any) => {
+    if (!a?.url) return;
+    if (isLegacyUrl(a.url)) {
+      toast({
+        title: "Attachment unavailable",
+        description: "Uploaded in a previous session — please re-upload.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const kind =
+      a.type === "image" || a.type === "video"
+        ? a.type
+        : getFileType({ url: a.url, name: a.name, mimeType: a.mimeType });
+    if (kind === "other") triggerDownload(a.url, a.name || "file");
+    else openInNewTab(a.url, a.name);
   };
 
   const handleSave = () => {
