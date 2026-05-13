@@ -181,6 +181,7 @@ export default function Gallery() {
       if (tab === "cases" && a.entity_type !== "case") return false;
       if (tab === "companies" && a.entity_type !== "company") return false;
       if (tab === "vehicles" && a.entity_type !== "vehicle") return false;
+      if (tab === "shops" && a.entity_type !== "shop") return false;
       if (tab === "images" && a.file_type !== "image") return false;
       if (tab === "videos" && a.file_type !== "video") return false;
       if (tab === "files" && a.file_type !== "file") return false;
@@ -204,6 +205,7 @@ export default function Gallery() {
       cases: all.filter((a) => a.entity_type === "case").length,
       companies: all.filter((a) => a.entity_type === "company").length,
       vehicles: all.filter((a) => a.entity_type === "vehicle").length,
+      shops: all.filter((a) => a.entity_type === "shop").length,
       images: all.filter((a) => a.file_type === "image").length,
       videos: all.filter((a) => a.file_type === "video").length,
       files: all.filter((a) => a.file_type === "file").length,
@@ -216,6 +218,7 @@ export default function Gallery() {
     { key: "cases", label: "Cases" },
     { key: "companies", label: "Companies" },
     { key: "vehicles", label: "Vehicles" },
+    { key: "shops", label: "Shops" },
     { key: "images", label: "Images", icon: <ImageIcon className="h-3 w-3" /> },
     { key: "videos", label: "Videos", icon: <Video className="h-3 w-3" /> },
     {
@@ -229,6 +232,7 @@ export default function Gallery() {
     if (a.entity_type === "case") navigate(`/cases/${a.entity_id}`);
     else if (a.entity_type === "company")
       navigate(`/companies?company=${a.entity_id}`);
+    else if (a.entity_type === "shop") navigate(`/shops`);
     else if (a.entity_type === "vehicle") {
       const v = state.vehicles.find((vh) => vh.id === a.entity_id);
       if (v) navigate(`/companies?company=${v.companyId}`);
