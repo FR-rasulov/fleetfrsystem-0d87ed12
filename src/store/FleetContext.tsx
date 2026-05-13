@@ -666,7 +666,9 @@ interface FleetContextValue {
   updateShop: (shop: Shop) => void;
   deleteShop: (id: string) => Promise<void>;
   addCaseShop: (caseId: string, shop: Shop) => void;
+  updateCaseShopNote: (id: string, note: string) => void;
   removeCaseShop: (id: string) => void;
+  removeServiceStop: (id: string) => Promise<void>;
 }
 
 const FleetContext = createContext<FleetContextValue | null>(null);
