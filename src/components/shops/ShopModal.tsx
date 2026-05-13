@@ -185,26 +185,38 @@ export function ShopModal({
     });
   };
 
+  const [uploading, setUploading] = useState(false);
+
   const handleAttachmentUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const files = Array.from(e.target.files || []);
-
-    const mapped = await Promise.all(
-      files.map(async (file) => ({
-        id: crypto.randomUUID(),
-        name: file.name,
-        size: file.size,
-        type: file.type,
-        file,
-        url: await toBase64(file),
-      })),
-    );
-
+    if (!files.length) return;
+    setUploading(true);
+    const ownerId = initialData?.id || "new";
+    const uploaded: any[] = [];
+    for (const file of files) {
+      try {
+        const u = await uploadFile("shops", ownerId, file);
+        uploaded.push({
+          id: uuid(),
+          name: u.name,
+          url: u.url,
+          storagePath: u.path,
+          type: u.type, // 'image' | 'video' | 'file'
+          mimeType: u.mimeType,
+          createdAt: new Date().toISOString(),
+        });
+      } catch (err) {
+        console.error("Shop attachment upload failed", err);
+      }
+    }
     setForm((prev) => ({
       ...prev,
-      attachments: [...prev.attachments, ...mapped],
+      attachments: [...prev.attachments, ...uploaded],
     }));
+    setUploading(false);
+    if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
   const removeAttachment = (id: string) => {
