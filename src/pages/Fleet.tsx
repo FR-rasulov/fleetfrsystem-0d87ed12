@@ -9,6 +9,7 @@ import { VinDisplay } from '@/components/VinDisplay';
 import { useDebounce } from '@/hooks/useDebounce';
 import { useNavigate } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import { useConfirm } from '@/components/ui/confirm-dialog';
 import type { Vehicle } from '@/types';
 import { formatModelYear } from '@/lib/vehicleFormat';
 
