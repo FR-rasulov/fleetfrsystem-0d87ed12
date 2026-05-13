@@ -225,7 +225,7 @@ export default function SettingsPage() {
   const saveStatuses = () => { setStatuses(statuses.map((s, i) => ({ ...s, order: i }))); setDirty(false); };
   const handleAddAgent = () => { if (!newAgent.trim()) return; addAgent(newAgent.trim()); setNewAgent(''); };
 
-  const updateDropdownList = (key: 'paymentMethods' | 'categories' | 'responsibleParties' | 'vehicleStatuses' | 'leaseProviders' | 'truckModels' | 'trailerModels', items: string[]) => {
+  const updateDropdownList = (key: 'paymentMethods' | 'categories' | 'responsibleParties' | 'vehicleStatuses' | 'leaseProviders' | 'truckModels' | 'trailerModels' | 'shopServices', items: string[]) => {
     setDropdowns({ ...state.dropdowns, [key]: items });
   };
 
@@ -285,6 +285,7 @@ export default function SettingsPage() {
       <DynamicListSection title="Lease Providers" description="Companies that provide leased vehicles (Penske, Ryder, etc.)" items={state.dropdowns.leaseProviders} onSave={items => updateDropdownList('leaseProviders', items)} />
       <DynamicListSection title="Truck Models" description="Available truck models (Freightliner Cascadia, Volvo VNL, etc.)" items={state.dropdowns.truckModels || []} onSave={items => updateDropdownList('truckModels', items)} />
       <DynamicListSection title="Trailer Models" description="Available trailer models (Great Dane, Utility Reefer, etc.)" items={state.dropdowns.trailerModels || []} onSave={items => updateDropdownList('trailerModels', items)} />
+      <DynamicListSection title="Shop Services" description="Service types offered by repair shops (Tires, Brakes, Welding, etc.)" items={state.dropdowns.shopServices || []} onSave={items => updateDropdownList('shopServices', items)} />
 
       <IdNameListSection<ResolutionMethod>
         title="Resolution Methods"

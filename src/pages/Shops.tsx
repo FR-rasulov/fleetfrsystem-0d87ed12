@@ -44,9 +44,12 @@ import {
 } from "@/components/ui/select";
 
 import { ShopModal } from "@/components/shops/ShopModal";
+import { LightboxGallery, type LightboxItem } from "@/components/LightboxGallery";
+import { openInNewTab } from "@/lib/fileUtils";
 
 export default function Shops() {
-  const { shops, addShop, updateShop, deleteShop, dropdowns } = useFleet();
+  const { shops, addShop, updateShop, deleteShop, dropdowns, state } = useFleet();
+  const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; startIndex: number } | null>(null);
 
   const [query, setQuery] = useState("");
   const [selectedState, setSelectedState] = useState("all");
@@ -116,6 +119,24 @@ export default function Shops() {
   const totalServices = new Set(shops.flatMap((s) => s.services || [])).size;
 
   const activeShops = shops.filter((s) => s.status === "Active").length;
+
+  // Shop usage analytics — count linked cases per shop id (via case_shops)
+  const shopUsage = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const cs of state.caseShops) {
+      if (!cs.shopId) continue;
+      map.set(cs.shopId, (map.get(cs.shopId) || 0) + 1);
+    }
+    return map;
+  }, [state.caseShops]);
+  const selectedShopUsage = selectedShop ? shopUsage.get(selectedShop.id) || 0 : 0;
+  const selectedShopCases = useMemo(() => {
+    if (!selectedShop) return [];
+    return state.caseShops
+      .filter((cs) => cs.shopId === selectedShop.id)
+      .map((cs) => state.cases.find((c) => c.id === cs.caseId))
+      .filter(Boolean) as typeof state.cases;
+  }, [selectedShop, state.caseShops, state.cases]);
 
   return (
     <>
@@ -742,118 +763,87 @@ export default function Shops() {
                   </div>
                 </div>
 
-                <div className="space-y-3">
-                  {selectedShop.attachments?.length ? (
-                    selectedShop.attachments.map((attachment) => (
-                      <button
-                        key={attachment.id}
-                        type="button"
-                        onClick={() => {
-                          if (!attachment.url) return;
-
-                          const isImage = attachment.type?.startsWith("image/");
-
-                          const isVideo = attachment.type?.startsWith("video/");
-
-                          if (isImage) {
-                            const imageWindow = window.open("", "_blank");
-
-                            if (!imageWindow) return;
-
-                            imageWindow.document.body.style.margin = "0";
-                            imageWindow.document.body.style.background = "#000";
-                            imageWindow.document.body.style.display = "flex";
-                            imageWindow.document.body.style.alignItems =
-                              "center";
-                            imageWindow.document.body.style.justifyContent =
-                              "center";
-                            imageWindow.document.body.style.height = "100vh";
-
-                            const img =
-                              imageWindow.document.createElement("img");
-
-                            img.src = attachment.url;
-
-                            img.style.maxWidth = "100%";
-                            img.style.maxHeight = "100%";
-                            img.style.objectFit = "contain";
-
-                            imageWindow.document.body.appendChild(img);
-
-                            return;
-                          }
-
-                          if (isVideo) {
-                            const videoWindow = window.open("", "_blank");
-
-                            if (!videoWindow) return;
-
-                            videoWindow.document.body.style.margin = "0";
-                            videoWindow.document.body.style.background = "#000";
-                            videoWindow.document.body.style.display = "flex";
-                            videoWindow.document.body.style.alignItems =
-                              "center";
-                            videoWindow.document.body.style.justifyContent =
-                              "center";
-                            videoWindow.document.body.style.height = "100vh";
-
-                            const video =
-                              videoWindow.document.createElement("video");
-
-                            video.src = attachment.url;
-
-                            video.controls = true;
-                            video.autoplay = true;
-
-                            video.style.maxWidth = "100%";
-                            video.style.maxHeight = "100%";
-
-                            videoWindow.document.body.appendChild(video);
-
-                            return;
-                          }
-
-                          window.open(attachment.url, "_blank");
-                        }}
-                        className="
-                              flex
-                              w-full
-                              items-center
-                              gap-3
-                              rounded-2xl
-                              border
-                              border-border
-                              bg-background/40
-                              px-4
-                              py-3
-                              text-left
-                              transition-all
-                              hover:border-primary/20
-                              hover:bg-primary/[0.06]
-                              hover:scale-[1.01]
-                            "
-                      >
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
-                          <FileText className="h-4 w-4 text-primary" />
+                {(() => {
+                  const atts = selectedShop.attachments || [];
+                  const media = atts.filter(a => a.url && (a.type?.startsWith('image/') || a.type?.startsWith('video/')));
+                  const files = atts.filter(a => !media.includes(a));
+                  const lightboxItems: LightboxItem[] = media.map(m => ({
+                    url: m.url!,
+                    type: m.type?.startsWith('video/') ? 'video' : 'image',
+                    name: m.name,
+                  }));
+                  if (atts.length === 0) {
+                    return <p className="text-[11px] text-muted-foreground">No attachments uploaded.</p>;
+                  }
+                  return (
+                    <div className="space-y-4">
+                      {media.length > 0 && (
+                        <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+                          {media.map((m, idx) => (
+                            <button
+                              key={m.id}
+                              type="button"
+                              onClick={() => setLightbox({ items: lightboxItems, startIndex: idx })}
+                              className="group relative aspect-square overflow-hidden rounded-xl border border-border bg-background/40 transition-all hover:border-primary/40"
+                            >
+                              {m.type?.startsWith('video/') ? (
+                                <video src={m.url} className="h-full w-full object-cover" muted />
+                              ) : (
+                                <img src={m.url} alt={m.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                              )}
+                            </button>
+                          ))}
                         </div>
-
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-[12px] font-medium text-white">
-                            {attachment.name}
-                          </p>
-
-                          <p className="text-[10px] text-muted-foreground">
-                            Click to preview
-                          </p>
+                      )}
+                      {files.length > 0 && (
+                        <div className="space-y-2">
+                          {files.map((f) => (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => f.url && openInNewTab(f.url)}
+                              className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 px-3 py-2.5 text-left transition-all hover:border-primary/30 hover:bg-primary/[0.05]"
+                            >
+                              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
+                                <FileText className="h-4 w-4 text-primary" />
+                              </div>
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-[12px] font-medium text-white">{f.name}</p>
+                                <p className="text-[10px] text-muted-foreground">Click to open</p>
+                              </div>
+                            </button>
+                          ))}
                         </div>
-                      </button>
-                    ))
-                  ) : (
-                    <p className="text-[11px] text-muted-foreground">
-                      No attachments uploaded.
-                    </p>
-                  )}
+                      )}
+                    </div>
+                  );
+                })()}
+              </Card>
+
+              {/* USAGE ANALYTICS */}
+              <Card className="rounded-2xl border-border bg-[#11141D] p-5 xl:col-span-2">
+                <div className="mb-4 flex items-center justify-between">
+                  <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Usage</p>
+                  <div className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-medium text-primary">
+                    {selectedShopUsage} {selectedShopUsage === 1 ? 'case' : 'cases'}
+                  </div>
                 </div>
+                {selectedShopCases.length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground">No cases linked yet.</p>
+                ) : (
+                  <div className="max-h-56 space-y-1.5 overflow-y-auto">
+                    {selectedShopCases.slice(0, 25).map((c) => (
+                      <a
+                        key={c.id}
+                        href={`/cases/${c.id}`}
+                        className="flex items-center justify-between rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-[12px] transition-colors hover:border-primary/30 hover:bg-primary/[0.05]"
+                      >
+                        <span className="font-medium text-white">#{c.caseNumber}</span>
+                        <span className="truncate text-[11px] text-muted-foreground">{c.driverName || c.category || '—'}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
               </Card>
 
               {/* INTERNAL NOTES */}
@@ -952,6 +942,14 @@ export default function Shops() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {lightbox && (
+        <LightboxGallery
+          items={lightbox.items}
+          startIndex={lightbox.startIndex}
+          onClose={() => setLightbox(null)}
+        />
+      )}
     </>
   );
 }
