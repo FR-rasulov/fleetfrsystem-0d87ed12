@@ -1036,7 +1036,7 @@ export default function CaseDetail() {
                 </p>
               ) : (
                 filteredLogs.map(log => {
-                  if (log.type === 'status_change' || log.type === 'created') {
+                  if (log.type === 'status_change' || log.type === 'created' || log.type === 'system') {
                     return <SystemLog key={log.id} log={log} />;
                   }
                   if (log.type === 'payment' || log.type === 'service_stop') {
