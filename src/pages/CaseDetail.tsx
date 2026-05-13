@@ -850,7 +850,7 @@ export default function CaseDetail() {
                     <div className="flex items-start justify-between gap-2">
                       <p className="font-medium">{s.shopName}</p>
                       <button
-                        onClick={() => { if (confirm(`Delete service stop "${s.shopName}"?`)) removeServiceStop(s.id).catch(() => {}); }}
+                        onClick={() => setDeleteStopTarget({ id: s.id, name: s.shopName })}
                         className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
                         aria-label="Delete service stop"
                       >
