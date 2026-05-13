@@ -820,6 +820,32 @@ export default function Shops() {
                 })()}
               </Card>
 
+              {/* USAGE ANALYTICS */}
+              <Card className="rounded-2xl border-border bg-[#11141D] p-5 xl:col-span-2">
+                <div className="mb-4 flex items-center justify-between">
+                  <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Usage</p>
+                  <div className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-medium text-primary">
+                    {selectedShopUsage} {selectedShopUsage === 1 ? 'case' : 'cases'}
+                  </div>
+                </div>
+                {selectedShopCases.length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground">No cases linked yet.</p>
+                ) : (
+                  <div className="max-h-56 space-y-1.5 overflow-y-auto">
+                    {selectedShopCases.slice(0, 25).map((c) => (
+                      <a
+                        key={c.id}
+                        href={`/cases/${c.id}`}
+                        className="flex items-center justify-between rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-[12px] transition-colors hover:border-primary/30 hover:bg-primary/[0.05]"
+                      >
+                        <span className="font-medium text-white">#{c.caseNumber}</span>
+                        <span className="truncate text-[11px] text-muted-foreground">{c.driverName || c.category || '—'}</span>
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </Card>
+
               {/* INTERNAL NOTES */}
 
               <Card className="rounded-2xl border-border bg-[#11141D] p-5">
