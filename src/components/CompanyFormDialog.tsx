@@ -258,11 +258,13 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
             <Label className="text-xs">Attachments</Label>
             <div className="flex gap-2">
               <Input value={pendingCaption} onChange={e => setPendingCaption(e.target.value)} placeholder="Caption (optional)" className="flex-1" />
-              <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
-                <Paperclip className="h-3.5 w-3.5 mr-1" /> Upload
+              <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={pendingUploads.length > 0}>
+                <Paperclip className="h-3.5 w-3.5 mr-1" />
+                {pendingUploads.length > 0 ? `Uploading ${pendingUploads.length}…` : 'Upload'}
               </Button>
               <input ref={fileRef} type="file" accept="*/*" multiple className="hidden" onChange={handleFileUpload} />
             </div>
+            <UploadingRows uploads={pendingUploads} className="mt-2" />
             {attachments.length > 0 && (
               <div className="grid grid-cols-3 gap-2 mt-2">
                 {attachments.map(att => (
