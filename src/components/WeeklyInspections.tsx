@@ -305,35 +305,26 @@ function InspectionEditor({
   const [statusId, setStatusId] = useState(existing?.statusId || defaultStatusId);
   const [notes, setNotes] = useState(existing?.notes || '');
   const [atts, setAtts] = useState<InspectionAttachment[]>(existing?.attachments || []);
-  const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const { pendingUploads, upload: runUpload, uploading } = usePremiumUploads({
+    scope: 'companies',
+    ownerId: companyId,
+    onUploaded: (u) => {
+      setAtts(prev => [...prev, {
+        id: uuid(),
+        name: u.name,
+        url: u.url,
+        storagePath: u.path,
+        type: u.type === 'image' || u.type === 'video' ? u.type : detectFileType({ type: u.mimeType } as File),
+        mimeType: u.mimeType,
+        createdAt: new Date().toISOString(),
+      }]);
+    },
+  });
+
   const handleFiles = async (files: FileList | null) => {
-    if (!files?.length) return;
-    setBusy(true);
-    try {
-      const uploaded = await Promise.all(
-        Array.from(files).map(async f => {
-          const u = await uploadFile('companies', companyId, f);
-          const a: InspectionAttachment = {
-            id: uuid(),
-            name: u.name,
-            url: u.url,
-            storagePath: u.path,
-            type: detectFileType(f),
-            mimeType: u.mimeType,
-            createdAt: new Date().toISOString(),
-          };
-          return a;
-        })
-      );
-      setAtts(prev => [...prev, ...uploaded]);
-    } catch (err) {
-      console.error(err);
-      toast.error('Upload failed');
-    } finally {
-      setBusy(false);
-    }
+    await runUpload(files);
   };
 
   const save = () => {
