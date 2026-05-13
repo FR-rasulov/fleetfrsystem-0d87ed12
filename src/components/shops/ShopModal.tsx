@@ -11,6 +11,8 @@ import {
   FileText,
   X,
 } from "lucide-react";
+import { uploadFile } from "@/lib/storage";
+import { v4 as uuid } from "uuid";
 
 import {
   Popover,
