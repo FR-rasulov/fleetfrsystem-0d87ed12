@@ -337,10 +337,10 @@ export function ShopModal({
                 {initialData ? "Edit Repair Shop" : "Create Repair Shop"}
               </DialogTitle>
 
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <DialogDescription className="mt-1 text-[11px] text-muted-foreground">
                 Manage vendor information, services, pricing and operational
                 notes.
-              </p>
+              </DialogDescription>
             </div>
           </div>
         </DialogHeader>
