@@ -10,9 +10,13 @@ import {
   Upload,
   FileText,
   X,
+  Loader2,
 } from "lucide-react";
 import { uploadFile } from "@/lib/storage";
+import { openInNewTab, isLegacyUrl, getFileType, triggerDownload } from "@/lib/fileUtils";
 import { v4 as uuid } from "uuid";
+import { toast } from "@/hooks/use-toast";
+import { Progress } from "@/components/ui/progress";
 
 import {
   Popover,
