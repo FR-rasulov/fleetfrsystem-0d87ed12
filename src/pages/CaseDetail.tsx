@@ -546,6 +546,8 @@ export default function CaseDetail() {
   const totalPayments = payments.reduce((sum, p) => sum + p.amount, 0);
   const replyToLog = replyToId ? logs.find(l => l.id === replyToId) : null;
 
+  if (!caseData) return <div className="p-8 text-center text-muted-foreground">Case not found</div>;
+
   const categoryOptions = categories.includes(caseData.category)
     ? categories
     : [caseData.category, ...categories];
