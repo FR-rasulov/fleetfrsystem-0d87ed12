@@ -870,46 +870,10 @@ export default function CaseDetail() {
           <div className="surface-1 rounded-lg border border-border p-4">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Linked Shops</h3>
-              <Button variant="ghost" size="sm" onClick={() => setShowShopPicker(v => !v)}>
-                <Search className="h-3.5 w-3.5" />
+              <Button variant="ghost" size="sm" onClick={() => setShowLinkShopModal(true)}>
+                <Search className="h-3.5 w-3.5 mr-1" /> Add from your shops
               </Button>
             </div>
-            {showShopPicker && (
-              <div className="mb-3 pb-3 border-b border-border space-y-2">
-                <Input
-                  placeholder="Search shops by name, city, service..."
-                  value={shopQuery}
-                  onChange={e => setShopQuery(e.target.value)}
-                  autoFocus
-                />
-                {shopQuery.trim() && (() => {
-                  const q = shopQuery.toLowerCase();
-                  const linkedIds = new Set(state.caseShops.filter(cs => cs.caseId === caseData.id && cs.shopId).map(cs => cs.shopId));
-                  const matches = state.shops.filter(sh =>
-                    !linkedIds.has(sh.id) &&
-                    [sh.name, sh.city, sh.state, ...(sh.services || [])].filter(Boolean).join(' ').toLowerCase().includes(q)
-                  ).slice(0, 8);
-                  if (matches.length === 0) return <p className="text-xs text-muted-foreground px-1">No matching shops</p>;
-                  return (
-                    <div className="space-y-1 max-h-56 overflow-y-auto">
-                      {matches.map(sh => (
-                        <button
-                          key={sh.id}
-                          onClick={() => { addCaseShop(caseData.id, sh); setShopQuery(''); setShowShopPicker(false); }}
-                          className="w-full text-left px-3 py-2 rounded-md bg-background/40 border border-border hover:border-primary/30 hover:bg-primary/[0.05] transition-colors"
-                        >
-                          <p className="text-sm font-medium">{sh.name}</p>
-                          <p className="text-[11px] text-muted-foreground">
-                            {[sh.city, sh.state].filter(Boolean).join(', ') || '—'}
-                            {sh.services?.length ? ` • ${sh.services.slice(0, 3).join(', ')}` : ''}
-                          </p>
-                        </button>
-                      ))}
-                    </div>
-                  );
-                })()}
-              </div>
-            )}
             {(() => {
               const links = state.caseShops.filter(cs => cs.caseId === caseData.id);
               if (links.length === 0) return <p className="text-xs text-muted-foreground">No linked shops</p>;
@@ -920,7 +884,7 @@ export default function CaseDetail() {
                       <div className="flex items-start justify-between gap-2">
                         <p className="font-medium">{cs.shopNameSnapshot}</p>
                         <button
-                          onClick={() => { if (confirm(`Unlink "${cs.shopNameSnapshot}"?`)) removeCaseShop(cs.id); }}
+                          onClick={() => setUnlinkShopTarget({ id: cs.id, name: cs.shopNameSnapshot })}
                           className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
                           aria-label="Unlink shop"
                         >
@@ -941,6 +905,51 @@ export default function CaseDetail() {
               );
             })()}
           </div>
+
+          <LinkShopModal
+            open={showLinkShopModal}
+            onOpenChange={setShowLinkShopModal}
+            caseId={caseData.id}
+            onLink={(sh) => addCaseShop(caseData.id, sh)}
+          />
+
+          <AlertDialog open={!!deleteStopTarget} onOpenChange={(o) => !o && setDeleteStopTarget(null)}>
+            <AlertDialogContent className="bg-[#0B0D12] border-border">
+              <AlertDialogHeader>
+                <AlertDialogTitle>Delete service stop?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  <span className="block font-medium text-foreground">{deleteStopTarget?.name}</span>
+                  <span className="block mt-1 text-xs">This action will update activity history.</span>
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={() => { if (deleteStopTarget) removeServiceStop(deleteStopTarget.id).catch(() => {}); setDeleteStopTarget(null); }}
+                >Delete</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          <AlertDialog open={!!unlinkShopTarget} onOpenChange={(o) => !o && setUnlinkShopTarget(null)}>
+            <AlertDialogContent className="bg-[#0B0D12] border-border">
+              <AlertDialogHeader>
+                <AlertDialogTitle>Remove linked shop?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  <span className="block font-medium text-foreground">{unlinkShopTarget?.name}</span>
+                  <span className="block mt-1 text-xs">This action will update activity history.</span>
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  onClick={() => { if (unlinkShopTarget) removeCaseShop(unlinkShopTarget.id); setUnlinkShopTarget(null); }}
+                >Remove</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
 
           {/* Attachments */}
           <div className="surface-1 rounded-lg border border-border p-4">
