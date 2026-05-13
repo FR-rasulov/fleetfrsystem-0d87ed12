@@ -298,14 +298,12 @@ export default function CaseDetail() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  if (!caseData) return <div className="p-8 text-center text-muted-foreground">Case not found</div>;
-
-  const company = state.companies.find(c => c.id === caseData.companyId);
-  const vehicle = state.vehicles.find(v => v.id === caseData.vehicleId);
-  const agent = state.agents.find(a => a.id === caseData.agentId);
-  const status = state.statuses.find(s => s.id === caseData.statusId);
-  const logs = state.activityLog.filter(l => l.caseId === caseData.id);
-  const payments = state.payments.filter(p => p.caseId === caseData.id);
+  const company = caseData ? state.companies.find(c => c.id === caseData.companyId) : undefined;
+  const vehicle = caseData ? state.vehicles.find(v => v.id === caseData.vehicleId) : undefined;
+  const agent = caseData ? state.agents.find(a => a.id === caseData.agentId) : undefined;
+  const status = caseData ? state.statuses.find(s => s.id === caseData.statusId) : undefined;
+  const logs = caseData ? state.activityLog.filter(l => l.caseId === caseData.id) : [];
+  const payments = caseData ? state.payments.filter(p => p.caseId === caseData.id) : [];
   const isFinal = status?.isFinal || false;
   const paymentMethods = state.dropdowns.paymentMethods;
   const categories = state.dropdowns.categories;
@@ -547,6 +545,8 @@ export default function CaseDetail() {
 
   const totalPayments = payments.reduce((sum, p) => sum + p.amount, 0);
   const replyToLog = replyToId ? logs.find(l => l.id === replyToId) : null;
+
+  if (!caseData) return <div className="p-8 text-center text-muted-foreground">Case not found</div>;
 
   const categoryOptions = categories.includes(caseData.category)
     ? categories
