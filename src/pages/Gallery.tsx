@@ -32,12 +32,13 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useDebounce } from "@/hooks/useDebounce";
 
-type EntityType = "case" | "company" | "vehicle";
+type EntityType = "case" | "company" | "vehicle" | "shop";
 type FilterTab =
   | "all"
   | "cases"
   | "companies"
   | "vehicles"
+  | "shops"
   | "images"
   | "videos"
   | "files";
@@ -140,8 +141,30 @@ export default function Gallery() {
         }),
       ),
     );
+    (state.shops || []).forEach((s) =>
+      (s.attachments || []).forEach((a: any) =>
+        out.push({
+          id: `shop-emb-${a.id}`,
+          entity_type: "shop",
+          entity_id: s.id,
+          name: a.name,
+          description: a.description || null,
+          url: a.url,
+          storage_path: a.storagePath || null,
+          file_type:
+            a.type && (a.type === "image" || a.type === "video" || a.type === "file")
+              ? a.type
+              : (typeof a.type === "string" && a.type.startsWith("image"))
+                ? "image"
+                : (typeof a.type === "string" && a.type.startsWith("video"))
+                  ? "video"
+                  : "file",
+          created_at: a.createdAt || s.createdAt,
+        }),
+      ),
+    );
     return out;
-  }, [state.cases, state.companies, state.vehicles]);
+  }, [state.cases, state.companies, state.vehicles, state.shops]);
 
   const all = useMemo(() => {
     const seen = new Set<string>();
@@ -158,6 +181,7 @@ export default function Gallery() {
       if (tab === "cases" && a.entity_type !== "case") return false;
       if (tab === "companies" && a.entity_type !== "company") return false;
       if (tab === "vehicles" && a.entity_type !== "vehicle") return false;
+      if (tab === "shops" && a.entity_type !== "shop") return false;
       if (tab === "images" && a.file_type !== "image") return false;
       if (tab === "videos" && a.file_type !== "video") return false;
       if (tab === "files" && a.file_type !== "file") return false;
@@ -181,6 +205,7 @@ export default function Gallery() {
       cases: all.filter((a) => a.entity_type === "case").length,
       companies: all.filter((a) => a.entity_type === "company").length,
       vehicles: all.filter((a) => a.entity_type === "vehicle").length,
+      shops: all.filter((a) => a.entity_type === "shop").length,
       images: all.filter((a) => a.file_type === "image").length,
       videos: all.filter((a) => a.file_type === "video").length,
       files: all.filter((a) => a.file_type === "file").length,
@@ -193,6 +218,7 @@ export default function Gallery() {
     { key: "cases", label: "Cases" },
     { key: "companies", label: "Companies" },
     { key: "vehicles", label: "Vehicles" },
+    { key: "shops", label: "Shops" },
     { key: "images", label: "Images", icon: <ImageIcon className="h-3 w-3" /> },
     { key: "videos", label: "Videos", icon: <Video className="h-3 w-3" /> },
     {
@@ -206,6 +232,7 @@ export default function Gallery() {
     if (a.entity_type === "case") navigate(`/cases/${a.entity_id}`);
     else if (a.entity_type === "company")
       navigate(`/companies?company=${a.entity_id}`);
+    else if (a.entity_type === "shop") navigate(`/shops`);
     else if (a.entity_type === "vehicle") {
       const v = state.vehicles.find((vh) => vh.id === a.entity_id);
       if (v) navigate(`/companies?company=${v.companyId}`);
@@ -626,11 +653,15 @@ function ownerLabel(
 ): string {
   if (a.entity_type === "case") {
     const c = state.cases.find((x) => x.id === a.entity_id);
-    return c ? `Case ${c.caseNumber}` : "Case";
+    return c ? `Case #${c.caseNumber}` : "Case";
   }
   if (a.entity_type === "company") {
     const c = state.companies.find((x) => x.id === a.entity_id);
-    return c?.name || "Company";
+    return c ? `Company · ${c.name}` : "Company";
+  }
+  if (a.entity_type === "shop") {
+    const s = (state.shops || []).find((x) => x.id === a.entity_id);
+    return s ? `Shop · ${s.name}` : "Shop";
   }
   const v = state.vehicles.find((x) => x.id === a.entity_id);
   return v ? `${v.type} ${v.unitNumber}` : "Vehicle";
