@@ -120,6 +120,24 @@ export default function Shops() {
 
   const activeShops = shops.filter((s) => s.status === "Active").length;
 
+  // Shop usage analytics — count linked cases per shop id (via case_shops)
+  const shopUsage = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const cs of state.caseShops) {
+      if (!cs.shopId) continue;
+      map.set(cs.shopId, (map.get(cs.shopId) || 0) + 1);
+    }
+    return map;
+  }, [state.caseShops]);
+  const selectedShopUsage = selectedShop ? shopUsage.get(selectedShop.id) || 0 : 0;
+  const selectedShopCases = useMemo(() => {
+    if (!selectedShop) return [];
+    return state.caseShops
+      .filter((cs) => cs.shopId === selectedShop.id)
+      .map((cs) => state.cases.find((c) => c.id === cs.caseId))
+      .filter(Boolean) as typeof state.cases;
+  }, [selectedShop, state.caseShops, state.cases]);
+
   return (
     <>
       <div className="space-y-4">
