@@ -211,8 +211,9 @@ export default function CaseDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachmentGroup, addServiceStop, removeServiceStop, addCaseShop, removeCaseShop, updateCaseShopNote, updateLog, deleteLog, togglePinLog, deleteCase } = useFleet();
-  const [shopQuery, setShopQuery] = useState('');
-  const [showShopPicker, setShowShopPicker] = useState(false);
+  const [showLinkShopModal, setShowLinkShopModal] = useState(false);
+  const [deleteStopTarget, setDeleteStopTarget] = useState<{ id: string; name: string } | null>(null);
+  const [unlinkShopTarget, setUnlinkShopTarget] = useState<{ id: string; name: string } | null>(null);
   const [showDeleteCase, setShowDeleteCase] = useState(false);
   const [note, setNote] = useState('');
   const [replyToId, setReplyToId] = useState<string | null>(null);
