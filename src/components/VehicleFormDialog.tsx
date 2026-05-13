@@ -69,31 +69,23 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
     }
   }, [vehicle, open, defaultType]);
 
+  const { pendingUploads, upload: runUpload } = usePremiumUploads({
+    scope: 'vehicles',
+    ownerId: () => vehicle?.id || 'new',
+    onUploaded: (u) => {
+      setAttachments(prev => [...prev, {
+        id: uuid(), name: u.name, url: u.url, storagePath: u.path, type: u.type,
+        description: attCaption || undefined,
+        createdAt: new Date().toISOString(),
+      }]);
+    },
+  });
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files) return;
-    const arr = Array.from(files);
-    const ownerId = vehicle?.id || 'new';
-    const newAttachments: VehicleAttachment[] = [];
-    for (const file of arr) {
-      try {
-        const u = await uploadFile('vehicles', ownerId, file);
-        newAttachments.push({
-          id: uuid(),
-          name: u.name,
-          url: u.url,
-          storagePath: u.path,
-          type: u.type,
-          description: attCaption || undefined,
-          createdAt: new Date().toISOString(),
-        });
-      } catch (err) {
-        console.error('Vehicle upload failed', err);
-      }
-    }
-    setAttachments(prev => [...prev, ...newAttachments]);
-    setAttCaption('');
     if (fileRef.current) fileRef.current.value = '';
+    await runUpload(files);
+    setAttCaption('');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
