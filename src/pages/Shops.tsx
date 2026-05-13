@@ -942,6 +942,14 @@ export default function Shops() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {lightbox && (
+        <LightboxGallery
+          items={lightbox.items}
+          startIndex={lightbox.startIndex}
+          onClose={() => setLightbox(null)}
+        />
+      )}
     </>
   );
 }
