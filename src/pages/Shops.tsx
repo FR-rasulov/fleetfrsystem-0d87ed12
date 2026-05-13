@@ -48,7 +48,8 @@ import { LightboxGallery, type LightboxItem } from "@/components/LightboxGallery
 import { openInNewTab } from "@/lib/fileUtils";
 
 export default function Shops() {
-  const { shops, addShop, updateShop, deleteShop, dropdowns } = useFleet();
+  const { shops, addShop, updateShop, deleteShop, dropdowns, state } = useFleet();
+  const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; startIndex: number } | null>(null);
 
   const [query, setQuery] = useState("");
   const [selectedState, setSelectedState] = useState("all");
