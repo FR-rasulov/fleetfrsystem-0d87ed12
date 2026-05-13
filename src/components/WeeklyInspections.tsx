@@ -420,7 +420,7 @@ function InspectionEditor({
           </div>
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
-            <Button size="sm" onClick={save} disabled={busy}>Save</Button>
+            <Button size="sm" onClick={save} disabled={uploading}>Save</Button>
           </div>
         </DialogFooter>
       </DialogContent>
