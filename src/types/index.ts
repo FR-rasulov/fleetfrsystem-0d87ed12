@@ -175,7 +175,7 @@ export interface ActivityLogEntry {
   id: string;
   tempId?: string;
   caseId: string;
-  type: 'status_change' | 'note' | 'payment' | 'attachment' | 'created' | 'updated' | 'service_stop';
+  type: 'status_change' | 'note' | 'payment' | 'attachment' | 'created' | 'updated' | 'service_stop' | 'system';
   message: string;
   createdAt: string;
   metadata?: Record<string, string>;
