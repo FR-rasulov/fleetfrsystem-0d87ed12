@@ -153,25 +153,34 @@ export type Database = {
           case_id: string
           created_at: string
           id: string
+          note: string | null
           shop_address_snapshot: string
+          shop_email_snapshot: string | null
           shop_id: string | null
           shop_name_snapshot: string
+          shop_phone_snapshot: string | null
         }
         Insert: {
           case_id: string
           created_at?: string
           id?: string
+          note?: string | null
           shop_address_snapshot?: string
+          shop_email_snapshot?: string | null
           shop_id?: string | null
           shop_name_snapshot?: string
+          shop_phone_snapshot?: string | null
         }
         Update: {
           case_id?: string
           created_at?: string
           id?: string
+          note?: string | null
           shop_address_snapshot?: string
+          shop_email_snapshot?: string | null
           shop_id?: string | null
           shop_name_snapshot?: string
+          shop_phone_snapshot?: string | null
         }
         Relationships: []
       }
