@@ -1877,6 +1877,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         "service_stop",
         `Shop linked: ${cs.shopNameSnapshot}${cs.shopAddressSnapshot ? ` — ${cs.shopAddressSnapshot}` : ""}`,
         {
+          refId: cs.id,
           shopName: cs.shopNameSnapshot,
           address: cs.shopAddressSnapshot,
           ...(cs.shopPhoneSnapshot ? { phone: cs.shopPhoneSnapshot } : {}),
@@ -1914,11 +1915,17 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           if (error) logErr("delete case_shop", error);
         });
       if (cs) {
-        addLog(
-          cs.caseId,
-          "service_stop",
-          `Service stop deleted: ${cs.shopNameSnapshot}`,
+        // Remove the original "Shop linked" activity bubble (matched by refId)
+        const orig = state.activityLog.find(
+          (l) => l.caseId === cs.caseId && l.metadata?.refId === cs.id,
         );
+        if (orig) {
+          dispatch({ type: "DELETE_LOG", payload: orig.id });
+          supabase.from("activity_logs").delete().eq("id", orig.id).then(({ error }) => {
+            if (error) logErr("delete linked-shop log", error);
+          });
+        }
+        addLog(cs.caseId, "system", `Linked shop removed: ${cs.shopNameSnapshot}`);
       }
     },
     removeServiceStop: async (id: string) => {
@@ -1938,7 +1945,17 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       dispatch({ type: "UPDATE_CASE", payload: owning });
       const { error } = await supabase.from("service_stops").delete().eq("id", id);
       if (error) logErr("delete service stop", error);
-      addLog(owningCaseId, "service_stop", `Service stop deleted: ${stopName}`);
+      // Remove the original "Service stop added" activity bubble (matched by refId)
+      const orig = state.activityLog.find(
+        (l) => l.caseId === owningCaseId && l.metadata?.refId === id,
+      );
+      if (orig) {
+        dispatch({ type: "DELETE_LOG", payload: orig.id });
+        supabase.from("activity_logs").delete().eq("id", orig.id).then(({ error: e }) => {
+          if (e) logErr("delete service-stop log", e);
+        });
+      }
+      addLog(owningCaseId, "system", `Service stop deleted: ${stopName}`);
     },
     deleteAttachmentEverywhere: async ({ id, url, storagePath }) => {
       // 1. Remove from attachments table (by id or url)
