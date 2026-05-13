@@ -12,6 +12,8 @@ import { v4 as uuid } from 'uuid';
 import type { Vehicle, VehicleAttachment, OwnershipType } from '@/types';
 import { AttachmentTile } from './AttachmentTile';
 import { uploadFile } from '@/lib/storage';
+import { usePremiumUploads } from '@/hooks/usePremiumUploads';
+import { UploadingRows } from '@/components/uploads/UploadingRows';
 import { vehicleYearRange } from '@/lib/vehicleFormat';
 
 interface VehicleFormDialogProps {
@@ -67,31 +69,23 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
     }
   }, [vehicle, open, defaultType]);
 
+  const { pendingUploads, upload: runUpload } = usePremiumUploads({
+    scope: 'vehicles',
+    ownerId: () => vehicle?.id || 'new',
+    onUploaded: (u) => {
+      setAttachments(prev => [...prev, {
+        id: uuid(), name: u.name, url: u.url, storagePath: u.path, type: u.type,
+        description: attCaption || undefined,
+        createdAt: new Date().toISOString(),
+      }]);
+    },
+  });
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files) return;
-    const arr = Array.from(files);
-    const ownerId = vehicle?.id || 'new';
-    const newAttachments: VehicleAttachment[] = [];
-    for (const file of arr) {
-      try {
-        const u = await uploadFile('vehicles', ownerId, file);
-        newAttachments.push({
-          id: uuid(),
-          name: u.name,
-          url: u.url,
-          storagePath: u.path,
-          type: u.type,
-          description: attCaption || undefined,
-          createdAt: new Date().toISOString(),
-        });
-      } catch (err) {
-        console.error('Vehicle upload failed', err);
-      }
-    }
-    setAttachments(prev => [...prev, ...newAttachments]);
-    setAttCaption('');
     if (fileRef.current) fileRef.current.value = '';
+    await runUpload(files);
+    setAttCaption('');
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -282,11 +276,13 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
             <Label className="text-xs">Attachments</Label>
             <div className="flex gap-2">
               <Input value={attCaption} onChange={e => setAttCaption(e.target.value)} placeholder="Description (optional)" className="flex-1" />
-              <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
-                <Paperclip className="h-3.5 w-3.5 mr-1" /> Upload
+              <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={pendingUploads.length > 0}>
+                <Paperclip className="h-3.5 w-3.5 mr-1" />
+                {pendingUploads.length > 0 ? `Uploading ${pendingUploads.length}…` : 'Upload'}
               </Button>
               <input ref={fileRef} type="file" accept="*/*" multiple className="hidden" onChange={handleFileUpload} />
             </div>
+            <UploadingRows uploads={pendingUploads} className="mt-2" />
             {attachments.length > 0 && (
               <div className="grid grid-cols-3 gap-2 mt-2">
                 {attachments.map(att => (

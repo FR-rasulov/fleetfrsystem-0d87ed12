@@ -3,6 +3,8 @@ import { Plus, Truck, Container } from 'lucide-react';
 import { useFleet } from '@/store/FleetContext';
 import { FileTile } from './FileTile';
 import { uploadFile } from '@/lib/storage';
+import { usePremiumUploads } from '@/hooks/usePremiumUploads';
+import { UploadingRows } from '@/components/uploads/UploadingRows';
 import { supabase } from '@/integrations/supabase/client';
 import type { Vehicle, VehicleAttachment } from '@/types';
 
@@ -90,23 +92,21 @@ function VehicleFilesGroup({
   const allFiles = vehicle.attachments || [];
   const Icon = vehicle.type === 'Trailer' ? Container : Truck;
 
-  const handleAdd = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const list = e.target.files;
-    if (!list || list.length === 0) return;
-    const uploaded: VehicleAttachment[] = [];
-    for (const file of Array.from(list)) {
+  const { pendingUploads, upload: runUpload, uploading } = usePremiumUploads({
+    scope: 'vehicles',
+    ownerId: vehicle.id,
+    onUploaded: async (u) => {
+      const id = crypto.randomUUID();
+      const att: VehicleAttachment = {
+        id,
+        name: u.name,
+        url: u.url,
+        storagePath: u.path,
+        type: u.type,
+        createdAt: new Date().toISOString(),
+      };
+      onChange([...(vehicle.attachments || []), att]);
       try {
-        const u = await uploadFile('vehicles', vehicle.id, file);
-        const id = crypto.randomUUID();
-        uploaded.push({
-          id,
-          name: u.name,
-          url: u.url,
-          storagePath: u.path,
-          type: u.type,
-          createdAt: new Date().toISOString(),
-        });
-        // Persist metadata to attachments table for analytics + future migration
         await supabase.from('attachments').insert({
           entity_type: 'vehicle',
           entity_id: vehicle.id,
@@ -116,11 +116,15 @@ function VehicleFilesGroup({
           file_type: u.type,
         });
       } catch (err) {
-        console.error('Upload failed', err);
+        console.error('attachment metadata insert failed', err);
       }
-    }
-    if (uploaded.length) onChange([...allFiles, ...uploaded]);
+    },
+  });
+
+  const handleAdd = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const list = e.target.files;
     if (inputRef.current) inputRef.current.value = '';
+    await runUpload(list);
   };
 
   return (
@@ -140,11 +144,12 @@ function VehicleFilesGroup({
           onClick={() => inputRef.current?.click()}
           className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 px-2 py-1 rounded border border-border hover:bg-accent transition-colors"
         >
-          <Plus className="h-3 w-3" /> Add file
+          <Plus className="h-3 w-3" /> {uploading ? `Uploading ${pendingUploads.length}…` : 'Add file'}
         </button>
         <input ref={inputRef} type="file" multiple className="hidden" onChange={handleAdd} accept="*/*" />
       </div>
       <div className="p-3">
+        <UploadingRows uploads={pendingUploads} className="mb-3" />
         {visibleFiles.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">No files</p>
         ) : (

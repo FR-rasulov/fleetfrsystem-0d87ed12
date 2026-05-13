@@ -2,6 +2,8 @@ import { useMemo, useState, useRef } from 'react';
 import { v4 as uuid } from 'uuid';
 import { useFleet } from '@/store/FleetContext';
 import { uploadFile } from '@/lib/storage';
+import { usePremiumUploads } from '@/hooks/usePremiumUploads';
+import { UploadingRows } from '@/components/uploads/UploadingRows';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -303,35 +305,26 @@ function InspectionEditor({
   const [statusId, setStatusId] = useState(existing?.statusId || defaultStatusId);
   const [notes, setNotes] = useState(existing?.notes || '');
   const [atts, setAtts] = useState<InspectionAttachment[]>(existing?.attachments || []);
-  const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  const { pendingUploads, upload: runUpload, uploading } = usePremiumUploads({
+    scope: 'companies',
+    ownerId: companyId,
+    onUploaded: (u) => {
+      setAtts(prev => [...prev, {
+        id: uuid(),
+        name: u.name,
+        url: u.url,
+        storagePath: u.path,
+        type: u.type === 'image' || u.type === 'video' ? u.type : detectFileType({ type: u.mimeType } as File),
+        mimeType: u.mimeType,
+        createdAt: new Date().toISOString(),
+      }]);
+    },
+  });
+
   const handleFiles = async (files: FileList | null) => {
-    if (!files?.length) return;
-    setBusy(true);
-    try {
-      const uploaded = await Promise.all(
-        Array.from(files).map(async f => {
-          const u = await uploadFile('companies', companyId, f);
-          const a: InspectionAttachment = {
-            id: uuid(),
-            name: u.name,
-            url: u.url,
-            storagePath: u.path,
-            type: detectFileType(f),
-            mimeType: u.mimeType,
-            createdAt: new Date().toISOString(),
-          };
-          return a;
-        })
-      );
-      setAtts(prev => [...prev, ...uploaded]);
-    } catch (err) {
-      console.error(err);
-      toast.error('Upload failed');
-    } finally {
-      setBusy(false);
-    }
+    await runUpload(files);
   };
 
   const save = () => {
@@ -384,11 +377,12 @@ function InspectionEditor({
           <div>
             <div className="flex items-center justify-between mb-2">
               <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Attachments</label>
-              <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={busy}>
-                <Plus className="h-3.5 w-3.5 mr-1" /> Add files
+              <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
+                <Plus className="h-3.5 w-3.5 mr-1" /> {uploading ? `Uploading ${pendingUploads.length}…` : 'Add files'}
               </Button>
-              <input ref={fileRef} type="file" multiple className="hidden" onChange={e => handleFiles(e.target.files)} />
+              <input ref={fileRef} type="file" multiple className="hidden" onChange={e => { const f = e.target.files; if (fileRef.current) fileRef.current.value = ''; handleFiles(f); }} />
             </div>
+            <UploadingRows uploads={pendingUploads} className="mb-2" />
             {atts.length === 0 ? (
               <p className="text-xs text-muted-foreground italic">No attachments</p>
             ) : (
@@ -426,7 +420,7 @@ function InspectionEditor({
           </div>
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
-            <Button size="sm" onClick={save} disabled={busy}>Save</Button>
+            <Button size="sm" onClick={save} disabled={uploading}>Save</Button>
           </div>
         </DialogFooter>
       </DialogContent>
