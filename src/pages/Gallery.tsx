@@ -653,11 +653,15 @@ function ownerLabel(
 ): string {
   if (a.entity_type === "case") {
     const c = state.cases.find((x) => x.id === a.entity_id);
-    return c ? `Case ${c.caseNumber}` : "Case";
+    return c ? `Case #${c.caseNumber}` : "Case";
   }
   if (a.entity_type === "company") {
     const c = state.companies.find((x) => x.id === a.entity_id);
-    return c?.name || "Company";
+    return c ? `Company · ${c.name}` : "Company";
+  }
+  if (a.entity_type === "shop") {
+    const s = (state.shops || []).find((x) => x.id === a.entity_id);
+    return s ? `Shop · ${s.name}` : "Shop";
   }
   const v = state.vehicles.find((x) => x.id === a.entity_id);
   return v ? `${v.type} ${v.unitNumber}` : "Vehicle";
