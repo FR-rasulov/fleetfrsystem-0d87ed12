@@ -1845,9 +1845,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         caseId,
         shopId: shop.id,
         shopNameSnapshot: shop.name,
-        shopAddressSnapshot: [shop.address, shop.city, shop.state]
-          .filter(Boolean)
-          .join(", "),
+        shopAddressSnapshot: shop.address || "",
         shopPhoneSnapshot: shop.phone || undefined,
         shopEmailSnapshot: shop.email || undefined,
         note: undefined,

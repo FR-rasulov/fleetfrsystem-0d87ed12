@@ -1,39 +1,75 @@
-import { useParams, useNavigate } from 'react-router-dom';
-import { useFleet } from '@/store/FleetContext';
-import { useState, useRef, useMemo, useCallback, useEffect } from 'react';
-import { format } from 'date-fns';
+import { useParams, useNavigate } from "react-router-dom";
+import { useFleet } from "@/store/FleetContext";
+import { useState, useRef, useMemo, useCallback, useEffect } from "react";
+import { motion } from "framer-motion";
+import { format } from "date-fns";
 import {
-  ArrowLeft, Send, DollarSign, Paperclip, Trash2, MapPin, Reply, Pencil,
-  Check, X, Phone, StickyNote, Pin, Search, AlertTriangle, Loader2
-} from 'lucide-react';
-import { StatusBadge } from '@/components/StatusBadge';
-import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import type { ActivityLogEntry } from '@/types';
-import { getFileType, openInNewTab, triggerDownload } from '@/lib/fileUtils';
-import { uploadFile } from '@/lib/storage';
-import { FileType2, FileText as FileTextIcon } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
-import { MessageBubble, type BubbleAttachment } from '@/components/MessageBubble';
-import { AttachmentsBrowser } from '@/components/AttachmentsBrowser';
-import { LightboxGallery, type LightboxItem } from '@/components/LightboxGallery';
-import { SuggestionPopover } from '@/components/SuggestionPopover';
-import { detectLang, getWordAtCaret, suggestWord } from '@/lib/spellcheck';
-import { useAttachments } from '@/hooks/useAttachments';
-import { v4 as uuidv4 } from 'uuid';
-import { LinkShopModal } from '@/components/shops/LinkShopModal';
+  ArrowLeft,
+  Send,
+  DollarSign,
+  Paperclip,
+  Trash2,
+  MapPin,
+  Reply,
+  Pencil,
+  Check,
+  X,
+  Phone,
+  StickyNote,
+  Pin,
+  Search,
+  AlertTriangle,
+  Loader2,
+} from "lucide-react";
+import { StatusBadge } from "@/components/StatusBadge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Input } from "@/components/ui/input";
 import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-} from '@/components/ui/alert-dialog';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import type { ActivityLogEntry } from "@/types";
+import { getFileType, openInNewTab, triggerDownload } from "@/lib/fileUtils";
+import { uploadFile } from "@/lib/storage";
+import { FileType2, FileText as FileTextIcon } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  MessageBubble,
+  type BubbleAttachment,
+} from "@/components/MessageBubble";
+import { AttachmentsBrowser } from "@/components/AttachmentsBrowser";
+import {
+  LightboxGallery,
+  type LightboxItem,
+} from "@/components/LightboxGallery";
+import { SuggestionPopover } from "@/components/SuggestionPopover";
+import { detectLang, getWordAtCaret, suggestWord } from "@/lib/spellcheck";
+import { useAttachments } from "@/hooks/useAttachments";
+import { v4 as uuidv4 } from "uuid";
+import { LinkShopModal } from "@/components/shops/LinkShopModal";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 /* ── Linkify (used by service stop / address fields) ── */
 function Linkify({ children }: { children: string }) {
   const urlRegex = /(https?:\/\/[^\s]+)/g;
   const phoneRegex = /(\+?1?[-.\s]?\(?\d{3}\)?[-.\s]?\d{3}[-.\s]?\d{4})/g;
-  const combined = new RegExp(`(${urlRegex.source})|(${phoneRegex.source})`, 'g');
+  const combined = new RegExp(
+    `(${urlRegex.source})|(${phoneRegex.source})`,
+    "g",
+  );
   const parts: (string | JSX.Element)[] = [];
   let lastIndex = 0;
   let m: RegExpExecArray | null;
@@ -42,9 +78,27 @@ function Linkify({ children }: { children: string }) {
     if (m.index > lastIndex) parts.push(children.slice(lastIndex, m.index));
     const text = m[0];
     if (m[1]) {
-      parts.push(<a key={key++} href={text} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline break-all">{text}</a>);
+      parts.push(
+        <a
+          key={key++}
+          href={text}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary hover:underline break-all"
+        >
+          {text}
+        </a>,
+      );
     } else {
-      parts.push(<a key={key++} href={`tel:${text.replace(/\D/g, '')}`} className="text-primary hover:underline">{text}</a>);
+      parts.push(
+        <a
+          key={key++}
+          href={`tel:${text.replace(/\D/g, "")}`}
+          className="text-primary hover:underline"
+        >
+          {text}
+        </a>,
+      );
     }
     lastIndex = m.index + text.length;
   }
@@ -52,15 +106,46 @@ function Linkify({ children }: { children: string }) {
   return <>{parts}</>;
 }
 
+function formatShopAddress(address?: string, city?: string, state?: string) {
+  if (!address) {
+    return [city, state].filter(Boolean).join(", ");
+  }
+
+  const lower = address.toLowerCase();
+
+  const cityIncluded = city && lower.includes(city.toLowerCase());
+
+  const stateIncluded = state && lower.includes(state.toLowerCase());
+
+  if (cityIncluded || stateIncluded) {
+    return address;
+  }
+
+  return [address, city, state].filter(Boolean).join(", ");
+}
+
 /* ── Inline Editable Field ── */
-function InlineEdit({ value, onSave, className = '', type = 'text' }: { value: string; onSave: (v: string) => void; className?: string; type?: string }) {
+function InlineEdit({
+  value,
+  onSave,
+  className = "",
+  type = "text",
+}: {
+  value: string;
+  onSave: (v: string) => void;
+  className?: string;
+  type?: string;
+}) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
 
   if (!editing) {
     return (
       <span
-        onClick={() => { setDraft(value); setEditing(true); }}
+        onClick={() => {
+          setDraft(value);
+          setEditing(true);
+        }}
         className={`cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 transition-colors ${className}`}
         title="Click to edit"
       >
@@ -73,40 +158,82 @@ function InlineEdit({ value, onSave, className = '', type = 'text' }: { value: s
     <span className="inline-flex items-center gap-1">
       <Input
         value={draft}
-        onChange={e => setDraft(e.target.value)}
-        onKeyDown={e => {
-          if (e.key === 'Enter') { onSave(draft); setEditing(false); }
-          if (e.key === 'Escape') setEditing(false);
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            onSave(draft);
+            setEditing(false);
+          }
+          if (e.key === "Escape") setEditing(false);
         }}
         autoFocus
         className="h-7 text-sm w-auto min-w-[80px]"
         type={type}
       />
-      <button onClick={() => { onSave(draft); setEditing(false); }} className="text-primary hover:text-primary/80"><Check className="h-3.5 w-3.5" /></button>
-      <button onClick={() => setEditing(false)} className="text-muted-foreground hover:text-foreground"><X className="h-3.5 w-3.5" /></button>
+      <button
+        onClick={() => {
+          onSave(draft);
+          setEditing(false);
+        }}
+        className="text-primary hover:text-primary/80"
+      >
+        <Check className="h-3.5 w-3.5" />
+      </button>
+      <button
+        onClick={() => setEditing(false)}
+        className="text-muted-foreground hover:text-foreground"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
     </span>
   );
 }
 
 /* ── Inline Select Edit ── */
-function InlineSelectEdit({ value, options, onSave, renderValue }: { value: string; options: { id: string; label: string }[]; onSave: (v: string) => void; renderValue?: React.ReactNode }) {
+function InlineSelectEdit({
+  value,
+  options,
+  onSave,
+  renderValue,
+}: {
+  value: string;
+  options: { id: string; label: string }[];
+  onSave: (v: string) => void;
+  renderValue?: React.ReactNode;
+}) {
   const [editing, setEditing] = useState(false);
 
   if (!editing) {
     return (
-      <span onClick={() => setEditing(true)} className="cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 transition-colors" title="Click to edit">
-        {renderValue || value || <span className="text-muted-foreground italic">—</span>}
+      <span
+        onClick={() => setEditing(true)}
+        className="cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 transition-colors"
+        title="Click to edit"
+      >
+        {renderValue || value || (
+          <span className="text-muted-foreground italic">—</span>
+        )}
       </span>
     );
   }
 
   return (
-    <Select value={value} onValueChange={v => { onSave(v); setEditing(false); }}>
+    <Select
+      value={value}
+      onValueChange={(v) => {
+        onSave(v);
+        setEditing(false);
+      }}
+    >
       <SelectTrigger className="h-7 text-sm w-auto min-w-[120px]" autoFocus>
         <SelectValue />
       </SelectTrigger>
       <SelectContent>
-        {options.map(o => <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>)}
+        {options.map((o) => (
+          <SelectItem key={o.id} value={o.id}>
+            {o.label}
+          </SelectItem>
+        ))}
       </SelectContent>
     </Select>
   );
@@ -117,33 +244,60 @@ function SystemLog({ log }: { log: ActivityLogEntry }) {
   return (
     <div id={`msg-${log.id}`} className="flex items-center gap-2 py-1 px-3">
       <div className="h-1 w-1 rounded-full bg-muted-foreground/40" />
-      <p className="text-[11px] text-muted-foreground/60 flex-1">{log.message}</p>
-      <span className="text-[10px] text-muted-foreground/40">{format(new Date(log.createdAt), 'h:mm a')}</span>
+      <p className="text-[11px] text-muted-foreground/60 flex-1">
+        {log.message}
+      </p>
+      <span className="text-[10px] text-muted-foreground/40">
+        {format(new Date(log.createdAt), "h:mm a")}
+      </span>
     </div>
   );
 }
 
 /* ── Payment / service-stop bubble (right-aligned, distinct color) ── */
-function MetaBubble({ log, searchQuery }: { log: ActivityLogEntry; searchQuery: string }) {
-  const isPayment = log.type === 'payment';
+function MetaBubble({
+  log,
+  searchQuery,
+  onReply,
+}: {
+  log: ActivityLogEntry;
+  searchQuery: string;
+  onReply: (log: any) => void;
+}) {
+  const isPayment = log.type === "payment";
   const md = log.metadata;
   const hl = (s: string) => {
     if (!searchQuery) return <Linkify>{s}</Linkify>;
     const idx = s.toLowerCase().indexOf(searchQuery.toLowerCase());
     if (idx === -1) return <Linkify>{s}</Linkify>;
-    return <>{s.slice(0, idx)}<mark className="bg-primary/30 text-foreground rounded px-0.5">{s.slice(idx, idx + searchQuery.length)}</mark>{s.slice(idx + searchQuery.length)}</>;
+    return (
+      <>
+        {s.slice(0, idx)}
+        <mark className="bg-primary/30 text-foreground rounded px-0.5">
+          {s.slice(idx, idx + searchQuery.length)}
+        </mark>
+        {s.slice(idx + searchQuery.length)}
+      </>
+    );
   };
   return (
-    <div className="flex justify-end px-2 py-1">
+    <div
+      className="flex justify-end px-2 py-1"
+      onDoubleClick={() => {
+        onReply(log);
+      }}
+    >
       <div
         id={`msg-${log.id}`}
-        className={`max-w-[70%] rounded-2xl px-3 py-2 border ${isPayment ? 'bg-emerald-500/10 border-emerald-500/25' : 'bg-violet-500/10 border-violet-500/25'} [overflow-wrap:anywhere]`}
+        className={`max-w-[70%] cursor-pointer rounded-2xl px-3 py-2 border ${isPayment ? "bg-emerald-500/10 border-emerald-500/25" : "bg-violet-500/10 border-violet-500/25"} [overflow-wrap:anywhere]`}
       >
         {isPayment ? (
           <>
             <div className="flex items-center gap-2 mb-0.5">
               <DollarSign className="h-3.5 w-3.5 text-emerald-500" />
-              <span className="text-[10px] font-medium text-emerald-500/80 uppercase tracking-wider">Payment</span>
+              <span className="text-[10px] font-medium text-emerald-500/80 uppercase tracking-wider">
+                Payment
+              </span>
             </div>
             <p className="text-sm">{hl(log.message)}</p>
           </>
@@ -151,21 +305,33 @@ function MetaBubble({ log, searchQuery }: { log: ActivityLogEntry; searchQuery: 
           <div className="space-y-1">
             <div className="flex items-center gap-2">
               <MapPin className="h-3.5 w-3.5 text-violet-500" />
-              <span className="text-sm font-medium">{hl(md.shopName || '')}</span>
+              <span className="text-sm font-medium">
+                {hl(md.shopName || "")}
+              </span>
             </div>
-            <p className="text-xs text-muted-foreground pl-5"><Linkify>{md.address || ''}</Linkify></p>
+            <p className="text-xs text-muted-foreground pl-5">
+              <Linkify>
+                {formatShopAddress(md.address, md.city, md.state)}
+              </Linkify>
+            </p>
             {md.phone && (
               <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1">
-                <Phone className="h-3 w-3" /><Linkify>{md.phone}</Linkify>
+                <Phone className="h-3 w-3" />
+                <Linkify>{md.phone}</Linkify>
               </p>
             )}
             {md.note && (
-              <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1"><StickyNote className="h-3 w-3" />{hl(md.note)}</p>
+              <p className="text-xs text-muted-foreground pl-5 flex items-center gap-1">
+                <StickyNote className="h-3 w-3" />
+                {hl(md.note)}
+              </p>
             )}
           </div>
         ) : null}
         <div className="flex items-center justify-end gap-1.5 mt-1">
-          <span className="text-[10px] text-muted-foreground/70">{format(new Date(log.createdAt), 'h:mm a')}</span>
+          <span className="text-[10px] text-muted-foreground/70">
+            {format(new Date(log.createdAt), "h:mm a")}
+          </span>
         </div>
       </div>
     </div>
@@ -190,49 +356,88 @@ function AttachmentsExpandable({ children }: { children: React.ReactNode }) {
   return (
     <div className="transition-all duration-200 ease-out">
       <div
-        className={`${expanded ? '' : 'max-h-[400px]'} overflow-y-auto pr-1 transition-[max-height] duration-300 ease-out`}
+        className={`${expanded ? "" : "max-h-[400px]"} overflow-y-auto pr-1 transition-[max-height] duration-300 ease-out`}
       >
         <div ref={innerRef}>{children}</div>
       </div>
       {overflows && (
         <button
-          onClick={() => setExpanded(e => !e)}
+          onClick={() => setExpanded((e) => !e)}
           className="mt-2 w-full text-[11px] uppercase tracking-wider text-primary hover:text-primary/80 transition-colors py-1.5 rounded hover:bg-primary/5"
         >
-          {expanded ? 'Show less' : 'Show all'}
+          {expanded ? "Show less" : "Show all"}
         </button>
       )}
     </div>
   );
 }
 
-
 export default function CaseDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { state, updateCase, updateCaseStatus, addNote, addPayment, updatePayment, deletePayment, addAttachmentGroup, addServiceStop, removeServiceStop, addCaseShop, removeCaseShop, updateCaseShopNote, updateLog, deleteLog, togglePinLog, deleteCase } = useFleet();
+  const {
+    state,
+    updateCase,
+    updateCaseStatus,
+    addNote,
+    addPayment,
+    updatePayment,
+    deletePayment,
+    addAttachmentGroup,
+    addServiceStop,
+    removeServiceStop,
+    addCaseShop,
+    removeCaseShop,
+    updateCaseShopNote,
+    updateLog,
+    deleteLog,
+    togglePinLog,
+    deleteCase,
+  } = useFleet();
   const [showLinkShopModal, setShowLinkShopModal] = useState(false);
-  const [deleteStopTarget, setDeleteStopTarget] = useState<{ id: string; name: string } | null>(null);
-  const [unlinkShopTarget, setUnlinkShopTarget] = useState<{ id: string; name: string } | null>(null);
+  const [deleteStopTarget, setDeleteStopTarget] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
+  const [unlinkShopTarget, setUnlinkShopTarget] = useState<{
+    id: string;
+    name: string;
+  } | null>(null);
   const [showDeleteCase, setShowDeleteCase] = useState(false);
-  const [note, setNote] = useState('');
+  const [note, setNote] = useState("");
   const [replyToId, setReplyToId] = useState<string | null>(null);
-  const [payAmount, setPayAmount] = useState('');
-  const [payMethod, setPayMethod] = useState('');
+  useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setReplyToId(null);
+      }
+    };
+
+    window.addEventListener("keydown", handleEscape);
+
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+  const [payAmount, setPayAmount] = useState("");
+  const [payMethod, setPayMethod] = useState("");
   const [showPayment, setShowPayment] = useState(false);
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
-  const [editPayAmount, setEditPayAmount] = useState('');
-  const [editPayMethod, setEditPayMethod] = useState('');
+  const [editPayAmount, setEditPayAmount] = useState("");
+  const [editPayMethod, setEditPayMethod] = useState("");
   const [showServiceStop, setShowServiceStop] = useState(false);
-  const [stopShopName, setStopShopName] = useState('');
-  const [stopAddress, setStopAddress] = useState('');
-  const [stopPhone, setStopPhone] = useState('');
-  const [stopNote, setStopNote] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [stopShopName, setStopShopName] = useState("");
+  const [stopAddress, setStopAddress] = useState("");
+  const [stopPhone, setStopPhone] = useState("");
+  const [stopNote, setStopNote] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
-  const [caption, setCaption] = useState('');
+  const [caption, setCaption] = useState("");
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
-  const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; startIndex: number } | null>(null);
+  const [lightbox, setLightbox] = useState<{
+    items: LightboxItem[];
+    startIndex: number;
+  } | null>(null);
   /** (legacy) unused — uploads now go through optimisticAtts merged into allAttachments. */
   const fileRef = useRef<HTMLInputElement>(null);
   const timelineRef = useRef<HTMLDivElement>(null);
@@ -240,24 +445,71 @@ export default function CaseDetail() {
   const noteInputRef = useRef<HTMLTextAreaElement>(null);
   const wasNearBottomRef = useRef(true);
   const [isDragging, setIsDragging] = useState(false);
-  const [suggest, setSuggest] = useState<{ x: number; y: number; word: string; range: [number, number]; target: 'note' | 'caption'; items: string[] } | null>(null);
+  const [suggest, setSuggest] = useState<{
+    x: number;
+    y: number;
+    word: string;
+    range: [number, number];
+    target: "note" | "caption";
+    items: string[];
+  } | null>(null);
   const previewUrlRef = useRef<Record<string, string>>({});
 
-  const caseData = state.cases.find(c => c.id === id);
-  const logsForAutoScroll = state.activityLog.filter(l => l.caseId === id);
+  const caseData = state.cases.find((c) => c.id === id);
+  const logsForAutoScroll = state.activityLog.filter((l) => l.caseId === id);
 
   // DB attachments — single source of truth (Supabase `attachments` table).
-  const { items: dbAttachments, refetch: refetchAttachments, remove: removeAttachment } = useAttachments('case', id || null);
+  const {
+    items: dbAttachments,
+    refetch: refetchAttachments,
+    remove: removeAttachment,
+  } = useAttachments("case", id || null);
   // Optimistic in-flight attachments (object-URL previews) keyed by id. Merged with DB list for display.
-  const [optimisticAtts, setOptimisticAtts] = useState<Record<string, { url: string; name: string; mimeType?: string; type: 'image' | 'video' | 'file'; status: 'uploading' | 'error' }>>({});
+  const [optimisticAtts, setOptimisticAtts] = useState<
+    Record<
+      string,
+      {
+        url: string;
+        name: string;
+        mimeType?: string;
+        type: "image" | "video" | "file";
+        status: "uploading" | "error";
+      }
+    >
+  >({});
 
   /** Merged attachments view: DB rows + still-uploading optimistic ones. DB always wins by id. */
   const allAttachments = useMemo(() => {
-    const dbIds = new Set(dbAttachments.map(a => a.id));
-    const merged: Array<{ id: string; url: string; name: string; mimeType?: string; type: 'image' | 'video' | 'file'; status?: 'uploading' | 'error' }> =
-      dbAttachments.map(a => ({ id: a.id, url: a.url, name: a.name, mimeType: a.file_type === 'image' ? 'image/*' : a.file_type === 'video' ? 'video/*' : undefined, type: a.file_type }));
+    const dbIds = new Set(dbAttachments.map((a) => a.id));
+    const merged: Array<{
+      id: string;
+      url: string;
+      name: string;
+      mimeType?: string;
+      type: "image" | "video" | "file";
+      status?: "uploading" | "error";
+    }> = dbAttachments.map((a) => ({
+      id: a.id,
+      url: a.url,
+      name: a.name,
+      mimeType:
+        a.file_type === "image"
+          ? "image/*"
+          : a.file_type === "video"
+            ? "video/*"
+            : undefined,
+      type: a.file_type,
+    }));
     Object.entries(optimisticAtts).forEach(([oid, o]) => {
-      if (!dbIds.has(oid)) merged.push({ id: oid, url: o.url, name: o.name, mimeType: o.mimeType, type: o.type, status: o.status });
+      if (!dbIds.has(oid))
+        merged.push({
+          id: oid,
+          url: o.url,
+          name: o.name,
+          mimeType: o.mimeType,
+          type: o.type,
+          status: o.status,
+        });
     });
     return merged;
   }, [dbAttachments, optimisticAtts]);
@@ -270,20 +522,55 @@ export default function CaseDetail() {
       const distance = el.scrollHeight - el.scrollTop - el.clientHeight;
       wasNearBottomRef.current = distance < 100;
     };
-    el.addEventListener('scroll', onScroll, { passive: true });
-    return () => el.removeEventListener('scroll', onScroll);
+    el.addEventListener("scroll", onScroll, { passive: true });
+    return () => el.removeEventListener("scroll", onScroll);
   }, []);
 
   // Auto-scroll to newest message ONLY if user was already near bottom
+  // Smooth intelligent auto-scroll
   useEffect(() => {
     const el = timelineRef.current;
     if (!el) return;
+
     if (wasNearBottomRef.current) {
-      // Defer to after paint so layout includes the new message
       requestAnimationFrame(() => {
-        el.scrollTop = el.scrollHeight;
+        el.scrollTo({
+          top: el.scrollHeight,
+          behavior: "smooth",
+        });
       });
     }
+  }, [logsForAutoScroll.length]);
+
+  useEffect(() => {
+    const el = timelineRef.current;
+    if (!el) return;
+
+    const images = Array.from(el.querySelectorAll("img, video")) as (
+      | HTMLImageElement
+      | HTMLVideoElement
+    )[];
+
+    const handleLoad = () => {
+      if (wasNearBottomRef.current) {
+        el.scrollTo({
+          top: el.scrollHeight,
+          behavior: "smooth",
+        });
+      }
+    };
+
+    images.forEach((media) => {
+      media.addEventListener("load", handleLoad);
+      media.addEventListener("loadedmetadata", handleLoad);
+    });
+
+    return () => {
+      images.forEach((media) => {
+        media.removeEventListener("load", handleLoad);
+        media.removeEventListener("loadedmetadata", handleLoad);
+      });
+    };
   }, [logsForAutoScroll.length]);
 
   // Global keyboard shortcuts: Ctrl+F (search), Ctrl+O (file picker)
@@ -291,41 +578,54 @@ export default function CaseDetail() {
     const onKey = (e: KeyboardEvent) => {
       const isMod = e.ctrlKey || e.metaKey;
       if (!isMod) return;
-      if (e.key === 'f' || e.key === 'F') {
+      if (e.key === "f" || e.key === "F") {
         e.preventDefault();
         setShowSearch(true);
         setTimeout(() => searchInputRef.current?.focus(), 50);
-      } else if (e.key === 'o' || e.key === 'O') {
+      } else if (e.key === "o" || e.key === "O") {
         e.preventDefault();
         fileRef.current?.click();
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const company = caseData ? state.companies.find(c => c.id === caseData.companyId) : undefined;
-  const vehicle = caseData ? state.vehicles.find(v => v.id === caseData.vehicleId) : undefined;
-  const agent = caseData ? state.agents.find(a => a.id === caseData.agentId) : undefined;
-  const status = caseData ? state.statuses.find(s => s.id === caseData.statusId) : undefined;
-  const logs = caseData ? state.activityLog.filter(l => l.caseId === caseData.id) : [];
-  const payments = caseData ? state.payments.filter(p => p.caseId === caseData.id) : [];
+  const company = caseData
+    ? state.companies.find((c) => c.id === caseData.companyId)
+    : undefined;
+  const vehicle = caseData
+    ? state.vehicles.find((v) => v.id === caseData.vehicleId)
+    : undefined;
+  const agent = caseData
+    ? state.agents.find((a) => a.id === caseData.agentId)
+    : undefined;
+  const status = caseData
+    ? state.statuses.find((s) => s.id === caseData.statusId)
+    : undefined;
+  const logs = caseData
+    ? state.activityLog.filter((l) => l.caseId === caseData.id)
+    : [];
+  const payments = caseData
+    ? state.payments.filter((p) => p.caseId === caseData.id)
+    : [];
   const isFinal = status?.isFinal || false;
   const paymentMethods = state.dropdowns.paymentMethods;
   const categories = state.dropdowns.categories;
   const parties = state.dropdowns.responsibleParties;
 
-  const pinnedLogs = useMemo(() => logs.filter(l => l.pinned), [logs]);
+  const pinnedLogs = useMemo(() => logs.filter((l) => l.pinned), [logs]);
   const reversedLogs = useMemo(() => [...logs].reverse(), [logs]);
   const filteredLogs = useMemo(() => {
     if (!searchQuery) return reversedLogs;
     const q = searchQuery.toLowerCase();
-    return reversedLogs.filter(l =>
-      l.message.toLowerCase().includes(q) ||
-      l.caption?.toLowerCase().includes(q) ||
-      l.metadata?.shopName?.toLowerCase().includes(q) ||
-      l.metadata?.address?.toLowerCase().includes(q) ||
-      l.metadata?.note?.toLowerCase().includes(q)
+    return reversedLogs.filter(
+      (l) =>
+        l.message.toLowerCase().includes(q) ||
+        l.caption?.toLowerCase().includes(q) ||
+        l.metadata?.shopName?.toLowerCase().includes(q) ||
+        l.metadata?.address?.toLowerCase().includes(q) ||
+        l.metadata?.note?.toLowerCase().includes(q),
     );
   }, [reversedLogs, searchQuery]);
 
@@ -333,12 +633,30 @@ export default function CaseDetail() {
   // gallery lightbox so prev/next navigates across all media.
   const galleryItems = useMemo(() => {
     return allAttachments
-      .map(a => {
-        const kind = getFileType({ url: a.url, name: a.name, mimeType: a.mimeType });
-        if (kind !== 'image' && kind !== 'video') return null;
-        return { id: a.id, url: a.url, name: a.name, type: kind as 'image' | 'video' };
+      .map((a) => {
+        const kind = getFileType({
+          url: a.url,
+          name: a.name,
+          mimeType: a.mimeType,
+        });
+        if (kind !== "image" && kind !== "video") return null;
+        return {
+          id: a.id,
+          url: a.url,
+          name: a.name,
+          type: kind as "image" | "video",
+        };
       })
-      .filter((x): x is { id: string; url: string; name: string; type: 'image' | 'video' } => !!x);
+      .filter(
+        (
+          x,
+        ): x is {
+          id: string;
+          url: string;
+          name: string;
+          type: "image" | "video";
+        } => !!x,
+      );
   }, [allAttachments]);
 
   const updateField = (field: string, value: string | undefined) => {
@@ -347,7 +665,7 @@ export default function CaseDetail() {
 
   const resizeComposer = useCallback((el: HTMLTextAreaElement | null) => {
     if (!el) return;
-    el.style.height = 'auto';
+    el.style.height = "auto";
     el.style.height = `${Math.min(el.scrollHeight, 160)}px`;
   }, []);
 
@@ -360,17 +678,19 @@ export default function CaseDetail() {
   }, []);
 
   const clearPendingComposer = useCallback(() => {
-    Object.values(previewUrlRef.current).forEach(url => URL.revokeObjectURL(url));
+    Object.values(previewUrlRef.current).forEach((url) =>
+      URL.revokeObjectURL(url),
+    );
     previewUrlRef.current = {};
     setPendingFiles([]);
-    setCaption('');
+    setCaption("");
     setSuggest(null);
   }, []);
 
   const handleNote = () => {
     if (!note.trim()) return;
     addNote(caseData.id, note.trim(), replyToId || undefined);
-    setNote('');
+    setNote("");
     setReplyToId(null);
   };
 
@@ -378,10 +698,12 @@ export default function CaseDetail() {
     const amount = parseFloat(payAmount);
     if (!amount || !payMethod) return;
     addPayment({ caseId: caseData.id, amount, method: payMethod });
-    setPayAmount(''); setPayMethod(''); setShowPayment(false);
+    setPayAmount("");
+    setPayMethod("");
+    setShowPayment(false);
   };
 
-  const handleEditPayment = (p: typeof payments[0]) => {
+  const handleEditPayment = (p: (typeof payments)[0]) => {
     const amount = parseFloat(editPayAmount);
     if (!amount || !editPayMethod) return;
     updatePayment({ ...p, amount, method: editPayMethod });
@@ -391,72 +713,110 @@ export default function CaseDetail() {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
     if (!files) return;
-    setPendingFiles(prev => [...prev, ...Array.from(files)]);
-    if (!caption) setCaption('');
-    e.target.value = '';
+    setPendingFiles((prev) => [...prev, ...Array.from(files)]);
+    if (!caption) setCaption("");
+    e.target.value = "";
   };
 
   // Telegram-style upload: one bubble with N attachments, instant preview,
   // background upload that inserts one row per file into Supabase `attachments`
   // (single source of truth) + ONE grouped activity log with attachmentIds.
-  const handleUploadFiles = async (directFiles?: File[], directCaption?: string) => {
-    const files = directFiles && directFiles.length > 0 ? directFiles : pendingFiles;
+  const handleUploadFiles = async (
+    directFiles?: File[],
+    directCaption?: string,
+  ) => {
+    const files =
+      directFiles && directFiles.length > 0 ? directFiles : pendingFiles;
     if (!pendingFiles.length && !directFiles?.length) return;
     if (files.length === 0) return;
     const cap = (directCaption ?? caption).trim();
     if (!directFiles) clearPendingComposer();
 
     // 1) Pre-generate ids + object-URL previews. Same id is used for the DB row.
-    const optimistic = files.map(f => {
+    const optimistic = files.map((f) => {
       const aid = uuidv4();
       const url = URL.createObjectURL(f);
-      const mime = f.type || '';
-      const kind: 'image' | 'video' | 'file' =
-        mime.startsWith('image/') ? 'image' : mime.startsWith('video/') ? 'video' : 'file';
-      return { id: aid, file: f, name: f.name, url, type: kind, mimeType: mime };
+      const mime = f.type || "";
+      const kind: "image" | "video" | "file" = mime.startsWith("image/")
+        ? "image"
+        : mime.startsWith("video/")
+          ? "video"
+          : "file";
+      return {
+        id: aid,
+        file: f,
+        name: f.name,
+        url,
+        type: kind,
+        mimeType: mime,
+      };
     });
 
     // 2) Show optimistic previews immediately + create ONE grouped log referencing the ids.
-    setOptimisticAtts(prev => {
+    setOptimisticAtts((prev) => {
       const next = { ...prev };
-      optimistic.forEach(o => { next[o.id] = { url: o.url, name: o.name, mimeType: o.mimeType, type: o.type, status: 'uploading' }; });
+      optimistic.forEach((o) => {
+        next[o.id] = {
+          url: o.url,
+          name: o.name,
+          mimeType: o.mimeType,
+          type: o.type,
+          status: "uploading",
+        };
+      });
       return next;
     });
-    const ids = optimistic.map(o => o.id);
+    const ids = optimistic.map((o) => o.id);
     // Create ONE grouped activity log via context (handles local + DB insert).
     addAttachmentGroup(
       caseData.id,
-      optimistic.map(o => ({ id: o.id, name: o.name, url: o.url, type: o.type, mimeType: o.mimeType } as any)),
+      optimistic.map(
+        (o) =>
+          ({
+            id: o.id,
+            name: o.name,
+            url: o.url,
+            type: o.type,
+            mimeType: o.mimeType,
+          }) as any,
+      ),
       cap,
     );
 
     // 3) Upload + insert one attachment row per file in parallel.
-    await Promise.all(optimistic.map(async (o) => {
-      try {
-        const u = await uploadFile('cases', caseData.id, o.file);
-        const { error } = await supabase.from('attachments').insert({
-          id: o.id,
-          entity_type: 'case',
-          entity_id: caseData.id,
-          name: u.name,
-          url: u.url,
-          storage_path: u.path,
-          file_type: u.type,
-          description: cap || null,
-        });
-        if (error) throw error;
-        setTimeout(() => URL.revokeObjectURL(o.url), 1000);
-      } catch (err) {
-        console.error('Case upload failed', err);
-        setOptimisticAtts(prev => ({ ...prev, [o.id]: { ...prev[o.id], status: 'error' } }));
-      }
-    }));
+    await Promise.all(
+      optimistic.map(async (o) => {
+        try {
+          const u = await uploadFile("cases", caseData.id, o.file);
+          const { error } = await supabase.from("attachments").insert({
+            id: o.id,
+            entity_type: "case",
+            entity_id: caseData.id,
+            name: u.name,
+            url: u.url,
+            storage_path: u.path,
+            file_type: u.type,
+            description: cap || null,
+          });
+          if (error) throw error;
+          setTimeout(() => URL.revokeObjectURL(o.url), 1000);
+        } catch (err) {
+          console.error("Case upload failed", err);
+          setOptimisticAtts((prev) => ({
+            ...prev,
+            [o.id]: { ...prev[o.id], status: "error" },
+          }));
+        }
+      }),
+    );
 
     // 4) Refetch DB attachments → optimistic entries are dropped (DB wins by id).
     await refetchAttachments();
-    setOptimisticAtts(prev => {
+    setOptimisticAtts((prev) => {
       const next = { ...prev };
-      ids.forEach(i => { delete next[i]; });
+      ids.forEach((i) => {
+        delete next[i];
+      });
       return next;
     });
   };
@@ -467,13 +827,13 @@ export default function CaseDetail() {
     setIsDragging(false);
     const files = Array.from(e.dataTransfer.files || []);
     if (files.length > 0) {
-      setPendingFiles(prev => [...prev, ...files]);
-      setCaption(prev => prev || note.trim());
+      setPendingFiles((prev) => [...prev, ...files]);
+      setCaption((prev) => prev || note.trim());
     }
   };
   const handleDragOver = (e: React.DragEvent) => {
     e.preventDefault();
-    if (e.dataTransfer.types.includes('Files')) setIsDragging(true);
+    if (e.dataTransfer.types.includes("Files")) setIsDragging(true);
   };
   const handleDragLeave = (e: React.DragEvent) => {
     if (e.currentTarget === e.target) setIsDragging(false);
@@ -483,50 +843,66 @@ export default function CaseDetail() {
   const handlePaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
     const items = Array.from(e.clipboardData?.items || []);
     const files = items
-      .filter(i => i.kind === 'file' && i.type.startsWith('image/'))
-      .map(i => i.getAsFile())
+      .filter((i) => i.kind === "file" && i.type.startsWith("image/"))
+      .map((i) => i.getAsFile())
       .filter((f): f is File => !!f);
     if (files.length > 0) {
       e.preventDefault();
-      setPendingFiles(prev => [...prev, ...files]);
-      setCaption(prev => prev || note.trim());
+      setPendingFiles((prev) => [...prev, ...files]);
+      setCaption((prev) => prev || note.trim());
     }
   };
 
   // Ctrl+Space → fetch suggestions for word under caret in given input.
-  const handleSuggestKey = (e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>, target: 'note' | 'caption') => {
-    if (!(e.ctrlKey || e.metaKey) || e.code !== 'Space') return;
+  const handleSuggestKey = (
+    e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
+    target: "note" | "caption",
+  ) => {
+    if (!(e.ctrlKey || e.metaKey) || e.code !== "Space") return;
     e.preventDefault();
     const el = e.currentTarget;
     const { word, start, end } = getWordAtCaret(el);
     const items = suggestWord(word);
-    if (items.length === 0) { setSuggest(null); return; }
+    if (items.length === 0) {
+      setSuggest(null);
+      return;
+    }
     const rect = el.getBoundingClientRect();
     const caret = el.selectionStart ?? end;
-    const lines = el.value.slice(0, caret).split('\n');
-    const currentLine = lines[lines.length - 1] || '';
+    const lines = el.value.slice(0, caret).split("\n");
+    const currentLine = lines[lines.length - 1] || "";
     const style = window.getComputedStyle(el);
-    const fontSize = Number.parseFloat(style.fontSize || '16') || 16;
-    const lineHeight = Number.parseFloat(style.lineHeight || `${fontSize * 1.4}`) || fontSize * 1.4;
+    const fontSize = Number.parseFloat(style.fontSize || "16") || 16;
+    const lineHeight =
+      Number.parseFloat(style.lineHeight || `${fontSize * 1.4}`) ||
+      fontSize * 1.4;
     const approxCharWidth = fontSize * 0.55;
     setSuggest({
-      x: Math.min(rect.right - 180, rect.left + 12 + currentLine.length * approxCharWidth),
-      y: Math.min(window.innerHeight - 12, rect.top + 12 + (lines.length - 1) * lineHeight + 28),
-      word, range: [start, end], target, items,
+      x: Math.min(
+        rect.right - 180,
+        rect.left + 12 + currentLine.length * approxCharWidth,
+      ),
+      y: Math.min(
+        window.innerHeight - 12,
+        rect.top + 12 + (lines.length - 1) * lineHeight + 28,
+      ),
+      word,
+      range: [start, end],
+      target,
+      items,
     });
   };
 
   const applySuggestion = (s: string) => {
     if (!suggest) return;
     const { range, target } = suggest;
-    if (target === 'note') {
-      setNote(prev => prev.slice(0, range[0]) + s + prev.slice(range[1]));
+    if (target === "note") {
+      setNote((prev) => prev.slice(0, range[0]) + s + prev.slice(range[1]));
     } else {
-      setCaption(prev => prev.slice(0, range[0]) + s + prev.slice(range[1]));
+      setCaption((prev) => prev.slice(0, range[0]) + s + prev.slice(range[1]));
     }
     setSuggest(null);
   };
-
 
   const handleAddServiceStop = () => {
     if (!stopShopName.trim() || !stopAddress.trim()) return;
@@ -536,58 +912,107 @@ export default function CaseDetail() {
       phone: stopPhone.trim() || undefined,
       note: stopNote.trim() || undefined,
     });
-    setStopShopName(''); setStopAddress(''); setStopPhone(''); setStopNote('');
+    setStopShopName("");
+    setStopAddress("");
+    setStopPhone("");
+    setStopNote("");
     setShowServiceStop(false);
   };
 
   const scrollToMessage = useCallback((logId: string) => {
     const el = document.getElementById(`msg-${logId}`);
     if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      el.classList.add('ring-2', 'ring-primary/40');
-      setTimeout(() => el.classList.remove('ring-2', 'ring-primary/40'), 2000);
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      el.classList.add("ring-2", "ring-primary/40");
+      setTimeout(() => el.classList.remove("ring-2", "ring-primary/40"), 2000);
     }
   }, []);
 
   const totalPayments = payments.reduce((sum, p) => sum + p.amount, 0);
-  const replyToLog = replyToId ? logs.find(l => l.id === replyToId) : null;
+  const replyToLog = replyToId ? logs.find((l) => l.id === replyToId) : null;
 
-  if (!caseData) return <div className="p-8 text-center text-muted-foreground">Case not found</div>;
+  if (!caseData)
+    return (
+      <div className="p-8 text-center text-muted-foreground">
+        Case not found
+      </div>
+    );
 
   const categoryOptions = categories.includes(caseData.category)
     ? categories
     : [caseData.category, ...categories];
 
-  const partyOptions = caseData.responsibleParty && !parties.includes(caseData.responsibleParty)
-    ? [caseData.responsibleParty, ...parties]
-    : parties;
+  const partyOptions =
+    caseData.responsibleParty && !parties.includes(caseData.responsibleParty)
+      ? [caseData.responsibleParty, ...parties]
+      : parties;
 
   return (
     <div className="max-w-6xl mx-auto animate-fade-in">
-      {lightbox && <LightboxGallery items={lightbox.items} startIndex={lightbox.startIndex} onClose={() => setLightbox(null)} />}
+      {lightbox && (
+        <LightboxGallery
+          items={lightbox.items}
+          startIndex={lightbox.startIndex}
+          onClose={() => setLightbox(null)}
+        />
+      )}
 
       <div className="flex items-center justify-between mb-4">
-        <button onClick={() => navigate('/cases')} className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors">
+        <button
+          onClick={() => navigate("/cases")}
+          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+        >
           <ArrowLeft className="h-4 w-4" /> Back to Cases
         </button>
-        <Button variant="ghost" size="sm" onClick={() => setShowDeleteCase(true)} className="text-muted-foreground hover:text-destructive">
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setShowDeleteCase(true)}
+          className="text-muted-foreground hover:text-destructive"
+        >
           <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete Case
         </Button>
       </div>
 
       {showDeleteCase && (
-        <div className="fixed inset-0 z-[100] bg-background/80 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setShowDeleteCase(false)}>
-          <div onClick={e => e.stopPropagation()} className="surface-1 border border-border rounded-lg p-5 max-w-sm w-full shadow-xl">
+        <div
+          className="fixed inset-0 z-[100] bg-background/80 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setShowDeleteCase(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="surface-1 border border-border rounded-lg p-5 max-w-sm w-full shadow-xl"
+          >
             <div className="flex items-center gap-2 mb-2">
               <AlertTriangle className="h-4 w-4 text-destructive" />
               <h3 className="text-base font-semibold">Delete this case?</h3>
             </div>
             <p className="text-sm text-muted-foreground mb-4">
-              Case <span className="font-mono text-foreground">{caseData.caseNumber}</span> and all its activity, payments, and attachments will be permanently removed.
+              Case{" "}
+              <span className="font-mono text-foreground">
+                {caseData.caseNumber}
+              </span>{" "}
+              and all its activity, payments, and attachments will be
+              permanently removed.
             </p>
             <div className="flex justify-end gap-2">
-              <Button variant="ghost" size="sm" onClick={() => setShowDeleteCase(false)}>Cancel</Button>
-              <Button variant="destructive" size="sm" onClick={() => { deleteCase(caseData.id); navigate('/cases'); }}>Delete</Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowDeleteCase(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => {
+                  deleteCase(caseData.id);
+                  navigate("/cases");
+                }}
+              >
+                Delete
+              </Button>
             </div>
           </div>
         </div>
@@ -598,49 +1023,80 @@ export default function CaseDetail() {
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground mb-1.5">
           <InlineEdit
             value={caseData.caseNumber}
-            onSave={v => updateField('caseNumber', v)}
+            onSave={(v) => updateField("caseNumber", v)}
             className="font-mono font-semibold text-foreground"
           />
           <span className="text-border">·</span>
           {vehicle ? (
             <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span>{vehicle.type} <span className="font-medium text-foreground">{vehicle.unitNumber}</span></span>
-              {vehicle.model && <span className="text-foreground/80">· {vehicle.model}</span>}
-              {vehicle.year && <span className="text-foreground/80">· {vehicle.year}</span>}
-              {vehicle.vin && <span className="font-mono text-xs text-muted-foreground">· VIN {vehicle.vin}</span>}
+              <span>
+                {vehicle.type}{" "}
+                <span className="font-medium text-foreground">
+                  {vehicle.unitNumber}
+                </span>
+              </span>
+              {vehicle.model && (
+                <span className="text-foreground/80">· {vehicle.model}</span>
+              )}
+              {vehicle.year && (
+                <span className="text-foreground/80">· {vehicle.year}</span>
+              )}
+              {vehicle.vin && (
+                <span className="font-mono text-xs text-muted-foreground">
+                  · VIN {vehicle.vin}
+                </span>
+              )}
             </span>
-          ) : '—'}
+          ) : (
+            "—"
+          )}
           <span className="text-border">·</span>
-          <InlineEdit value={caseData.driverName} onSave={v => updateField('driverName', v)} className="font-medium text-foreground" />
+          <InlineEdit
+            value={caseData.driverName}
+            onSave={(v) => updateField("driverName", v)}
+            className="font-medium text-foreground"
+          />
           <span className="text-border">·</span>
           <button
-            onClick={() => company && navigate(`/companies?company=${company.id}`)}
+            onClick={() =>
+              company && navigate(`/companies?company=${company.id}`)
+            }
             className="font-medium text-primary hover:underline cursor-pointer"
           >
-            {company?.name || '—'}
+            {company?.name || "—"}
           </button>
           <span className="text-border">·</span>
-          {status && <StatusBadge name={status.name} color={status.color} size="md" />}
-          <Select value={caseData.statusId} onValueChange={(val) => updateCaseStatus(caseData.id, val)}>
+          {status && (
+            <StatusBadge name={status.name} color={status.color} size="md" />
+          )}
+          <Select
+            value={caseData.statusId}
+            onValueChange={(val) => updateCaseStatus(caseData.id, val)}
+          >
             <SelectTrigger className="h-6 w-6 p-0 border-0 bg-transparent [&>svg]:h-3 [&>svg]:w-3">
               <span />
             </SelectTrigger>
             <SelectContent>
-              {state.statuses.sort((a, b) => a.order - b.order).map(s => (
-                <SelectItem key={s.id} value={s.id}>
-                  <span className="flex items-center gap-2">
-                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
-                    {s.name}
-                  </span>
-                </SelectItem>
-              ))}
+              {state.statuses
+                .sort((a, b) => a.order - b.order)
+                .map((s) => (
+                  <SelectItem key={s.id} value={s.id}>
+                    <span className="flex items-center gap-2">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: s.color }}
+                      />
+                      {s.name}
+                    </span>
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
         </div>
         <h1 className="text-2xl font-bold tracking-tight leading-tight">
           <InlineEdit
             value={caseData.issueDescription}
-            onSave={v => updateField('issueDescription', v)}
+            onSave={(v) => updateField("issueDescription", v)}
           />
         </h1>
       </div>
@@ -648,96 +1104,166 @@ export default function CaseDetail() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         {/* Left: Info + Payments + Service Stops + Attachments */}
         <div className="lg:col-span-1 flex flex-col gap-4 transition-all duration-200 ease-out">
-          <div className="surface-1 rounded-lg border border-border p-4">
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">Details</h3>
+          <div className="surface-1 rounded-2xl border border-white/[0.06] p-5">
+            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+              Details
+            </h3>
             <div className="space-y-2.5">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Company</span>
                 <InlineSelectEdit
                   value={caseData.companyId}
-                  options={state.companies.map(c => ({ id: c.id, label: c.name }))}
-                  onSave={v => updateField('companyId', v)}
-                  renderValue={<span className="font-medium">{company?.name || '—'}</span>}
+                  options={state.companies.map((c) => ({
+                    id: c.id,
+                    label: c.name,
+                  }))}
+                  onSave={(v) => updateField("companyId", v)}
+                  renderValue={
+                    <span className="font-medium">{company?.name || "—"}</span>
+                  }
                 />
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Vehicle</span>
                 <InlineSelectEdit
                   value={caseData.vehicleId}
-                  options={state.vehicles.filter(v => v.companyId === caseData.companyId).map(v => ({ id: v.id, label: `${v.type} — ${v.unitNumber}` }))}
-                  onSave={v => {
-                    updateField('vehicleId', v);
-                    const selectedVehicle = state.vehicles.find(vh => vh.id === v);
+                  options={state.vehicles
+                    .filter((v) => v.companyId === caseData.companyId)
+                    .map((v) => ({
+                      id: v.id,
+                      label: `${v.type} — ${v.unitNumber}`,
+                    }))}
+                  onSave={(v) => {
+                    updateField("vehicleId", v);
+                    const selectedVehicle = state.vehicles.find(
+                      (vh) => vh.id === v,
+                    );
                     if (selectedVehicle?.assignedDriver) {
-                      updateCase({ ...caseData, vehicleId: v, driverName: selectedVehicle.assignedDriver });
+                      updateCase({
+                        ...caseData,
+                        vehicleId: v,
+                        driverName: selectedVehicle.assignedDriver,
+                      });
                     }
                   }}
-                  renderValue={<span className="font-medium">{vehicle ? `${vehicle.type} — ${vehicle.unitNumber}` : '—'}</span>}
+                  renderValue={
+                    <span className="font-medium">
+                      {vehicle
+                        ? `${vehicle.type} — ${vehicle.unitNumber}`
+                        : "—"}
+                    </span>
+                  }
                 />
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Driver</span>
-                <InlineEdit value={caseData.driverName} onSave={v => updateField('driverName', v)} className="font-medium text-right" />
+                <InlineEdit
+                  value={caseData.driverName}
+                  onSave={(v) => updateField("driverName", v)}
+                  className="font-medium text-right"
+                />
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Category</span>
                 <InlineSelectEdit
                   value={caseData.category}
-                  options={categoryOptions.map(c => ({ id: c, label: c }))}
-                  onSave={v => updateField('category', v)}
-                  renderValue={<span className="font-medium">{caseData.category}</span>}
+                  options={categoryOptions.map((c) => ({ id: c, label: c }))}
+                  onSave={(v) => updateField("category", v)}
+                  renderValue={
+                    <span className="font-medium">{caseData.category}</span>
+                  }
                 />
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Agent</span>
                 <InlineSelectEdit
-                  value={caseData.agentId || ''}
-                  options={state.agents.map(a => ({ id: a.id, label: a.name }))}
-                  onSave={v => updateField('agentId', v || undefined)}
-                  renderValue={<span className="font-medium">{agent?.name || '—'}</span>}
+                  value={caseData.agentId || ""}
+                  options={state.agents.map((a) => ({
+                    id: a.id,
+                    label: a.name,
+                  }))}
+                  onSave={(v) => updateField("agentId", v || undefined)}
+                  renderValue={
+                    <span className="font-medium">{agent?.name || "—"}</span>
+                  }
                 />
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Responsible</span>
                 <InlineSelectEdit
-                  value={caseData.responsibleParty || ''}
-                  options={partyOptions.map(r => ({ id: r, label: r }))}
-                  onSave={v => {
-                    updateField('responsibleParty', v || undefined);
+                  value={caseData.responsibleParty || ""}
+                  options={partyOptions.map((r) => ({ id: r, label: r }))}
+                  onSave={(v) => {
+                    updateField("responsibleParty", v || undefined);
                     // Clear resolution method if no longer allowed for new party
                     const allowed = state.partyMethodMap?.[v] || [];
-                    if (caseData.resolutionMethodId && allowed.length > 0 && !allowed.includes(caseData.resolutionMethodId)) {
-                      updateField('resolutionMethodId', undefined);
+                    if (
+                      caseData.resolutionMethodId &&
+                      allowed.length > 0 &&
+                      !allowed.includes(caseData.resolutionMethodId)
+                    ) {
+                      updateField("resolutionMethodId", undefined);
                     }
                   }}
-                  renderValue={<span className="font-medium">{caseData.responsibleParty || '—'}</span>}
+                  renderValue={
+                    <span className="font-medium">
+                      {caseData.responsibleParty || "—"}
+                    </span>
+                  }
                 />
               </div>
               {(() => {
-                const allowed = caseData.responsibleParty ? (state.partyMethodMap?.[caseData.responsibleParty] || []) : [];
-                const methodOpts = allowed.length > 0
-                  ? state.resolutionMethods.filter(m => allowed.includes(m.id))
-                  : state.resolutionMethods;
-                const currentMethod = state.resolutionMethods.find(m => m.id === caseData.resolutionMethodId);
-                const currentOutcome = state.operationalOutcomes.find(o => o.id === caseData.operationalOutcomeId);
+                const allowed = caseData.responsibleParty
+                  ? state.partyMethodMap?.[caseData.responsibleParty] || []
+                  : [];
+                const methodOpts =
+                  allowed.length > 0
+                    ? state.resolutionMethods.filter((m) =>
+                        allowed.includes(m.id),
+                      )
+                    : state.resolutionMethods;
+                const currentMethod = state.resolutionMethods.find(
+                  (m) => m.id === caseData.resolutionMethodId,
+                );
+                const currentOutcome = state.operationalOutcomes.find(
+                  (o) => o.id === caseData.operationalOutcomeId,
+                );
                 return (
                   <>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Resolution</span>
                       <InlineSelectEdit
-                        value={caseData.resolutionMethodId || ''}
-                        options={methodOpts.map(m => ({ id: m.id, label: m.name }))}
-                        onSave={v => updateField('resolutionMethodId', v || undefined)}
-                        renderValue={<span className="font-medium">{currentMethod?.name || '—'}</span>}
+                        value={caseData.resolutionMethodId || ""}
+                        options={methodOpts.map((m) => ({
+                          id: m.id,
+                          label: m.name,
+                        }))}
+                        onSave={(v) =>
+                          updateField("resolutionMethodId", v || undefined)
+                        }
+                        renderValue={
+                          <span className="font-medium">
+                            {currentMethod?.name || "—"}
+                          </span>
+                        }
                       />
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">Outcome</span>
                       <InlineSelectEdit
-                        value={caseData.operationalOutcomeId || ''}
-                        options={state.operationalOutcomes.map(o => ({ id: o.id, label: o.name }))}
-                        onSave={v => updateField('operationalOutcomeId', v || undefined)}
-                        renderValue={<span className="font-medium">{currentOutcome?.name || '—'}</span>}
+                        value={caseData.operationalOutcomeId || ""}
+                        options={state.operationalOutcomes.map((o) => ({
+                          id: o.id,
+                          label: o.name,
+                        }))}
+                        onSave={(v) =>
+                          updateField("operationalOutcomeId", v || undefined)
+                        }
+                        renderValue={
+                          <span className="font-medium">
+                            {currentOutcome?.name || "—"}
+                          </span>
+                        }
                       />
                     </div>
                   </>
@@ -745,70 +1271,150 @@ export default function CaseDetail() {
               })()}
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Address</span>
-                <InlineEdit value={caseData.address || ''} onSave={v => updateField('address', v || undefined)} className="font-medium text-right max-w-[60%]" />
+                <InlineEdit
+                  value={caseData.address || ""}
+                  onSave={(v) => updateField("address", v || undefined)}
+                  className="font-medium text-right max-w-[60%]"
+                />
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Opened</span>
-                <span className="font-medium">{format(new Date(caseData.openDate), 'MMM d, yyyy h:mm a')}</span>
+                <span className="font-medium">
+                  {format(new Date(caseData.openDate), "MMM d, yyyy h:mm a")}
+                </span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Closed</span>
-                <span className="font-medium">{caseData.doneDate ? format(new Date(caseData.doneDate), 'MMM d, yyyy h:mm a') : '—'}</span>
+                <span className="font-medium">
+                  {caseData.doneDate
+                    ? format(new Date(caseData.doneDate), "MMM d, yyyy h:mm a")
+                    : "—"}
+                </span>
               </div>
             </div>
           </div>
 
           {/* Payments */}
-          <div className="surface-1 rounded-lg border border-border p-4">
+          <div className="surface-1 rounded-2xl border border-white/[0.06] p-5">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Payments</h3>
-              <Button variant="ghost" size="sm" onClick={() => setShowPayment(!showPayment)}>
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Payments
+              </h3>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowPayment(!showPayment)}
+              >
                 <DollarSign className="h-3.5 w-3.5" />
               </Button>
             </div>
             {showPayment && (
               <div className="space-y-2 mb-3 pb-3 border-b border-border">
-                <Input type="number" placeholder="Amount" value={payAmount} onChange={e => setPayAmount(e.target.value)} />
+                <Input
+                  type="number"
+                  placeholder="Amount"
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                />
                 <Select value={payMethod} onValueChange={setPayMethod}>
-                  <SelectTrigger><SelectValue placeholder="Method" /></SelectTrigger>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Method" />
+                  </SelectTrigger>
                   <SelectContent>
-                    {paymentMethods.map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                    {paymentMethods.map((m) => (
+                      <SelectItem key={m} value={m}>
+                        {m}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
-                <Button size="sm" onClick={handlePayment} disabled={!payAmount || !payMethod} className="w-full">Add Payment</Button>
+                <Button
+                  size="sm"
+                  onClick={handlePayment}
+                  disabled={!payAmount || !payMethod}
+                  className="w-full"
+                >
+                  Add Payment
+                </Button>
               </div>
             )}
             {payments.length === 0 ? (
-              <p className="text-xs text-muted-foreground">No payments recorded</p>
+              <p className="text-xs text-muted-foreground">
+                No payments recorded
+              </p>
             ) : (
               <div className="space-y-2">
-                {payments.map(p => (
+                {payments.map((p) => (
                   <div key={p.id}>
                     {editingPaymentId === p.id ? (
                       <div className="space-y-2 p-2 rounded bg-accent/30">
-                        <Input type="number" value={editPayAmount} onChange={e => setEditPayAmount(e.target.value)} className="h-7 text-sm" />
-                        <Select value={editPayMethod} onValueChange={setEditPayMethod}>
-                          <SelectTrigger className="h-7 text-sm"><SelectValue /></SelectTrigger>
+                        <Input
+                          type="number"
+                          value={editPayAmount}
+                          onChange={(e) => setEditPayAmount(e.target.value)}
+                          className="h-7 text-sm"
+                        />
+                        <Select
+                          value={editPayMethod}
+                          onValueChange={setEditPayMethod}
+                        >
+                          <SelectTrigger className="h-7 text-sm">
+                            <SelectValue />
+                          </SelectTrigger>
                           <SelectContent>
-                            {(paymentMethods.includes(p.method) ? paymentMethods : [p.method, ...paymentMethods]).map(m => <SelectItem key={m} value={m}>{m}</SelectItem>)}
+                            {(paymentMethods.includes(p.method)
+                              ? paymentMethods
+                              : [p.method, ...paymentMethods]
+                            ).map((m) => (
+                              <SelectItem key={m} value={m}>
+                                {m}
+                              </SelectItem>
+                            ))}
                           </SelectContent>
                         </Select>
                         <div className="flex gap-1">
-                          <Button size="sm" variant="ghost" onClick={() => setEditingPaymentId(null)} className="h-6 text-xs">Cancel</Button>
-                          <Button size="sm" onClick={() => handleEditPayment(p)} className="h-6 text-xs">Save</Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setEditingPaymentId(null)}
+                            className="h-6 text-xs"
+                          >
+                            Cancel
+                          </Button>
+                          <Button
+                            size="sm"
+                            onClick={() => handleEditPayment(p)}
+                            className="h-6 text-xs"
+                          >
+                            Save
+                          </Button>
                         </div>
                       </div>
                     ) : (
                       <div className="flex items-center justify-between text-sm">
                         <div>
-                          <span className="font-medium">${p.amount.toFixed(2)}</span>
-                          <span className="text-muted-foreground text-xs ml-2">{p.method}</span>
+                          <span className="font-medium">
+                            ${p.amount.toFixed(2)}
+                          </span>
+                          <span className="text-muted-foreground text-xs ml-2">
+                            {p.method}
+                          </span>
                         </div>
                         <div className="flex items-center gap-1">
-                          <button onClick={() => { setEditingPaymentId(p.id); setEditPayAmount(String(p.amount)); setEditPayMethod(p.method); }} className="text-muted-foreground hover:text-foreground transition-colors">
+                          <button
+                            onClick={() => {
+                              setEditingPaymentId(p.id);
+                              setEditPayAmount(String(p.amount));
+                              setEditPayMethod(p.method);
+                            }}
+                            className="text-muted-foreground hover:text-foreground transition-colors"
+                          >
                             <Pencil className="h-3 w-3" />
                           </button>
-                          <button onClick={() => deletePayment(p.id)} className="text-muted-foreground hover:text-destructive transition-colors">
+                          <button
+                            onClick={() => deletePayment(p.id)}
+                            className="text-muted-foreground hover:text-destructive transition-colors"
+                          >
                             <Trash2 className="h-3 w-3" />
                           </button>
                         </div>
@@ -825,41 +1431,113 @@ export default function CaseDetail() {
           </div>
 
           {/* Service Stops */}
-          <div className="surface-1 rounded-lg border border-border p-4">
+          <div className="surface-1 rounded-2xl border border-white/[0.06] p-5">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Service Stops</h3>
-              <Button variant="ghost" size="sm" onClick={() => setShowServiceStop(!showServiceStop)}>
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/70">
+                Service Stops
+              </h3>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowServiceStop(!showServiceStop)}
+              >
                 <MapPin className="h-3.5 w-3.5" />
               </Button>
             </div>
             {showServiceStop && (
               <div className="space-y-2 mb-3 pb-3 border-b border-border">
-                <Input placeholder="Shop name *" value={stopShopName} onChange={e => setStopShopName(e.target.value)} />
-                <Input placeholder="Address *" value={stopAddress} onChange={e => setStopAddress(e.target.value)} />
-                <Input placeholder="Phone (optional)" value={stopPhone} onChange={e => setStopPhone(e.target.value)} />
-                <Input placeholder="Note (optional)" value={stopNote} onChange={e => setStopNote(e.target.value)} />
-                <Button size="sm" onClick={handleAddServiceStop} disabled={!stopShopName.trim() || !stopAddress.trim()} className="w-full">Add Stop</Button>
+                <Input
+                  placeholder="Shop name *"
+                  value={stopShopName}
+                  onChange={(e) => setStopShopName(e.target.value)}
+                />
+                <Input
+                  placeholder="Address *"
+                  value={stopAddress}
+                  onChange={(e) => setStopAddress(e.target.value)}
+                />
+                <Input
+                  placeholder="Phone (optional)"
+                  value={stopPhone}
+                  onChange={(e) => setStopPhone(e.target.value)}
+                />
+                <Input
+                  placeholder="Note (optional)"
+                  value={stopNote}
+                  onChange={(e) => setStopNote(e.target.value)}
+                />
+                <Button
+                  size="sm"
+                  onClick={handleAddServiceStop}
+                  disabled={!stopShopName.trim() || !stopAddress.trim()}
+                  className="w-full"
+                >
+                  Add Stop
+                </Button>
               </div>
             )}
             {(caseData.serviceStops || []).length === 0 ? (
               <p className="text-xs text-muted-foreground">No service stops</p>
             ) : (
               <div className="space-y-2">
-                {caseData.serviceStops.map(s => (
-                  <div key={s.id} className="group rounded bg-accent/30 px-3 py-2 text-sm space-y-0.5 relative">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="font-medium">{s.shopName}</p>
+                {caseData.serviceStops.map((s) => (
+                  <div
+                    key={s.id}
+                    className="
+                            group
+                            relative
+                            rounded-xl
+                            border border-white/[0.05]
+                            bg-gradient-to-b from-white/[0.03] to-white/[0.01]
+                            px-4 py-3
+                            text-sm
+                            transition-all duration-200
+                            hover:border-primary/15
+                            hover:bg-white/[0.04]
+                            space-y-2
+                          "
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold tracking-tight text-foreground truncate">
+                          {s.shopName}
+                        </p>
+                      </div>
                       <button
-                        onClick={() => setDeleteStopTarget({ id: s.id, name: s.shopName })}
-                        className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
+                        onClick={() =>
+                          setDeleteStopTarget({ id: s.id, name: s.shopName })
+                        }
+                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
                         aria-label="Delete service stop"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                     </div>
-                    <p className="text-xs text-muted-foreground"><Linkify>{s.address}</Linkify></p>
-                    {s.phone && <p className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="h-3 w-3" /><Linkify>{s.phone}</Linkify></p>}
-                    {s.note && <p className="text-xs text-muted-foreground flex items-center gap-1"><StickyNote className="h-3 w-3" />{s.note}</p>}
+                    <p className="text-xs leading-relaxed text-muted-foreground/80 break-words">
+                      <Linkify>{formatShopAddress(s.address)}</Linkify>
+                    </p>
+                    {s.phone && (
+                      <div className="flex items-center gap-2 text-[12px] text-muted-foreground/75">
+                        <Phone className="h-3.5 w-3.5 shrink-0 text-primary/60" />
+                        <Linkify>{s.phone}</Linkify>
+                      </div>
+                    )}
+                    {s.note && (
+                      <div
+                        className="
+                            flex items-start gap-2
+                            rounded-lg
+                            border border-white/[0.04]
+                            bg-black/20
+                            px-2.5 py-2
+                            text-[12px]
+                            text-muted-foreground/85
+                          "
+                      >
+                        <StickyNote className="h-3.5 w-3.5 mt-0.5 shrink-0 text-amber-400/70" />
+                        {s.note}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -867,37 +1545,109 @@ export default function CaseDetail() {
           </div>
 
           {/* Linked Shops (from Shops directory) */}
-          <div className="surface-1 rounded-lg border border-border p-4">
+          <div className="surface-1 rounded-2xl border border-white/[0.06] p-5">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Linked Shops</h3>
-              <Button variant="ghost" size="sm" onClick={() => setShowLinkShopModal(true)}>
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Linked Shops
+              </h3>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setShowLinkShopModal(true)}
+              >
                 <Search className="h-3.5 w-3.5 mr-1" /> Add from your shops
               </Button>
             </div>
             {(() => {
-              const links = state.caseShops.filter(cs => cs.caseId === caseData.id);
-              if (links.length === 0) return <p className="text-xs text-muted-foreground">No linked shops</p>;
+              const links = state.caseShops.filter(
+                (cs) => cs.caseId === caseData.id,
+              );
+              if (links.length === 0)
+                return (
+                  <p className="text-xs text-muted-foreground">
+                    No linked shops
+                  </p>
+                );
               return (
                 <div className="space-y-2">
-                  {links.map(cs => (
-                    <div key={cs.id} className="group rounded bg-accent/30 px-3 py-2 text-sm space-y-0.5 relative">
+                  {links.map((cs) => (
+                    <div
+                      key={cs.id}
+                      className="
+                          group
+                          relative
+                          rounded-xl
+                          border border-white/[0.05]
+                          bg-gradient-to-b from-white/[0.03] to-white/[0.01]
+                          px-4 py-3
+                          text-sm
+                          transition-all duration-200
+                          hover:border-primary/15
+                          hover:bg-white/[0.04]
+                          space-y-2
+                        "
+                    >
                       <div className="flex items-start justify-between gap-2">
                         <p className="font-medium">{cs.shopNameSnapshot}</p>
                         <button
-                          onClick={() => setUnlinkShopTarget({ id: cs.id, name: cs.shopNameSnapshot })}
+                          onClick={() =>
+                            setUnlinkShopTarget({
+                              id: cs.id,
+                              name: cs.shopNameSnapshot,
+                            })
+                          }
                           className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
                           aria-label="Unlink shop"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      {cs.shopAddressSnapshot && <p className="text-xs text-muted-foreground"><Linkify>{cs.shopAddressSnapshot}</Linkify></p>}
-                      {cs.shopPhoneSnapshot && <p className="text-xs text-muted-foreground flex items-center gap-1"><Phone className="h-3 w-3" /><Linkify>{cs.shopPhoneSnapshot}</Linkify></p>}
+                      {cs.shopAddressSnapshot && (
+                        <p className="text-xs text-muted-foreground">
+                          <Linkify>
+                            {formatShopAddress(cs.shopAddressSnapshot)}
+                          </Linkify>
+                        </p>
+                      )}
+                      {cs.shopPhoneSnapshot && (
+                        <p className="text-xs text-muted-foreground flex items-center gap-1">
+                          <Phone className="h-3 w-3" />
+                          <Linkify>{cs.shopPhoneSnapshot}</Linkify>
+                        </p>
+                      )}
                       <Input
-                        defaultValue={cs.note || ''}
+                        defaultValue={cs.note || ""}
                         placeholder="Add note..."
-                        onBlur={e => { if ((e.target.value || '') !== (cs.note || '')) updateCaseShopNote(cs.id, e.target.value); }}
-                        className="h-7 text-xs mt-1.5"
+                        onBlur={(e) => {
+                          if ((e.target.value || "") !== (cs.note || ""))
+                            updateCaseShopNote(cs.id, e.target.value);
+                        }}
+                        className="
+                                mt-1.5
+                                h-8
+                                rounded-md
+
+                                border border-white/[0.04]
+                                bg-black/20
+
+                                px-2.5
+
+                                text-[12px]
+                                text-muted-foreground
+
+                                placeholder:text-muted-foreground/35
+
+                                transition-all duration-200
+
+                                hover:border-white/[0.06]
+                                hover:bg-black/25
+
+                                focus:border-primary/20
+                                focus:bg-black/30
+                                focus:text-foreground
+                                focus:ring-1
+                                focus:ring-primary/10
+                              "
                       />
                     </div>
                   ))}
@@ -913,54 +1663,92 @@ export default function CaseDetail() {
             onLink={(sh) => addCaseShop(caseData.id, sh)}
           />
 
-          <AlertDialog open={!!deleteStopTarget} onOpenChange={(o) => !o && setDeleteStopTarget(null)}>
+          <AlertDialog
+            open={!!deleteStopTarget}
+            onOpenChange={(o) => !o && setDeleteStopTarget(null)}
+          >
             <AlertDialogContent className="bg-[#0B0D12] border-border">
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete service stop?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  <span className="block font-medium text-foreground">{deleteStopTarget?.name}</span>
-                  <span className="block mt-1 text-xs">This action will update activity history.</span>
+                  <span className="block font-medium text-foreground">
+                    {deleteStopTarget?.name}
+                  </span>
+                  <span className="block mt-1 text-xs">
+                    This action will update activity history.
+                  </span>
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  onClick={() => { if (deleteStopTarget) removeServiceStop(deleteStopTarget.id).catch(() => {}); setDeleteStopTarget(null); }}
-                >Delete</AlertDialogAction>
+                  onClick={() => {
+                    if (deleteStopTarget)
+                      removeServiceStop(deleteStopTarget.id).catch(() => {});
+                    setDeleteStopTarget(null);
+                  }}
+                >
+                  Delete
+                </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
 
-          <AlertDialog open={!!unlinkShopTarget} onOpenChange={(o) => !o && setUnlinkShopTarget(null)}>
+          <AlertDialog
+            open={!!unlinkShopTarget}
+            onOpenChange={(o) => !o && setUnlinkShopTarget(null)}
+          >
             <AlertDialogContent className="bg-[#0B0D12] border-border">
               <AlertDialogHeader>
                 <AlertDialogTitle>Remove linked shop?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  <span className="block font-medium text-foreground">{unlinkShopTarget?.name}</span>
-                  <span className="block mt-1 text-xs">This action will update activity history.</span>
+                  <span className="block font-medium text-foreground">
+                    {unlinkShopTarget?.name}
+                  </span>
+                  <span className="block mt-1 text-xs">
+                    This action will update activity history.
+                  </span>
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
                 <AlertDialogAction
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                  onClick={() => { if (unlinkShopTarget) removeCaseShop(unlinkShopTarget.id); setUnlinkShopTarget(null); }}
-                >Remove</AlertDialogAction>
+                  onClick={() => {
+                    if (unlinkShopTarget) removeCaseShop(unlinkShopTarget.id);
+                    setUnlinkShopTarget(null);
+                  }}
+                >
+                  Remove
+                </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
 
           {/* Attachments */}
-          <div className="surface-1 rounded-lg border border-border p-4">
+          <div className="surface-1 rounded-2xl border border-white/[0.06] p-5">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Attachments</h3>
+              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                Attachments
+              </h3>
               {!isFinal && (
-                <Button variant="ghost" size="sm" onClick={() => fileRef.current?.click()}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => fileRef.current?.click()}
+                >
                   <Paperclip className="h-3.5 w-3.5" />
                 </Button>
               )}
-              <input ref={fileRef} type="file" accept="*/*" multiple className="hidden" onChange={handleFileSelect} />
+              <input
+                ref={fileRef}
+                type="file"
+                accept="*/*"
+                multiple
+                className="hidden"
+                onChange={handleFileSelect}
+              />
             </div>
             {allAttachments.length === 0 ? (
               <p className="text-xs text-muted-foreground">No attachments</p>
@@ -968,12 +1756,27 @@ export default function CaseDetail() {
               <AttachmentsExpandable>
                 <AttachmentsBrowser
                   panelId="attachments-panel"
-                  attachments={allAttachments.map(a => ({ id: a.id, url: a.url, name: a.name, mimeType: a.mimeType, status: a.status }))}
+                  attachments={allAttachments.map((a) => ({
+                    id: a.id,
+                    url: a.url,
+                    name: a.name,
+                    mimeType: a.mimeType,
+                    status: a.status,
+                  }))}
                   onOpenMedia={(attId) => {
-                    const idx = galleryItems.findIndex(g => g.id === attId);
-                    setLightbox({ items: galleryItems.map(g => ({ url: g.url, type: g.type, name: g.name })), startIndex: Math.max(0, idx) });
+                    const idx = galleryItems.findIndex((g) => g.id === attId);
+                    setLightbox({
+                      items: galleryItems.map((g) => ({
+                        url: g.url,
+                        type: g.type,
+                        name: g.name,
+                      })),
+                      startIndex: Math.max(0, idx),
+                    });
                   }}
-                  onRemove={(attId) => { removeAttachment(attId).catch(() => {}); }}
+                  onRemove={(attId) => {
+                    removeAttachment(attId).catch(() => {});
+                  }}
                 />
               </AttachmentsExpandable>
             )}
@@ -983,7 +1786,7 @@ export default function CaseDetail() {
         {/* Right: Timeline */}
         <div className="lg:col-span-2 flex lg:sticky lg:top-4 transition-all duration-200 ease-out h-[950px]">
           <div
-            className={`surface-1 rounded-lg border flex flex-col w-full h-full relative ${isDragging ? 'border-primary border-2' : 'border-border'}`}
+            className={`surface-1 rounded-lg border flex flex-col w-full h-full relative ${isDragging ? "border-primary border-2" : "border-border"}`}
             onDrop={handleDrop}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
@@ -1003,14 +1806,27 @@ export default function CaseDetail() {
                   <Input
                     ref={searchInputRef}
                     value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Escape') { setShowSearch(false); setSearchQuery(''); } }}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Escape") {
+                        setShowSearch(false);
+                        setSearchQuery("");
+                      }
+                    }}
                     placeholder="Search messages..."
                     className="h-7 text-xs w-48"
                     autoFocus
                   />
                 )}
-                <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => { setShowSearch(!showSearch); if (showSearch) setSearchQuery(''); }}>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={() => {
+                    setShowSearch(!showSearch);
+                    if (showSearch) setSearchQuery("");
+                  }}
+                >
                   <Search className="h-3.5 w-3.5" />
                 </Button>
               </div>
@@ -1019,9 +1835,15 @@ export default function CaseDetail() {
             {/* Pinned messages */}
             {pinnedLogs.length > 0 && (
               <div className="px-4 py-2 border-b border-border bg-primary/5 space-y-1">
-                <span className="text-[10px] font-semibold text-primary/70 uppercase tracking-wider flex items-center gap-1"><Pin className="h-3 w-3" /> Pinned</span>
-                {pinnedLogs.map(pl => (
-                  <button key={pl.id} onClick={() => scrollToMessage(pl.id)} className="block text-xs text-muted-foreground hover:text-foreground truncate w-full text-left transition-colors">
+                <span className="text-[10px] font-semibold text-primary/70 uppercase tracking-wider flex items-center gap-1">
+                  <Pin className="h-3 w-3" /> Pinned
+                </span>
+                {pinnedLogs.map((pl) => (
+                  <button
+                    key={pl.id}
+                    onClick={() => scrollToMessage(pl.id)}
+                    className="block text-xs text-muted-foreground hover:text-foreground truncate w-full text-left transition-colors"
+                  >
                     {pl.message.slice(0, 100)}
                   </button>
                 ))}
@@ -1029,49 +1851,120 @@ export default function CaseDetail() {
             )}
 
             {/* Messages */}
-            <div ref={timelineRef} className="flex-1 min-h-0 overflow-y-auto px-2 py-3 space-y-0.5 scroll-smooth">
+            <div
+              ref={timelineRef}
+              className="flex-1 min-h-0 overflow-y-auto px-2 py-3 space-y-0.5 scroll-smooth"
+            >
               {filteredLogs.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-8">
-                  {searchQuery ? 'No matches found' : 'No activity yet'}
+                  {searchQuery ? "No matches found" : "No activity yet"}
                 </p>
               ) : (
-                filteredLogs.map(log => {
-                  if (log.type === 'status_change' || log.type === 'created' || log.type === 'system') {
-                    return <SystemLog key={log.id} log={log} />;
+                filteredLogs.map((log, index) => {
+                  if (
+                    log.type === "status_change" ||
+                    log.type === "created" ||
+                    log.type === "system"
+                  ) {
+                    return (
+                      <motion.div
+                        key={log.id}
+                        initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{ duration: 0.22, ease: "easeOut" }}
+                      >
+                        <SystemLog log={log} />
+                      </motion.div>
+                    );
                   }
-                  if (log.type === 'payment' || log.type === 'service_stop') {
-                    return <MetaBubble key={log.id} log={log} searchQuery={searchQuery} />;
+                  if (log.type === "payment" || log.type === "service_stop") {
+                    return (
+                      <motion.div
+                        key={log.id}
+                        initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                        animate={{ opacity: 1, y: 0, scale: 1 }}
+                        transition={{ duration: 0.22, ease: "easeOut" }}
+                      >
+                        <MetaBubble
+                          log={log}
+                          searchQuery={searchQuery}
+                          onReply={(log) => setReplyToId(log.id)}
+                        />
+                      </motion.div>
+                    );
                   }
-                  const ids = log.attachmentIds && log.attachmentIds.length > 0
-                    ? log.attachmentIds
-                    : (log.attachmentId ? [log.attachmentId] : []);
+                  const ids =
+                    log.attachmentIds && log.attachmentIds.length > 0
+                      ? log.attachmentIds
+                      : log.attachmentId
+                        ? [log.attachmentId]
+                        : [];
                   const atts: BubbleAttachment[] = ids
-                    .map(aid => {
-                      const a = allAttachments.find(x => x.id === aid);
+                    .map((aid) => {
+                      const a = allAttachments.find((x) => x.id === aid);
                       if (!a) return null;
-                      return { id: a.id, url: a.url, name: a.name, mimeType: a.mimeType, status: a.status } as BubbleAttachment;
+                      return {
+                        id: a.id,
+                        url: a.url,
+                        name: a.name,
+                        mimeType: a.mimeType,
+                        status: a.status,
+                      } as BubbleAttachment;
                     })
-                    .filter((x: BubbleAttachment | null): x is BubbleAttachment => x !== null);
+                    .filter(
+                      (x: BubbleAttachment | null): x is BubbleAttachment =>
+                        x !== null,
+                    );
                   // Skip empty bubbles: attachment log with ids but none resolved (loading/race).
-                  if (log.type === 'attachment' && ids.length > 0 && atts.length === 0 && !log.caption) return null;
-                  const replyTo = log.replyToId ? logs.find(l => l.id === log.replyToId) : null;
+                  if (
+                    log.type === "attachment" &&
+                    ids.length > 0 &&
+                    atts.length === 0 &&
+                    !log.caption
+                  )
+                    return null;
+                  const replyTo = log.replyToId
+                    ? logs.find((l) => l.id === log.replyToId)
+                    : null;
                   return (
-                    <MessageBubble
+                    <motion.div
                       key={log.id}
-                      log={log}
-                      attachments={atts}
-                      replyTo={replyTo}
-                      searchQuery={searchQuery}
-                      onReply={setReplyToId}
-                      onPin={togglePinLog}
-                      onDelete={deleteLog}
-                      onUpdate={updateLog}
-                      onScrollTo={scrollToMessage}
-                      onOpenMedia={(attId) => {
-                        const idx = galleryItems.findIndex(g => g.id === attId);
-                        setLightbox({ items: galleryItems.map(g => ({ url: g.url, type: g.type, name: g.name })), startIndex: Math.max(0, idx) });
-                      }}
-                    />
+                      initial={{ opacity: 0, y: 10, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{ duration: 0.22, ease: "easeOut" }}
+                    >
+                      <MessageBubble
+                        log={log}
+                        attachments={atts}
+                        replyTo={replyTo}
+                        searchQuery={searchQuery}
+                        onReply={setReplyToId}
+                        onPin={togglePinLog}
+                        onDelete={deleteLog}
+                        onUpdate={updateLog}
+                        onScrollTo={scrollToMessage}
+                        isGroupedTop={
+                          filteredLogs[index - 1]?.type === log.type
+                        }
+                        isGroupedBottom={
+                          filteredLogs[index + 1]?.type === log.type
+                        }
+                        onOpenMedia={(attId) => {
+                          const idx = galleryItems.findIndex(
+                            (g) => g.id === attId,
+                          );
+
+                          setLightbox({
+                            items: galleryItems.map((g) => ({
+                              url: g.url,
+                              type: g.type,
+                              name: g.name,
+                            })),
+                            startIndex: Math.max(0, idx),
+                          });
+                        }}
+                      />
+                    </motion.div>
                   );
                 })
               )}
@@ -1083,16 +1976,32 @@ export default function CaseDetail() {
                 <div className="flex items-start gap-2 mb-2">
                   <div className="flex flex-wrap gap-1.5 flex-1">
                     {pendingFiles.map((f, i) => (
-                      <div key={i} className="rounded border border-border overflow-hidden w-14 h-14 relative">
-                        {f.type.startsWith('image/') ? (
-                          <img src={getPreviewUrl(f)} alt="" className="w-full h-full object-cover" />
-                        ) : f.type.startsWith('video/') ? (
-                          <video src={getPreviewUrl(f)} className="w-full h-full object-cover" />
+                      <div
+                        key={i}
+                        className="rounded border border-border overflow-hidden w-14 h-14 relative"
+                      >
+                        {f.type.startsWith("image/") ? (
+                          <img
+                            src={getPreviewUrl(f)}
+                            alt=""
+                            className="w-full h-full object-cover"
+                          />
+                        ) : f.type.startsWith("video/") ? (
+                          <video
+                            src={getPreviewUrl(f)}
+                            className="w-full h-full object-cover"
+                          />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-accent text-[9px] text-muted-foreground p-1 text-center break-all">{f.name.slice(0, 12)}</div>
+                          <div className="w-full h-full flex items-center justify-center bg-accent text-[9px] text-muted-foreground p-1 text-center break-all">
+                            {f.name.slice(0, 12)}
+                          </div>
                         )}
                         <button
-                          onClick={() => setPendingFiles(prev => prev.filter((_, idx) => idx !== i))}
+                          onClick={() =>
+                            setPendingFiles((prev) =>
+                              prev.filter((_, idx) => idx !== i),
+                            )
+                          }
                           className="absolute top-0.5 right-0.5 bg-background/80 rounded p-0.5 text-destructive hover:bg-background"
                           title="Remove"
                         >
@@ -1105,7 +2014,7 @@ export default function CaseDetail() {
                 <div className="flex gap-2 items-end">
                   <Textarea
                     value={caption}
-                    onChange={e => {
+                    onChange={(e) => {
                       setCaption(e.target.value);
                       resizeComposer(e.currentTarget);
                     }}
@@ -1117,26 +2026,125 @@ export default function CaseDetail() {
                     autoCapitalize="on"
                     lang={detectLang(caption)}
                     rows={1}
-                    onFocus={e => resizeComposer(e.currentTarget)}
-                    onKeyDown={e => {
-                      if ((e.ctrlKey || e.metaKey) && e.code === 'Space') { handleSuggestKey(e, 'caption'); return; }
-                      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleUploadFiles(); }
-                      else if (e.key === 'Escape') { e.preventDefault(); clearPendingComposer(); }
+                    onFocus={(e) => resizeComposer(e.currentTarget)}
+                    onKeyDown={(e) => {
+                      if ((e.ctrlKey || e.metaKey) && e.code === "Space") {
+                        handleSuggestKey(e, "caption");
+                        return;
+                      }
+                      if (e.key === "Enter" && !e.shiftKey) {
+                        e.preventDefault();
+                        handleUploadFiles();
+                      } else if (e.key === "Escape") {
+                        e.preventDefault();
+                        clearPendingComposer();
+                      }
                     }}
                   />
-                  <Button size="sm" variant="ghost" onClick={clearPendingComposer} className="h-10">Cancel</Button>
-                  <Button size="sm" onClick={() => handleUploadFiles()} className="h-10">Send</Button>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={clearPendingComposer}
+                    className="h-10"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => handleUploadFiles()}
+                    className="h-10"
+                  >
+                    Send
+                  </Button>
                 </div>
               </div>
             )}
 
             {/* Input bar */}
-            <div className="p-3 border-t border-border">
+            <div className="border-t border-border p-2">
               {replyToLog && (
-                <div className="flex items-center gap-2 mb-2 text-xs text-muted-foreground bg-accent/30 rounded px-2 py-1">
-                  <Reply className="h-3 w-3 shrink-0" />
-                  <span className="truncate flex-1">Replying to: {replyToLog.message.slice(0, 80)}</span>
-                  <button onClick={() => setReplyToId(null)}><X className="h-3 w-3" /></button>
+                <div
+                  className="
+    mb-2
+    group
+    relative
+    overflow-hidden
+
+    rounded-2xl
+
+    border border-primary/10
+    bg-gradient-to-r from-primary/[0.08] via-primary/[0.03] to-transparent
+
+    px-3 py-2.5
+
+    backdrop-blur-sm
+
+    transition-all duration-200
+  "
+                >
+                  {/* left accent */}
+                  <div className="absolute left-0 top-0 bottom-0 w-[3px] bg-primary/80" />
+
+                  <div className="flex items-start gap-3">
+                    {/* reply icon */}
+                    <div
+                      className="
+        mt-0.5
+        flex h-8 w-8 shrink-0 items-center justify-center
+        rounded-full
+        bg-primary/10
+        text-primary
+      "
+                    >
+                      <Reply className="h-4 w-4" />
+                    </div>
+
+                    {/* content */}
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2 mb-0.5">
+                        <span
+                          className="
+            text-[10px]
+            font-semibold
+            uppercase
+            tracking-[0.18em]
+            text-primary/75
+          "
+                        >
+                          Replying to message
+                        </span>
+                      </div>
+
+                      <p
+                        className="
+          truncate
+          text-sm
+          leading-relaxed
+          text-foreground/90
+        "
+                      >
+                        {replyToLog.message}
+                      </p>
+                    </div>
+
+                    {/* close */}
+                    <button
+                      onClick={() => setReplyToId(null)}
+                      className="
+        flex h-8 w-8 shrink-0 items-center justify-center
+        rounded-full
+
+        text-muted-foreground
+
+        transition-all duration-200
+
+        hover:bg-white/[0.06]
+        hover:text-foreground
+      "
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
                 </div>
               )}
               <div className="flex gap-2 items-end">
@@ -1144,14 +2152,22 @@ export default function CaseDetail() {
                   ref={noteInputRef}
                   placeholder="Add a note..."
                   value={note}
-                  onChange={e => {
+                  onChange={(e) => {
                     setNote(e.target.value);
                     resizeComposer(e.currentTarget);
                   }}
-                  onKeyDown={e => {
-                    if ((e.ctrlKey || e.metaKey) && e.code === 'Space') { handleSuggestKey(e, 'note'); return; }
-                    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleNote(); }
-                    else if (e.key === 'Escape') { e.preventDefault(); setReplyToId(null); }
+                  onKeyDown={(e) => {
+                    if ((e.ctrlKey || e.metaKey) && e.code === "Space") {
+                      handleSuggestKey(e, "note");
+                      return;
+                    }
+                    if (e.key === "Enter" && !e.shiftKey) {
+                      e.preventDefault();
+                      handleNote();
+                    } else if (e.key === "Escape") {
+                      e.preventDefault();
+                      setReplyToId(null);
+                    }
                   }}
                   onPaste={handlePaste}
                   spellCheck
@@ -1159,13 +2175,22 @@ export default function CaseDetail() {
                   autoCapitalize="on"
                   lang={detectLang(note)}
                   rows={1}
-                  onFocus={e => resizeComposer(e.currentTarget)}
+                  onFocus={(e) => resizeComposer(e.currentTarget)}
                   className="flex-1 min-h-[40px] max-h-40 resize-none text-sm leading-5"
                 />
-                <Button size="icon" variant="ghost" onClick={() => fileRef.current?.click()} title="Attach file">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => fileRef.current?.click()}
+                  title="Attach file"
+                >
                   <Paperclip className="h-4 w-4" />
                 </Button>
-                <Button size="icon" onClick={handleNote} disabled={!note.trim()}>
+                <Button
+                  size="icon"
+                  onClick={handleNote}
+                  disabled={!note.trim()}
+                >
                   <Send className="h-4 w-4" />
                 </Button>
               </div>

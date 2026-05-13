@@ -9,7 +9,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 
-import { FleetProvider } from "@/store/FleetContext";
+import { FleetProvider, useFleet } from "@/store/FleetContext";
 import { ThemeProvider } from "@/hooks/useTheme";
 
 import { AppLayout } from "@/components/AppLayout";
@@ -29,77 +29,59 @@ import NotFound from "@/pages/NotFound";
 
 const queryClient = new QueryClient();
 
-const App = () => {
-  const [loading, setLoading] = useState(true);
+function AppContent() {
+  const { loading } = useFleet();
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setLoading(false);
-    }, 2400);
-
-    return () => clearTimeout(timer);
-  }, []);
+  if (loading) {
+    return <AppLoader />;
+  }
 
   return (
-    <AnimatePresence mode="wait">
-      {loading ? (
-        <AppLoader />
-      ) : (
-        <motion.div
-          initial={{
-            opacity: 0,
-            y: 12,
-            filter: "blur(10px)",
-          }}
-          animate={{
-            opacity: 1,
-            y: 0,
-            filter: "blur(0px)",
-          }}
-          transition={{
-            duration: 0.7,
-            ease: "easeOut",
-          }}
-          className="min-h-screen"
-        >
-          <QueryClientProvider client={queryClient}>
-            <ThemeProvider>
-              <FleetProvider>
-                <TooltipProvider>
-                  <Toaster />
-                  <Sonner />
-                  <OfflineOverlay />
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{
+        duration: 0.18,
+        ease: "linear",
+      }}
+      className="min-h-screen"
+    >
+      <TooltipProvider>
+        <Toaster />
+        <Sonner />
+        <OfflineOverlay />
 
-                  <BrowserRouter>
-                    <AppLayout>
-                      <Routes>
-                        <Route path="/" element={<Dashboard />} />
-                        <Route path="/cases" element={<Cases />} />
-                        <Route path="/cases/:id" element={<CaseDetail />} />
-                        <Route path="/fleet" element={<Fleet />} />
-                        <Route path="/gallery" element={<Gallery />} />
-                        <Route path="/companies" element={<Companies />} />
-                        <Route path="/shops" element={<Shops />} />
-                        <Route path="/reports" element={<Reports />} />
-                        <Route
-                          path="/control-panel"
-                          element={<ControlPanel />}
-                        />
-                        <Route
-                          path="/settings"
-                          element={<SettingsPage />}
-                        />
-                        <Route path="*" element={<NotFound />} />
-                      </Routes>
-                    </AppLayout>
-                  </BrowserRouter>
-                </TooltipProvider>
-              </FleetProvider>
-            </ThemeProvider>
-          </QueryClientProvider>
-        </motion.div>
-      )}
-    </AnimatePresence>
+        <BrowserRouter>
+          <AppLayout>
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/cases" element={<Cases />} />
+              <Route path="/cases/:id" element={<CaseDetail />} />
+              <Route path="/fleet" element={<Fleet />} />
+              <Route path="/gallery" element={<Gallery />} />
+              <Route path="/companies" element={<Companies />} />
+              <Route path="/shops" element={<Shops />} />
+              <Route path="/reports" element={<Reports />} />
+              <Route path="/control-panel" element={<ControlPanel />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </AppLayout>
+        </BrowserRouter>
+      </TooltipProvider>
+    </motion.div>
+  );
+}
+
+const App = () => {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <ThemeProvider>
+        <FleetProvider>
+          <AppContent />
+        </FleetProvider>
+      </ThemeProvider>
+    </QueryClientProvider>
   );
 };
 
