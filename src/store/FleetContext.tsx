@@ -1845,6 +1845,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         shopAddressSnapshot: [shop.address, shop.city, shop.state]
           .filter(Boolean)
           .join(", "),
+        shopPhoneSnapshot: shop.phone || undefined,
+        shopEmailSnapshot: shop.email || undefined,
+        note: undefined,
         createdAt: new Date().toISOString(),
       };
       dispatch({
@@ -1859,15 +1862,46 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           shop_id: cs.shopId,
           shop_name_snapshot: cs.shopNameSnapshot,
           shop_address_snapshot: cs.shopAddressSnapshot,
+          shop_phone_snapshot: cs.shopPhoneSnapshot || null,
+          shop_email_snapshot: cs.shopEmailSnapshot || null,
+          note: cs.note || null,
         })
         .then(({ error }: any) => {
           if (error) logErr("insert case_shop", error);
         });
+      addLog(
+        caseId,
+        "service_stop",
+        `Shop linked: ${cs.shopNameSnapshot}${cs.shopAddressSnapshot ? ` — ${cs.shopAddressSnapshot}` : ""}`,
+        {
+          shopName: cs.shopNameSnapshot,
+          address: cs.shopAddressSnapshot,
+          ...(cs.shopPhoneSnapshot ? { phone: cs.shopPhoneSnapshot } : {}),
+        },
+      );
     },
-    removeCaseShop: (id) => {
+    updateCaseShopNote: (id: string, note: string) => {
       dispatch({
         type: "LOAD_STATE",
-        payload: { caseShops: state.caseShops.filter((cs) => cs.id !== id) },
+        payload: {
+          caseShops: state.caseShops.map((cs) =>
+            cs.id === id ? { ...cs, note } : cs,
+          ),
+        },
+      });
+      supabase
+        .from("case_shops")
+        .update({ note: note || null })
+        .eq("id", id)
+        .then(({ error }: any) => {
+          if (error) logErr("update case_shop note", error);
+        });
+    },
+    removeCaseShop: (id) => {
+      const cs = state.caseShops.find((x) => x.id === id);
+      dispatch({
+        type: "LOAD_STATE",
+        payload: { caseShops: state.caseShops.filter((c) => c.id !== id) },
       });
       supabase
         .from("case_shops")
@@ -1876,6 +1910,32 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }: any) => {
           if (error) logErr("delete case_shop", error);
         });
+      if (cs) {
+        addLog(
+          cs.caseId,
+          "service_stop",
+          `Service stop deleted: ${cs.shopNameSnapshot}`,
+        );
+      }
+    },
+    removeServiceStop: async (id: string) => {
+      let owningCaseId: string | null = null;
+      let stopName = "";
+      const nextCases = state.cases.map((c) => {
+        const found = (c.serviceStops || []).find((s) => s.id === id);
+        if (found) {
+          owningCaseId = c.id;
+          stopName = found.shopName;
+          return { ...c, serviceStops: c.serviceStops.filter((s) => s.id !== id) };
+        }
+        return c;
+      });
+      if (!owningCaseId) return;
+      const owning = nextCases.find((c) => c.id === owningCaseId)!;
+      dispatch({ type: "UPDATE_CASE", payload: owning });
+      const { error } = await supabase.from("service_stops").delete().eq("id", id);
+      if (error) logErr("delete service stop", error);
+      addLog(owningCaseId, "service_stop", `Service stop deleted: ${stopName}`);
     },
     deleteAttachmentEverywhere: async ({ id, url, storagePath }) => {
       // 1. Remove from attachments table (by id or url)
