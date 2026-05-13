@@ -314,6 +314,9 @@ export interface CaseShop {
   shopId?: string;          // optional — keeps link even if shop deleted
   shopNameSnapshot: string; // preserved historical data
   shopAddressSnapshot: string;
+  shopPhoneSnapshot?: string;
+  shopEmailSnapshot?: string;
+  note?: string;            // case-specific note (editable)
   createdAt: string;
 }
 
