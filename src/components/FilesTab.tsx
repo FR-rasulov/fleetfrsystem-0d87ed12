@@ -144,11 +144,12 @@ function VehicleFilesGroup({
           onClick={() => inputRef.current?.click()}
           className="text-xs text-muted-foreground hover:text-foreground inline-flex items-center gap-1 px-2 py-1 rounded border border-border hover:bg-accent transition-colors"
         >
-          <Plus className="h-3 w-3" /> Add file
+          <Plus className="h-3 w-3" /> {uploading ? `Uploading ${pendingUploads.length}…` : 'Add file'}
         </button>
         <input ref={inputRef} type="file" multiple className="hidden" onChange={handleAdd} accept="*/*" />
       </div>
       <div className="p-3">
+        <UploadingRows uploads={pendingUploads} className="mb-3" />
         {visibleFiles.length === 0 ? (
           <p className="text-xs text-muted-foreground text-center py-4">No files</p>
         ) : (
