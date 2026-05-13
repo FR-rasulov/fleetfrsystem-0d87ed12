@@ -141,8 +141,30 @@ export default function Gallery() {
         }),
       ),
     );
+    (state.shops || []).forEach((s) =>
+      (s.attachments || []).forEach((a: any) =>
+        out.push({
+          id: `shop-emb-${a.id}`,
+          entity_type: "shop",
+          entity_id: s.id,
+          name: a.name,
+          description: a.description || null,
+          url: a.url,
+          storage_path: a.storagePath || null,
+          file_type:
+            a.type && (a.type === "image" || a.type === "video" || a.type === "file")
+              ? a.type
+              : (typeof a.type === "string" && a.type.startsWith("image"))
+                ? "image"
+                : (typeof a.type === "string" && a.type.startsWith("video"))
+                  ? "video"
+                  : "file",
+          created_at: a.createdAt || s.createdAt,
+        }),
+      ),
+    );
     return out;
-  }, [state.cases, state.companies, state.vehicles]);
+  }, [state.cases, state.companies, state.vehicles, state.shops]);
 
   const all = useMemo(() => {
     const seen = new Set<string>();
