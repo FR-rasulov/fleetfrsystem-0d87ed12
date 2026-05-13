@@ -64,27 +64,29 @@ function AppContent() {
       className="min-h-screen"
     >
       <TooltipProvider>
-        <Toaster />
-        <Sonner />
-        <OfflineOverlay />
+        <ConfirmProvider>
+          <Toaster />
+          <Sonner />
+          <OfflineOverlay />
 
-        <BrowserRouter>
-          <AppLayout>
-            <Routes>
-              <Route path="/" element={<Dashboard />} />
-              <Route path="/cases" element={<Cases />} />
-              <Route path="/cases/:id" element={<CaseDetail />} />
-              <Route path="/fleet" element={<Fleet />} />
-              <Route path="/gallery" element={<Gallery />} />
-              <Route path="/companies" element={<Companies />} />
-              <Route path="/shops" element={<Shops />} />
-              <Route path="/reports" element={<Reports />} />
-              <Route path="/control-panel" element={<ControlPanel />} />
-              <Route path="/settings" element={<SettingsPage />} />
-              <Route path="*" element={<NotFound />} />
-            </Routes>
-          </AppLayout>
-        </BrowserRouter>
+          <BrowserRouter>
+            <AppLayout>
+              <Routes>
+                <Route path="/" element={<Dashboard />} />
+                <Route path="/cases" element={<Cases />} />
+                <Route path="/cases/:id" element={<CaseDetail />} />
+                <Route path="/fleet" element={<Fleet />} />
+                <Route path="/gallery" element={<Gallery />} />
+                <Route path="/companies" element={<Companies />} />
+                <Route path="/shops" element={<Shops />} />
+                <Route path="/reports" element={<Reports />} />
+                <Route path="/control-panel" element={<ControlPanel />} />
+                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+            </AppLayout>
+          </BrowserRouter>
+        </ConfirmProvider>
       </TooltipProvider>
     </motion.div>
   );
