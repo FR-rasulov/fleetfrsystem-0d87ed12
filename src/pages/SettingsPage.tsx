@@ -225,7 +225,7 @@ export default function SettingsPage() {
   const saveStatuses = () => { setStatuses(statuses.map((s, i) => ({ ...s, order: i }))); setDirty(false); };
   const handleAddAgent = () => { if (!newAgent.trim()) return; addAgent(newAgent.trim()); setNewAgent(''); };
 
-  const updateDropdownList = (key: 'paymentMethods' | 'categories' | 'responsibleParties' | 'vehicleStatuses' | 'leaseProviders' | 'truckModels' | 'trailerModels', items: string[]) => {
+  const updateDropdownList = (key: 'paymentMethods' | 'categories' | 'responsibleParties' | 'vehicleStatuses' | 'leaseProviders' | 'truckModels' | 'trailerModels' | 'shopServices', items: string[]) => {
     setDropdowns({ ...state.dropdowns, [key]: items });
   };
 
