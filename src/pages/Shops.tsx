@@ -44,6 +44,8 @@ import {
 } from "@/components/ui/select";
 
 import { ShopModal } from "@/components/shops/ShopModal";
+import { LightboxGallery, type LightboxItem } from "@/components/LightboxGallery";
+import { openInNewTab } from "@/lib/fileUtils";
 
 export default function Shops() {
   const { shops, addShop, updateShop, deleteShop, dropdowns } = useFleet();
