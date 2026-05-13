@@ -3,6 +3,8 @@ import { Plus, Truck, Container } from 'lucide-react';
 import { useFleet } from '@/store/FleetContext';
 import { FileTile } from './FileTile';
 import { uploadFile } from '@/lib/storage';
+import { usePremiumUploads } from '@/hooks/usePremiumUploads';
+import { UploadingRows } from '@/components/uploads/UploadingRows';
 import { supabase } from '@/integrations/supabase/client';
 import type { Vehicle, VehicleAttachment } from '@/types';
 
