@@ -12,6 +12,8 @@ import { v4 as uuid } from 'uuid';
 import type { Company, CompanyAttachment, Contact, ContactRole } from '@/types';
 import { AttachmentTile } from './AttachmentTile';
 import { uploadFile } from '@/lib/storage';
+import { usePremiumUploads } from '@/hooks/usePremiumUploads';
+import { UploadingRows } from '@/components/uploads/UploadingRows';
 
 interface CompanyFormDialogProps {
   open: boolean;
