@@ -224,7 +224,7 @@ export default function Fleet() {
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
                           <button
-                            onClick={() => { if (confirm(`Delete ${v.type} ${v.unitNumber}?`)) deleteVehicle(v.id); }}
+                            onClick={async () => { if (await confirm({ title: `Delete ${v.type} ${v.unitNumber}?`, description: 'This action cannot be undone.', confirmText: 'Delete', destructive: true })) deleteVehicle(v.id); }}
                             className="text-muted-foreground hover:text-destructive p-1 opacity-0 group-hover:opacity-100 transition-opacity"
                             title="Delete"
                           >
