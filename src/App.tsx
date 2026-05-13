@@ -32,7 +32,23 @@ const queryClient = new QueryClient();
 function AppContent() {
   const { loading } = useFleet();
 
-  if (loading) {
+  const [showLoader, setShowLoader] = useState(() => {
+    return !sessionStorage.getItem("app_loaded_once");
+  });
+
+  useEffect(() => {
+    if (!loading) {
+      sessionStorage.setItem("app_loaded_once", "true");
+
+      const t = setTimeout(() => {
+        setShowLoader(false);
+      }, 120);
+
+      return () => clearTimeout(t);
+    }
+  }, [loading]);
+
+  if (loading && showLoader) {
     return <AppLoader />;
   }
 
