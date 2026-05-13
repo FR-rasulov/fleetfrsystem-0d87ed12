@@ -737,48 +737,76 @@ export function ShopModal({
                   className="h-10 rounded-xl text-[12px]"
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <Upload className="mr-2 h-4 w-4" />
-                  Upload Files
+                  {pendingUploads.length > 0 ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Upload className="mr-2 h-4 w-4" />
+                  )}
+                  {pendingUploads.length > 0
+                    ? `Uploading ${pendingUploads.length}…`
+                    : "Upload Files"}
                 </Button>
 
-                {form.attachments.length > 0 && (
+                {(form.attachments.length > 0 || pendingUploads.length > 0) && (
                   <div className="mt-4 space-y-2">
-                    {form.attachments.map((attachment: any) => (
+                    {/* In-flight upload skeleton rows */}
+                    {pendingUploads.map((p) => (
                       <div
-                        key={attachment.id}
-                        className="
-                          flex
-                          items-center
-                          justify-between
-                          rounded-xl
-                          border
-                          border-border
-                          bg-background/40
-                          px-3
-                          py-2
-                        "
+                        key={p.id}
+                        className="rounded-xl border border-border bg-background/40 px-3 py-2 transition-all animate-in fade-in slide-in-from-top-1"
                       >
                         <div className="flex items-center gap-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10">
-                            <FileText className="h-4 w-4 text-primary" />
+                            <Loader2 className="h-4 w-4 animate-spin text-primary" />
                           </div>
-
-                          <div>
-                            <p className="text-[12px] text-white">
-                              {attachment.name}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[12px] text-white">
+                              {p.name}
                             </p>
-
                             <p className="text-[10px] text-muted-foreground">
-                              {Math.round((attachment.size || 0) / 1024)} KB
+                              Uploading… {Math.round(p.progress)}%
                             </p>
                           </div>
                         </div>
+                        <Progress
+                          value={p.progress}
+                          className="mt-2 h-1 bg-background/60"
+                        />
+                      </div>
+                    ))}
+
+                    {form.attachments.map((attachment: any) => (
+                      <div
+                        key={attachment.id}
+                        className="group flex items-center justify-between rounded-xl border border-border bg-background/40 px-3 py-2 transition-colors hover:border-primary/30 hover:bg-primary/[0.05]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openAttachment(attachment)}
+                          className="flex flex-1 items-center gap-3 text-left"
+                          title="Click to open"
+                        >
+                          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10">
+                            <FileText className="h-4 w-4 text-primary" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-[12px] text-white">
+                              {attachment.name}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">
+                              {attachment.size
+                                ? `${Math.round(attachment.size / 1024)} KB · `
+                                : ""}
+                              Click to open
+                            </p>
+                          </div>
+                        </button>
 
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 rounded-lg"
+                          className="h-8 w-8 rounded-lg opacity-60 transition-opacity hover:opacity-100"
                           onClick={() => removeAttachment(attachment.id)}
                         >
                           <X className="h-4 w-4" />
