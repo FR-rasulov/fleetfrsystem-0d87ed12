@@ -4,6 +4,7 @@ import { Search, Check, MapPin, Phone } from "lucide-react";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -149,6 +150,9 @@ export function LinkShopModal({
       <DialogContent className="max-w-2xl bg-[#0B0D12] border-border p-0 overflow-hidden">
         <DialogHeader className="px-5 py-4 border-b border-border">
           <DialogTitle>Link a shop to this case</DialogTitle>
+          <DialogDescription className="sr-only">
+            Search and select a repair shop from the directory to link it to the current case.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="px-5 py-3 border-b border-border space-y-2">

@@ -10,9 +10,13 @@ import {
   Upload,
   FileText,
   X,
+  Loader2,
 } from "lucide-react";
 import { uploadFile } from "@/lib/storage";
+import { openInNewTab, isLegacyUrl, getFileType, triggerDownload } from "@/lib/fileUtils";
 import { v4 as uuid } from "uuid";
+import { toast } from "@/hooks/use-toast";
+import { Progress } from "@/components/ui/progress";
 
 import {
   Popover,
@@ -27,6 +31,7 @@ import { useFleet } from "@/store/FleetContext";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -185,38 +190,81 @@ export function ShopModal({
     });
   };
 
-  const [uploading, setUploading] = useState(false);
+  // Live upload tracker — each item shows skeleton + progress while uploading
+  const [pendingUploads, setPendingUploads] = useState<
+    { id: string; name: string; size: number; progress: number }[]
+  >([]);
 
   const handleAttachmentUpload = async (
     e: React.ChangeEvent<HTMLInputElement>,
   ) => {
     const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    setUploading(true);
-    const ownerId = initialData?.id || "new";
-    const uploaded: any[] = [];
-    for (const file of files) {
-      try {
-        const u = await uploadFile("shops", ownerId, file);
-        uploaded.push({
-          id: uuid(),
-          name: u.name,
-          url: u.url,
-          storagePath: u.path,
-          type: u.type, // 'image' | 'video' | 'file'
-          mimeType: u.mimeType,
-          createdAt: new Date().toISOString(),
-        });
-      } catch (err) {
-        console.error("Shop attachment upload failed", err);
-      }
-    }
-    setForm((prev) => ({
-      ...prev,
-      attachments: [...prev.attachments, ...uploaded],
-    }));
-    setUploading(false);
     if (fileInputRef.current) fileInputRef.current.value = "";
+    if (!files.length) return;
+    const ownerId = initialData?.id || "new";
+
+    // Seed pending entries so user sees them instantly
+    const pending = files.map((f) => ({
+      id: uuid(),
+      name: f.name,
+      size: f.size,
+      progress: 8,
+    }));
+    setPendingUploads((prev) => [...prev, ...pending]);
+
+    // Smooth animated progress until upload resolves
+    const intervals = pending.map((p) =>
+      setInterval(() => {
+        setPendingUploads((prev) =>
+          prev.map((x) =>
+            x.id === p.id && x.progress < 90
+              ? { ...x, progress: Math.min(90, x.progress + Math.random() * 12) }
+              : x,
+          ),
+        );
+      }, 220),
+    );
+
+    // Run uploads in parallel — non-blocking, save can proceed
+    await Promise.all(
+      files.map(async (file, i) => {
+        const pid = pending[i].id;
+        try {
+          const u = await uploadFile("shops", ownerId, file);
+          clearInterval(intervals[i]);
+          setPendingUploads((prev) =>
+            prev.map((x) => (x.id === pid ? { ...x, progress: 100 } : x)),
+          );
+          const att = {
+            id: uuid(),
+            name: u.name,
+            url: u.url,
+            storagePath: u.path,
+            type: u.type,
+            mimeType: u.mimeType,
+            size: file.size,
+            createdAt: new Date().toISOString(),
+          };
+          setForm((prev) => ({
+            ...prev,
+            attachments: [...prev.attachments, att],
+          }));
+          // Briefly show 100% then remove placeholder
+          setTimeout(() => {
+            setPendingUploads((prev) => prev.filter((x) => x.id !== pid));
+          }, 350);
+        } catch (err) {
+          clearInterval(intervals[i]);
+          console.error("Shop attachment upload failed", err);
+          toast({
+            title: "Upload failed",
+            description: file.name,
+            variant: "destructive",
+          });
+          setPendingUploads((prev) => prev.filter((x) => x.id !== pid));
+        }
+      }),
+    );
   };
 
   const removeAttachment = (id: string) => {
@@ -224,6 +272,24 @@ export function ShopModal({
       ...prev,
       attachments: prev.attachments.filter((a: any) => a.id !== id),
     }));
+  };
+
+  const openAttachment = (a: any) => {
+    if (!a?.url) return;
+    if (isLegacyUrl(a.url)) {
+      toast({
+        title: "Attachment unavailable",
+        description: "Uploaded in a previous session — please re-upload.",
+        variant: "destructive",
+      });
+      return;
+    }
+    const kind =
+      a.type === "image" || a.type === "video"
+        ? a.type
+        : getFileType({ url: a.url, name: a.name, mimeType: a.mimeType });
+    if (kind === "other") triggerDownload(a.url, a.name || "file");
+    else openInNewTab(a.url, a.name);
   };
 
   const handleSave = () => {
@@ -271,10 +337,10 @@ export function ShopModal({
                 {initialData ? "Edit Repair Shop" : "Create Repair Shop"}
               </DialogTitle>
 
-              <p className="mt-1 text-[11px] text-muted-foreground">
+              <DialogDescription className="mt-1 text-[11px] text-muted-foreground">
                 Manage vendor information, services, pricing and operational
                 notes.
-              </p>
+              </DialogDescription>
             </div>
           </div>
         </DialogHeader>
@@ -671,48 +737,76 @@ export function ShopModal({
                   className="h-10 rounded-xl text-[12px]"
                   onClick={() => fileInputRef.current?.click()}
                 >
-                  <Upload className="mr-2 h-4 w-4" />
-                  Upload Files
+                  {pendingUploads.length > 0 ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Upload className="mr-2 h-4 w-4" />
+                  )}
+                  {pendingUploads.length > 0
+                    ? `Uploading ${pendingUploads.length}…`
+                    : "Upload Files"}
                 </Button>
 
-                {form.attachments.length > 0 && (
+                {(form.attachments.length > 0 || pendingUploads.length > 0) && (
                   <div className="mt-4 space-y-2">
-                    {form.attachments.map((attachment: any) => (
+                    {/* In-flight upload skeleton rows */}
+                    {pendingUploads.map((p) => (
                       <div
-                        key={attachment.id}
-                        className="
-                          flex
-                          items-center
-                          justify-between
-                          rounded-xl
-                          border
-                          border-border
-                          bg-background/40
-                          px-3
-                          py-2
-                        "
+                        key={p.id}
+                        className="rounded-xl border border-border bg-background/40 px-3 py-2 transition-all animate-in fade-in slide-in-from-top-1"
                       >
                         <div className="flex items-center gap-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10">
-                            <FileText className="h-4 w-4 text-primary" />
+                            <Loader2 className="h-4 w-4 animate-spin text-primary" />
                           </div>
-
-                          <div>
-                            <p className="text-[12px] text-white">
-                              {attachment.name}
+                          <div className="min-w-0 flex-1">
+                            <p className="truncate text-[12px] text-white">
+                              {p.name}
                             </p>
-
                             <p className="text-[10px] text-muted-foreground">
-                              {Math.round((attachment.size || 0) / 1024)} KB
+                              Uploading… {Math.round(p.progress)}%
                             </p>
                           </div>
                         </div>
+                        <Progress
+                          value={p.progress}
+                          className="mt-2 h-1 bg-background/60"
+                        />
+                      </div>
+                    ))}
+
+                    {form.attachments.map((attachment: any) => (
+                      <div
+                        key={attachment.id}
+                        className="group flex items-center justify-between rounded-xl border border-border bg-background/40 px-3 py-2 transition-colors hover:border-primary/30 hover:bg-primary/[0.05]"
+                      >
+                        <button
+                          type="button"
+                          onClick={() => openAttachment(attachment)}
+                          className="flex flex-1 items-center gap-3 text-left"
+                          title="Click to open"
+                        >
+                          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10">
+                            <FileText className="h-4 w-4 text-primary" />
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-[12px] text-white">
+                              {attachment.name}
+                            </p>
+                            <p className="text-[10px] text-muted-foreground">
+                              {attachment.size
+                                ? `${Math.round(attachment.size / 1024)} KB · `
+                                : ""}
+                              Click to open
+                            </p>
+                          </div>
+                        </button>
 
                         <Button
                           type="button"
                           variant="ghost"
                           size="icon"
-                          className="h-8 w-8 rounded-lg"
+                          className="h-8 w-8 rounded-lg opacity-60 transition-opacity hover:opacity-100"
                           onClick={() => removeAttachment(attachment.id)}
                         >
                           <X className="h-4 w-4" />

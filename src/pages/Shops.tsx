@@ -45,7 +45,31 @@ import {
 
 import { ShopModal } from "@/components/shops/ShopModal";
 import { LightboxGallery, type LightboxItem } from "@/components/LightboxGallery";
-import { openInNewTab } from "@/lib/fileUtils";
+import { openInNewTab, getFileType, isLegacyUrl, triggerDownload } from "@/lib/fileUtils";
+import { toast } from "@/hooks/use-toast";
+
+/** Resolve attachment kind regardless of whether `type` is short ('image') or a mime ('image/png'). */
+const attachmentKind = (a: any): 'image' | 'video' | 'pdf' | 'other' => {
+  if (a?.type === 'image' || a?.type === 'video') return a.type;
+  const ft = getFileType({ url: a?.url, name: a?.name, mimeType: a?.mimeType || a?.type });
+  return ft;
+};
+
+/** Open a non-media shop attachment safely. Legacy blob:/data: URLs from old sessions are dead — warn instead of crashing. */
+const openShopFile = (a: any) => {
+  if (!a?.url) return;
+  if (isLegacyUrl(a.url)) {
+    toast({
+      title: 'Attachment unavailable',
+      description: 'This file was uploaded in a previous session and can no longer be opened. Please re-upload it.',
+      variant: 'destructive',
+    });
+    return;
+  }
+  const kind = attachmentKind(a);
+  if (kind === 'other') triggerDownload(a.url, a.name || 'file');
+  else openInNewTab(a.url, a.name);
+};
 
 export default function Shops() {
   const { shops, addShop, updateShop, deleteShop, dropdowns, state } = useFleet();
@@ -764,12 +788,15 @@ export default function Shops() {
                 </div>
 
                 {(() => {
-                  const atts = selectedShop.attachments || [];
-                  const media = atts.filter(a => a.url && (a.type?.startsWith('image/') || a.type?.startsWith('video/')));
-                  const files = atts.filter(a => !media.includes(a));
-                  const lightboxItems: LightboxItem[] = media.map(m => ({
+                  const atts = (selectedShop.attachments || []).filter((a: any) => a?.url);
+                  const media = atts.filter((a: any) => {
+                    const k = attachmentKind(a);
+                    return (k === 'image' || k === 'video') && !isLegacyUrl(a.url);
+                  });
+                  const files = atts.filter((a: any) => !media.includes(a));
+                  const lightboxItems: LightboxItem[] = media.map((m: any) => ({
                     url: m.url!,
-                    type: m.type?.startsWith('video/') ? 'video' : 'image',
+                    type: attachmentKind(m) === 'video' ? 'video' : 'image',
                     name: m.name,
                   }));
                   if (atts.length === 0) {
@@ -779,14 +806,14 @@ export default function Shops() {
                     <div className="space-y-4">
                       {media.length > 0 && (
                         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                          {media.map((m, idx) => (
+                          {media.map((m: any, idx: number) => (
                             <button
                               key={m.id}
                               type="button"
                               onClick={() => setLightbox({ items: lightboxItems, startIndex: idx })}
-                              className="group relative aspect-square overflow-hidden rounded-xl border border-border bg-background/40 transition-all hover:border-primary/40"
+                              className="group relative aspect-square cursor-pointer overflow-hidden rounded-xl border border-border bg-background/40 transition-all hover:border-primary/40"
                             >
-                              {m.type?.startsWith('video/') ? (
+                              {attachmentKind(m) === 'video' ? (
                                 <video src={m.url} className="h-full w-full object-cover" muted />
                               ) : (
                                 <img src={m.url} alt={m.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
@@ -797,12 +824,12 @@ export default function Shops() {
                       )}
                       {files.length > 0 && (
                         <div className="space-y-2">
-                          {files.map((f) => (
+                          {files.map((f: any) => (
                             <button
                               key={f.id}
                               type="button"
-                              onClick={() => f.url && openInNewTab(f.url)}
-                              className="flex w-full items-center gap-3 rounded-xl border border-border bg-background/40 px-3 py-2.5 text-left transition-all hover:border-primary/30 hover:bg-primary/[0.05]"
+                              onClick={() => openShopFile(f)}
+                              className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-background/40 px-3 py-2.5 text-left transition-all hover:border-primary/30 hover:bg-primary/[0.05]"
                             >
                               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
                                 <FileText className="h-4 w-4 text-primary" />
