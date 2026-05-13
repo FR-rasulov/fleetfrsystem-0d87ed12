@@ -29,6 +29,7 @@ function statusToneClass(status?: string): string {
 
 export default function Fleet() {
   const { state, deleteVehicle } = useFleet();
+  const confirm = useConfirm();
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('trucks');
   const [searchInput, setSearchInput] = useState('');
