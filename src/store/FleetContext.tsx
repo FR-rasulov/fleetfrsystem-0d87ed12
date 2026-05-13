@@ -1563,6 +1563,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         "service_stop",
         `Service stop added: ${stop.shopName} — ${stop.address}`,
         {
+          refId: serviceStop.id,
           shopName: stop.shopName,
           address: stop.address,
           ...(stop.phone ? { phone: stop.phone } : {}),
