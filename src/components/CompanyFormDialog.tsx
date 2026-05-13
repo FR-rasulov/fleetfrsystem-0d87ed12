@@ -82,25 +82,23 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
     if (logoRef.current) logoRef.current.value = '';
   };
 
+  const { pendingUploads, upload: runUpload } = usePremiumUploads({
+    scope: 'companies',
+    ownerId: () => company?.id || 'new',
+    onUploaded: (u) => {
+      setAttachments(prev => [...prev, {
+        id: uuid(), name: u.name, url: u.url, storagePath: u.path, type: u.type,
+        description: pendingCaption || undefined,
+        createdAt: new Date().toISOString(),
+      }]);
+    },
+  });
+
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = e.target.files;
-    if (!files) return;
-    const arr = Array.from(files);
-    const ownerId = company?.id || 'new';
-    const newAttachments: CompanyAttachment[] = [];
-    for (const file of arr) {
-      try {
-        const u = await uploadFile('companies', ownerId, file);
-        newAttachments.push({
-          id: uuid(), name: u.name, url: u.url, storagePath: u.path, type: u.type,
-          description: pendingCaption || undefined,
-          createdAt: new Date().toISOString(),
-        });
-      } catch (err) { console.error('Company upload failed', err); }
-    }
-    setAttachments(prev => [...prev, ...newAttachments]);
-    setPendingCaption('');
     if (fileRef.current) fileRef.current.value = '';
+    await runUpload(files);
+    setPendingCaption('');
   };
 
   const removeAttachment = (id: string) => setAttachments(prev => prev.filter(a => a.id !== id));
