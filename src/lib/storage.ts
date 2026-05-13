@@ -1,7 +1,7 @@
 import { supabase } from '@/integrations/supabase/client';
 import { detectFileType } from './fileUtils';
 
-export type StorageScope = 'vehicles' | 'companies' | 'cases';
+export type StorageScope = 'vehicles' | 'companies' | 'cases' | 'shops';
 
 export interface UploadedFile {
   url: string;
