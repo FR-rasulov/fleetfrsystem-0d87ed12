@@ -32,12 +32,13 @@ import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useDebounce } from "@/hooks/useDebounce";
 
-type EntityType = "case" | "company" | "vehicle";
+type EntityType = "case" | "company" | "vehicle" | "shop";
 type FilterTab =
   | "all"
   | "cases"
   | "companies"
   | "vehicles"
+  | "shops"
   | "images"
   | "videos"
   | "files";
