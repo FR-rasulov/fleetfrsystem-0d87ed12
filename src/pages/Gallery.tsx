@@ -28,6 +28,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useDebounce } from "@/hooks/useDebounce";
@@ -74,6 +75,7 @@ export default function Gallery() {
   const [confirmDelete, setConfirmDelete] = useState<DBAttachment | null>(null);
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteProgress, setDeleteProgress] = useState({ done: 0, total: 0 });
 
   useEffect(() => {
     let cancelled = false;
@@ -253,22 +255,38 @@ export default function Gallery() {
     setSelected(new Set());
   };
 
+  const selectAllGlobal = () => {
+    // Select EVERY attachment across the app, ignoring tab/search filters.
+    setSelected(new Set(all.map((a) => a.id)));
+  };
+
+  const deselectAll = () => setSelected(new Set());
+
   const performDelete = async (atts: DBAttachment[]) => {
+    if (!atts.length) return;
     setDeleting(true);
-    for (const a of atts) {
-      // Embedded items have synthetic id (prefixed); match by url+path for those.
+    setDeleteProgress({ done: 0, total: atts.length });
+    // Sequential — deleteAttachmentEverywhere mutates shared state; parallel
+    // would race. stateRef inside FleetContext keeps each step fresh.
+    for (let i = 0; i < atts.length; i++) {
+      const a = atts[i];
       const isEmbedded = a.id.includes("-emb-");
-      await deleteAttachmentEverywhere({
-        id: isEmbedded ? undefined : a.id,
-        url: a.url,
-        storagePath: a.storage_path || undefined,
-      });
+      try {
+        await deleteAttachmentEverywhere({
+          id: isEmbedded ? undefined : a.id,
+          url: a.url,
+          storagePath: a.storage_path || undefined,
+        });
+      } catch (e) {
+        console.error("[Gallery] delete failed", a.id, e);
+      }
+      setDeleteProgress({ done: i + 1, total: atts.length });
     }
-    // Remove from local list
     const urls = new Set(atts.map((a) => a.url));
     setItems((prev) => prev.filter((p) => !urls.has(p.url)));
     setSelected(new Set());
     setDeleting(false);
+    setDeleteProgress({ done: 0, total: 0 });
     setConfirmDelete(null);
     setConfirmBulk(false);
   };
@@ -328,19 +346,33 @@ export default function Gallery() {
               undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {deleting && deleteProgress.total > 0 && (
+            <div className="space-y-1.5 px-1 pb-1">
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span>Deleting {deleteProgress.done}/{deleteProgress.total}…</span>
+                <span>{Math.round((deleteProgress.done / deleteProgress.total) * 100)}%</span>
+              </div>
+              <Progress
+                value={(deleteProgress.done / deleteProgress.total) * 100}
+                className="h-1.5"
+              />
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               disabled={deleting}
               onClick={() => {
-                const toDel = filtered.filter((a) => selected.has(a.id));
+                // Use `all` (global), not `filtered`, so Select All works across
+                // every tab/search filter even when items aren't currently visible.
+                const toDel = all.filter((a) => selected.has(a.id));
                 performDelete(toDel);
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               <div className="flex items-center gap-2">
                 {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
-                {deleting ? "Deleting…" : `Delete ${selected.size}`}
+                {deleting ? `Deleting ${deleteProgress.done}/${deleteProgress.total}…` : `Delete ${selected.size}`}
               </div>
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -358,6 +390,18 @@ export default function Gallery() {
           {selectMode ? (
             <>
               <Button
+                variant="outline"
+                size="sm"
+                disabled={deleting}
+                onClick={selected.size === all.length ? deselectAll : selectAllGlobal}
+                title={`Select all ${all.length} files across the app`}
+              >
+                <CheckSquare className="h-3.5 w-3.5 mr-1" />
+                {selected.size === all.length && all.length > 0
+                  ? "Deselect all"
+                  : `Select all (${all.length})`}
+              </Button>
+              <Button
                 variant="destructive"
                 size="sm"
                 disabled={selected.size === 0 || deleting}
@@ -370,7 +414,7 @@ export default function Gallery() {
                 {deleting ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
-                    Deleting...
+                    Deleting {deleteProgress.done}/{deleteProgress.total}…
                   </>
                 ) : (
                   <>
@@ -379,7 +423,7 @@ export default function Gallery() {
                   </>
                 )}
               </Button>
-              <Button variant="ghost" size="sm" onClick={exitSelectMode}>
+              <Button variant="ghost" size="sm" onClick={exitSelectMode} disabled={deleting}>
                 <X className="h-3.5 w-3.5 mr-1" /> Cancel
               </Button>
             </>

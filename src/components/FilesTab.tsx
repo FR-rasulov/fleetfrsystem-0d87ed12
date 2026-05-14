@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Plus, Truck, Container } from 'lucide-react';
 import { useFleet } from '@/store/FleetContext';
 import { FileTile } from './FileTile';
@@ -92,6 +92,11 @@ function VehicleFilesGroup({
   const allFiles = vehicle.attachments || [];
   const Icon = vehicle.type === 'Trailer' ? Container : Truck;
 
+  // Ref tracks the LATEST committed attachments so concurrent onUploaded callbacks
+  // don't overwrite each other with stale closure data (multi-upload regression fix).
+  const attachmentsRef = useRef<VehicleAttachment[]>(allFiles);
+  useEffect(() => { attachmentsRef.current = vehicle.attachments || []; }, [vehicle.attachments]);
+
   const { pendingUploads, upload: runUpload, uploading } = usePremiumUploads({
     scope: 'vehicles',
     ownerId: vehicle.id,
@@ -105,7 +110,9 @@ function VehicleFilesGroup({
         type: u.type,
         createdAt: new Date().toISOString(),
       };
-      onChange([...(vehicle.attachments || []), att]);
+      const next = [...attachmentsRef.current, att];
+      attachmentsRef.current = next;
+      onChange(next);
       try {
         await supabase.from('attachments').insert({
           entity_type: 'vehicle',

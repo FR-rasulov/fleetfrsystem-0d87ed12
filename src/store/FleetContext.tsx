@@ -853,6 +853,10 @@ async function maybeMigrateLegacyConfig(): Promise<void> {
 export function FleetProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [loading, setLoading] = React.useState(true);
+  // Always-fresh state ref — used by async loops (e.g. multi-delete) so awaits
+  // don't operate on a stale snapshot and overwrite each other's removals.
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   const fetchAll = useCallback(async () => {
     const [
@@ -1974,7 +1978,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       }
       // 3. Strip from cases/companies/vehicles JSON arrays
       const matches = (a: any) => (id && a.id === id) || (url && a.url === url);
-      for (const c of state.cases) {
+      for (const c of stateRef.current.cases) {
         if ((c.attachments || []).some(matches)) {
           const next = {
             ...c,
@@ -1987,7 +1991,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
             .eq("id", c.id);
         }
       }
-      for (const co of state.companies) {
+      for (const co of stateRef.current.companies) {
         if ((co.attachments || []).some(matches)) {
           const next = {
             ...co,
@@ -2000,7 +2004,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
             .eq("id", co.id);
         }
       }
-      for (const v of state.vehicles) {
+      for (const v of stateRef.current.vehicles) {
         if ((v.attachments || []).some(matches)) {
           const next = {
             ...v,
