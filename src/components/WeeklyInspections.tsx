@@ -323,7 +323,7 @@ function InspectionEditor({
     },
   });
 
-  const handleFiles = async (files: FileList | null) => {
+  const handleFiles = async (files: File[] | FileList | null) => {
     await runUpload(files);
   };
 
