@@ -346,19 +346,33 @@ export default function Gallery() {
               undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {deleting && deleteProgress.total > 0 && (
+            <div className="space-y-1.5 px-1 pb-1">
+              <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                <span>Deleting {deleteProgress.done}/{deleteProgress.total}…</span>
+                <span>{Math.round((deleteProgress.done / deleteProgress.total) * 100)}%</span>
+              </div>
+              <Progress
+                value={(deleteProgress.done / deleteProgress.total) * 100}
+                className="h-1.5"
+              />
+            </div>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
             <AlertDialogAction
               disabled={deleting}
               onClick={() => {
-                const toDel = filtered.filter((a) => selected.has(a.id));
+                // Use `all` (global), not `filtered`, so Select All works across
+                // every tab/search filter even when items aren't currently visible.
+                const toDel = all.filter((a) => selected.has(a.id));
                 performDelete(toDel);
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >
               <div className="flex items-center gap-2">
                 {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
-                {deleting ? "Deleting…" : `Delete ${selected.size}`}
+                {deleting ? `Deleting ${deleteProgress.done}/${deleteProgress.total}…` : `Delete ${selected.size}`}
               </div>
             </AlertDialogAction>
           </AlertDialogFooter>
