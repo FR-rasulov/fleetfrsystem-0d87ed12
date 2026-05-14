@@ -254,22 +254,38 @@ export default function Gallery() {
     setSelected(new Set());
   };
 
+  const selectAllGlobal = () => {
+    // Select EVERY attachment across the app, ignoring tab/search filters.
+    setSelected(new Set(all.map((a) => a.id)));
+  };
+
+  const deselectAll = () => setSelected(new Set());
+
   const performDelete = async (atts: DBAttachment[]) => {
+    if (!atts.length) return;
     setDeleting(true);
-    for (const a of atts) {
-      // Embedded items have synthetic id (prefixed); match by url+path for those.
+    setDeleteProgress({ done: 0, total: atts.length });
+    // Sequential — deleteAttachmentEverywhere mutates shared state; parallel
+    // would race. stateRef inside FleetContext keeps each step fresh.
+    for (let i = 0; i < atts.length; i++) {
+      const a = atts[i];
       const isEmbedded = a.id.includes("-emb-");
-      await deleteAttachmentEverywhere({
-        id: isEmbedded ? undefined : a.id,
-        url: a.url,
-        storagePath: a.storage_path || undefined,
-      });
+      try {
+        await deleteAttachmentEverywhere({
+          id: isEmbedded ? undefined : a.id,
+          url: a.url,
+          storagePath: a.storage_path || undefined,
+        });
+      } catch (e) {
+        console.error("[Gallery] delete failed", a.id, e);
+      }
+      setDeleteProgress({ done: i + 1, total: atts.length });
     }
-    // Remove from local list
     const urls = new Set(atts.map((a) => a.url));
     setItems((prev) => prev.filter((p) => !urls.has(p.url)));
     setSelected(new Set());
     setDeleting(false);
+    setDeleteProgress({ done: 0, total: 0 });
     setConfirmDelete(null);
     setConfirmBulk(false);
   };
