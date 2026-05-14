@@ -122,8 +122,10 @@ function VehicleFilesGroup({
   });
 
   const handleAdd = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const list = e.target.files;
+    // Snapshot FileList before resetting input.value (otherwise FileList is emptied).
+    const list = e.target.files ? Array.from(e.target.files) : [];
     if (inputRef.current) inputRef.current.value = '';
+    if (!list.length) return;
     await runUpload(list);
   };
 

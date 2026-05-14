@@ -323,7 +323,7 @@ function InspectionEditor({
     },
   });
 
-  const handleFiles = async (files: FileList | null) => {
+  const handleFiles = async (files: File[] | FileList | null) => {
     await runUpload(files);
   };
 
@@ -380,7 +380,11 @@ function InspectionEditor({
               <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
                 <Plus className="h-3.5 w-3.5 mr-1" /> {uploading ? `Uploading ${pendingUploads.length}…` : 'Add files'}
               </Button>
-              <input ref={fileRef} type="file" multiple className="hidden" onChange={e => { const f = e.target.files; if (fileRef.current) fileRef.current.value = ''; handleFiles(f); }} />
+              <input ref={fileRef} type="file" multiple className="hidden" onChange={e => {
+                const f = e.target.files ? Array.from(e.target.files) : [];
+                if (fileRef.current) fileRef.current.value = '';
+                if (f.length) handleFiles(f);
+              }} />
             </div>
             <UploadingRows uploads={pendingUploads} className="mb-2" />
             {atts.length === 0 ? (

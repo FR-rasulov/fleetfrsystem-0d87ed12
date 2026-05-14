@@ -95,8 +95,11 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
   });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
+    // IMPORTANT: snapshot FileList → Array BEFORE resetting input value,
+    // otherwise input.value='' empties the live FileList and upload silently no-ops.
+    const files = e.target.files ? Array.from(e.target.files) : [];
     if (fileRef.current) fileRef.current.value = '';
+    if (!files.length) return;
     await runUpload(files);
     setPendingCaption('');
   };
