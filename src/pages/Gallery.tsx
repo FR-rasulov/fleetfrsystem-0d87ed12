@@ -74,6 +74,7 @@ export default function Gallery() {
   const [confirmDelete, setConfirmDelete] = useState<DBAttachment | null>(null);
   const [confirmBulk, setConfirmBulk] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [deleteProgress, setDeleteProgress] = useState({ done: 0, total: 0 });
 
   useEffect(() => {
     let cancelled = false;
