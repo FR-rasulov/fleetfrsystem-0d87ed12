@@ -154,11 +154,12 @@ export default function Gallery() {
           url: a.url,
           storage_path: a.storagePath || null,
           file_type:
-            a.type && (a.type === "image" || a.type === "video" || a.type === "file")
+            a.type &&
+            (a.type === "image" || a.type === "video" || a.type === "file")
               ? a.type
-              : (typeof a.type === "string" && a.type.startsWith("image"))
+              : typeof a.type === "string" && a.type.startsWith("image")
                 ? "image"
-                : (typeof a.type === "string" && a.type.startsWith("video"))
+                : typeof a.type === "string" && a.type.startsWith("video")
                   ? "video"
                   : "file",
           created_at: a.createdAt || s.createdAt,
@@ -170,9 +171,15 @@ export default function Gallery() {
 
   const all = useMemo(() => {
     const seen = new Set<string>();
+
     return [...items, ...embedded].filter((a) => {
-      if (seen.has(a.url)) return false;
-      seen.add(a.url);
+      const key = [a.entity_type, a.entity_id, a.storage_path || a.url].join(
+        "::",
+      );
+
+      if (seen.has(key)) return false;
+
+      seen.add(key);
       return true;
     });
   }, [items, embedded]);
@@ -270,7 +277,11 @@ export default function Gallery() {
     // would race. stateRef inside FleetContext keeps each step fresh.
     for (let i = 0; i < atts.length; i++) {
       const a = atts[i];
-      const isEmbedded = a.id.includes("-emb-");
+      const isEmbedded =
+        a.id.startsWith("case-emb-") ||
+        a.id.startsWith("co-emb-") ||
+        a.id.startsWith("veh-emb-") ||
+        a.id.startsWith("shop-emb-");
       try {
         await deleteAttachmentEverywhere({
           id: isEmbedded ? undefined : a.id,
@@ -282,8 +293,21 @@ export default function Gallery() {
       }
       setDeleteProgress({ done: i + 1, total: atts.length });
     }
-    const urls = new Set(atts.map((a) => a.url));
-    setItems((prev) => prev.filter((p) => !urls.has(p.url)));
+    const keys = new Set(
+      atts.map((a) =>
+        [a.entity_type, a.entity_id, a.storage_path || a.url].join("::"),
+      ),
+    );
+
+    setItems((prev) =>
+      prev.filter((p) => {
+        const key = [p.entity_type, p.entity_id, p.storage_path || p.url].join(
+          "::",
+        );
+
+        return !keys.has(key);
+      }),
+    );
     setSelected(new Set());
     setDeleting(false);
     setDeleteProgress({ done: 0, total: 0 });
@@ -349,8 +373,15 @@ export default function Gallery() {
           {deleting && deleteProgress.total > 0 && (
             <div className="space-y-1.5 px-1 pb-1">
               <div className="flex items-center justify-between text-[11px] text-muted-foreground">
-                <span>Deleting {deleteProgress.done}/{deleteProgress.total}…</span>
-                <span>{Math.round((deleteProgress.done / deleteProgress.total) * 100)}%</span>
+                <span>
+                  Deleting {deleteProgress.done}/{deleteProgress.total}…
+                </span>
+                <span>
+                  {Math.round(
+                    (deleteProgress.done / deleteProgress.total) * 100,
+                  )}
+                  %
+                </span>
               </div>
               <Progress
                 value={(deleteProgress.done / deleteProgress.total) * 100}
@@ -372,7 +403,9 @@ export default function Gallery() {
             >
               <div className="flex items-center gap-2">
                 {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
-                {deleting ? `Deleting ${deleteProgress.done}/${deleteProgress.total}…` : `Delete ${selected.size}`}
+                {deleting
+                  ? `Deleting ${deleteProgress.done}/${deleteProgress.total}…`
+                  : `Delete ${selected.size}`}
               </div>
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -393,7 +426,9 @@ export default function Gallery() {
                 variant="outline"
                 size="sm"
                 disabled={deleting}
-                onClick={selected.size === all.length ? deselectAll : selectAllGlobal}
+                onClick={
+                  selected.size === all.length ? deselectAll : selectAllGlobal
+                }
                 title={`Select all ${all.length} files across the app`}
               >
                 <CheckSquare className="h-3.5 w-3.5 mr-1" />
@@ -423,7 +458,12 @@ export default function Gallery() {
                   </>
                 )}
               </Button>
-              <Button variant="ghost" size="sm" onClick={exitSelectMode} disabled={deleting}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={exitSelectMode}
+                disabled={deleting}
+              >
                 <X className="h-3.5 w-3.5 mr-1" /> Cancel
               </Button>
             </>

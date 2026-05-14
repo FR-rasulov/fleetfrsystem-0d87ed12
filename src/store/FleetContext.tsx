@@ -1923,11 +1923,19 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         );
         if (orig) {
           dispatch({ type: "DELETE_LOG", payload: orig.id });
-          supabase.from("activity_logs").delete().eq("id", orig.id).then(({ error }) => {
-            if (error) logErr("delete linked-shop log", error);
-          });
+          supabase
+            .from("activity_logs")
+            .delete()
+            .eq("id", orig.id)
+            .then(({ error }) => {
+              if (error) logErr("delete linked-shop log", error);
+            });
         }
-        addLog(cs.caseId, "system", `Linked shop removed: ${cs.shopNameSnapshot}`);
+        addLog(
+          cs.caseId,
+          "system",
+          `Linked shop removed: ${cs.shopNameSnapshot}`,
+        );
       }
     },
     removeServiceStop: async (id: string) => {
@@ -1938,14 +1946,20 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         if (found) {
           owningCaseId = c.id;
           stopName = found.shopName;
-          return { ...c, serviceStops: c.serviceStops.filter((s) => s.id !== id) };
+          return {
+            ...c,
+            serviceStops: c.serviceStops.filter((s) => s.id !== id),
+          };
         }
         return c;
       });
       if (!owningCaseId) return;
       const owning = nextCases.find((c) => c.id === owningCaseId)!;
       dispatch({ type: "UPDATE_CASE", payload: owning });
-      const { error } = await supabase.from("service_stops").delete().eq("id", id);
+      const { error } = await supabase
+        .from("service_stops")
+        .delete()
+        .eq("id", id);
       if (error) logErr("delete service stop", error);
       // Remove the original "Service stop added" activity bubble (matched by refId)
       const orig = state.activityLog.find(
@@ -1953,68 +1967,235 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       );
       if (orig) {
         dispatch({ type: "DELETE_LOG", payload: orig.id });
-        supabase.from("activity_logs").delete().eq("id", orig.id).then(({ error: e }) => {
-          if (e) logErr("delete service-stop log", e);
-        });
+        supabase
+          .from("activity_logs")
+          .delete()
+          .eq("id", orig.id)
+          .then(({ error: e }) => {
+            if (e) logErr("delete service-stop log", e);
+          });
       }
       addLog(owningCaseId, "system", `Service stop deleted: ${stopName}`);
     },
     deleteAttachmentEverywhere: async ({ id, url, storagePath }) => {
-      // 1. Remove from attachments table (by id or url)
+      const normalize = (u?: string | null) => {
+        if (!u) return "";
+        try {
+          return decodeURIComponent(u.split("?")[0]).trim();
+        } catch {
+          return u.split("?")[0].trim();
+        }
+      };
+
+      const normalizedUrl = normalize(url);
+
+      const matches = (a: any) => {
+        if (!a) return false;
+
+        const aUrl = normalize(a.url);
+        const aStorage = a.storagePath || a.storage_path;
+
+        return (
+          (id && a.id === id) ||
+          (storagePath && aStorage && aStorage === storagePath) ||
+          (normalizedUrl && aUrl && aUrl === normalizedUrl)
+        );
+      };
+
       try {
-        if (id) await supabase.from("attachments").delete().eq("id", id);
-        else if (url)
-          await supabase.from("attachments").delete().eq("url", url);
+        // Delete DB rows
+        if (id) {
+          const { error } = await supabase
+            .from("attachments")
+            .delete()
+            .eq("id", id);
+
+          if (error) {
+            console.error(
+              "[deleteAttachmentEverywhere] DB delete by id failed",
+              error,
+            );
+          }
+        } else if (storagePath) {
+          const { error } = await supabase
+            .from("attachments")
+            .delete()
+            .eq("storage_path", storagePath);
+
+          if (error) {
+            console.error(
+              "[deleteAttachmentEverywhere] DB delete by storage_path failed",
+              error,
+            );
+          }
+        } else if (url) {
+          const { error } = await supabase
+            .from("attachments")
+            .delete()
+            .eq("url", url);
+
+          if (error) {
+            console.error(
+              "[deleteAttachmentEverywhere] DB delete by url failed",
+              error,
+            );
+          }
+        }
       } catch (e) {
-        logErr("delete attachment row", e);
+        console.error(
+          "[deleteAttachmentEverywhere] attachment row delete crashed",
+          e,
+        );
       }
-      // 2. Remove storage object
+
+      // Delete storage object
       if (storagePath) {
         try {
           await deleteFile(storagePath);
-        } catch {
-          /* ignore */
+        } catch (e) {
+          console.error(
+            "[deleteAttachmentEverywhere] storage delete failed",
+            e,
+          );
         }
       }
-      // 3. Strip from cases/companies/vehicles JSON arrays
-      const matches = (a: any) => (id && a.id === id) || (url && a.url === url);
+
+      // CASES
       for (const c of stateRef.current.cases) {
-        if ((c.attachments || []).some(matches)) {
-          const next = {
-            ...c,
-            attachments: c.attachments.filter((a) => !matches(a)),
-          };
-          dispatch({ type: "UPDATE_CASE", payload: next });
-          await supabase
-            .from("cases")
-            .update({ attachments: next.attachments })
-            .eq("id", c.id);
+        try {
+          if ((c.attachments || []).some(matches)) {
+            const next = {
+              ...c,
+              attachments: (c.attachments || []).filter((a) => !matches(a)),
+            };
+
+            dispatch({ type: "UPDATE_CASE", payload: next });
+
+            const { error } = await supabase
+              .from("cases")
+              .update({ attachments: next.attachments })
+              .eq("id", c.id);
+
+            if (error) {
+              console.error(
+                "[deleteAttachmentEverywhere] case cleanup failed",
+                c.id,
+                error,
+              );
+            }
+          }
+        } catch (e) {
+          console.error(
+            "[deleteAttachmentEverywhere] case loop crash",
+            c.id,
+            e,
+          );
         }
       }
+
+      // COMPANIES
       for (const co of stateRef.current.companies) {
-        if ((co.attachments || []).some(matches)) {
-          const next = {
-            ...co,
-            attachments: (co.attachments || []).filter((a) => !matches(a)),
-          };
-          dispatch({ type: "UPDATE_COMPANY", payload: next });
-          await supabase
-            .from("companies")
-            .update({ attachments: next.attachments })
-            .eq("id", co.id);
+        try {
+          if ((co.attachments || []).some(matches)) {
+            const next = {
+              ...co,
+              attachments: (co.attachments || []).filter((a) => !matches(a)),
+            };
+
+            dispatch({ type: "UPDATE_COMPANY", payload: next });
+
+            const { error } = await supabase
+              .from("companies")
+              .update({ attachments: next.attachments })
+              .eq("id", co.id);
+
+            if (error) {
+              console.error(
+                "[deleteAttachmentEverywhere] company cleanup failed",
+                co.id,
+                error,
+              );
+            }
+          }
+        } catch (e) {
+          console.error(
+            "[deleteAttachmentEverywhere] company loop crash",
+            co.id,
+            e,
+          );
         }
       }
+
+      // VEHICLES
       for (const v of stateRef.current.vehicles) {
-        if ((v.attachments || []).some(matches)) {
-          const next = {
-            ...v,
-            attachments: (v.attachments || []).filter((a) => !matches(a)),
-          };
-          dispatch({ type: "UPDATE_VEHICLE", payload: next });
-          await supabase
-            .from("vehicles")
-            .update({ attachments: next.attachments })
-            .eq("id", v.id);
+        try {
+          if ((v.attachments || []).some(matches)) {
+            const next = {
+              ...v,
+              attachments: (v.attachments || []).filter((a) => !matches(a)),
+            };
+
+            dispatch({ type: "UPDATE_VEHICLE", payload: next });
+
+            const { error } = await supabase
+              .from("vehicles")
+              .update({ attachments: next.attachments })
+              .eq("id", v.id);
+
+            if (error) {
+              console.error(
+                "[deleteAttachmentEverywhere] vehicle cleanup failed",
+                v.id,
+                error,
+              );
+            }
+          }
+        } catch (e) {
+          console.error(
+            "[deleteAttachmentEverywhere] vehicle loop crash",
+            v.id,
+            e,
+          );
+        }
+      }
+
+      // SHOPS
+      for (const shop of stateRef.current.shops) {
+        try {
+          if ((shop.attachments || []).some(matches)) {
+            const next = {
+              ...shop,
+              attachments: (shop.attachments || []).filter((a) => !matches(a)),
+            };
+
+            dispatch({
+              type: "LOAD_STATE",
+              payload: {
+                shops: stateRef.current.shops.map((s) =>
+                  s.id === shop.id ? next : s,
+                ),
+              },
+            });
+
+            const { error: shopError } = await supabase
+              .from("shops")
+              .update({ attachments: next.attachments })
+              .eq("id", shop.id);
+
+            if (shopError) {
+              console.error(
+                "[deleteAttachmentEverywhere] shop cleanup failed",
+                shop.id,
+                shopError,
+              );
+            }
+          }
+        } catch (e) {
+          console.error(
+            "[deleteAttachmentEverywhere] shop loop crash",
+            shop.id,
+            e,
+          );
         }
       }
     },

@@ -283,10 +283,13 @@ export const SHOP_STATUSES: ShopStatus[] = ['Active', 'Preferred', 'Blocked'];
 export interface ShopAttachment {
   id: string;
   name: string;
-  url?: string;
+  url: string;
+  storagePath?: string;
+  type: 'image' | 'video' | 'file';
+  mimeType?: string;
   size?: number;
-  type?: string;
-  file?: File;
+  createdAt: string;
+  status?: 'uploading' | 'done' | 'error';
 }
 
 export interface Shop {
