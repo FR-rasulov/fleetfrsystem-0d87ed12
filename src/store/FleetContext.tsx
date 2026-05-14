@@ -853,6 +853,10 @@ async function maybeMigrateLegacyConfig(): Promise<void> {
 export function FleetProvider({ children }: { children: React.ReactNode }) {
   const [state, dispatch] = useReducer(reducer, initialState);
   const [loading, setLoading] = React.useState(true);
+  // Always-fresh state ref — used by async loops (e.g. multi-delete) so awaits
+  // don't operate on a stale snapshot and overwrite each other's removals.
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   const fetchAll = useCallback(async () => {
     const [
