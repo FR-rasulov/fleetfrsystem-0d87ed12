@@ -1978,7 +1978,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       }
       // 3. Strip from cases/companies/vehicles JSON arrays
       const matches = (a: any) => (id && a.id === id) || (url && a.url === url);
-      for (const c of state.cases) {
+      for (const c of stateRef.current.cases) {
         if ((c.attachments || []).some(matches)) {
           const next = {
             ...c,
@@ -1991,7 +1991,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
             .eq("id", c.id);
         }
       }
-      for (const co of state.companies) {
+      for (const co of stateRef.current.companies) {
         if ((co.attachments || []).some(matches)) {
           const next = {
             ...co,
@@ -2004,7 +2004,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
             .eq("id", co.id);
         }
       }
-      for (const v of state.vehicles) {
+      for (const v of stateRef.current.vehicles) {
         if ((v.attachments || []).some(matches)) {
           const next = {
             ...v,
