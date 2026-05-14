@@ -82,8 +82,10 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
   });
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
+    // Snapshot FileList → Array BEFORE clearing input value (clearing empties the live FileList).
+    const files = e.target.files ? Array.from(e.target.files) : [];
     if (fileRef.current) fileRef.current.value = '';
+    if (!files.length) return;
     await runUpload(files);
     setAttCaption('');
   };
