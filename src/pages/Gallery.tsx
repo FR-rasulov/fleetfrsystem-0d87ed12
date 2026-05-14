@@ -390,6 +390,18 @@ export default function Gallery() {
           {selectMode ? (
             <>
               <Button
+                variant="outline"
+                size="sm"
+                disabled={deleting}
+                onClick={selected.size === all.length ? deselectAll : selectAllGlobal}
+                title={`Select all ${all.length} files across the app`}
+              >
+                <CheckSquare className="h-3.5 w-3.5 mr-1" />
+                {selected.size === all.length && all.length > 0
+                  ? "Deselect all"
+                  : `Select all (${all.length})`}
+              </Button>
+              <Button
                 variant="destructive"
                 size="sm"
                 disabled={selected.size === 0 || deleting}
@@ -402,7 +414,7 @@ export default function Gallery() {
                 {deleting ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" />
-                    Deleting...
+                    Deleting {deleteProgress.done}/{deleteProgress.total}…
                   </>
                 ) : (
                   <>
@@ -411,7 +423,7 @@ export default function Gallery() {
                   </>
                 )}
               </Button>
-              <Button variant="ghost" size="sm" onClick={exitSelectMode}>
+              <Button variant="ghost" size="sm" onClick={exitSelectMode} disabled={deleting}>
                 <X className="h-3.5 w-3.5 mr-1" /> Cancel
               </Button>
             </>
