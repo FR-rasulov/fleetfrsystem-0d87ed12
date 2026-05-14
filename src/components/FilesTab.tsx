@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Plus, Truck, Container } from 'lucide-react';
 import { useFleet } from '@/store/FleetContext';
 import { FileTile } from './FileTile';
