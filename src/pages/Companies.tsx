@@ -234,6 +234,18 @@ function VehicleRow({
               <Wrench className="h-2.5 w-2.5 inline" />
             </span>
           )}
+          {(() => {
+            const c = computeComplianceStatus(v);
+            const ct = complianceTone(c.kind);
+            return (
+              <span
+                className={`text-[9px] px-1 py-0.5 rounded border ${ct.cls}`}
+                title={c.active ? `Compliance: ${c.label} (expires ${new Date(c.active.expirationDate).toLocaleDateString()})` : 'No inspection on file'}
+              >
+                <ShieldCheck className="h-2.5 w-2.5 inline" />
+              </span>
+            );
+          })()}
         </div>
 
         {/* DRIVER */}
