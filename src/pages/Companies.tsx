@@ -440,7 +440,7 @@ function VehicleRow({
 
       {expanded && (
         <div className="border-b border-border bg-muted/10 p-4">
-          <MaintenancePanel vehicle={v} onUpdate={onUpdate} />
+          <VehicleAccordionTabs vehicle={v} onUpdate={onUpdate} />
         </div>
       )}
     </>
