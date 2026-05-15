@@ -104,6 +104,19 @@ export interface VehicleAttachment {
   description?: string;
   createdAt: string;
   status?: 'uploading' | 'done' | 'error';
+  /** Optional category to group within the vehicle Files area. */
+  category?: 'compliance' | 'maintenance' | 'general';
+}
+
+export interface ComplianceInspection {
+  id: string;
+  performedDate: string;   // ISO
+  expirationDate: string;  // ISO (defaults to performedDate + 1 year)
+  notes?: string;
+  /** IDs into vehicle.attachments — keeps compliance files in one shared store. */
+  attachmentIds: string[];
+  archived?: boolean;
+  createdAt: string;
 }
 
 export interface Vehicle {
