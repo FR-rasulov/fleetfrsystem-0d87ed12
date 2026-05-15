@@ -145,6 +145,8 @@ export interface Vehicle {
   lastOilChangeMileage?: number;
   currentMileageDate?: string;      // ISO date when currentMileage was recorded
   lastOilChangeDate?: string;       // ISO date of last oil change
+  /** DOT / annual compliance inspection history (one active, rest archived). */
+  complianceInspections?: ComplianceInspection[];
 }
 
 export interface WorkflowStatus {
