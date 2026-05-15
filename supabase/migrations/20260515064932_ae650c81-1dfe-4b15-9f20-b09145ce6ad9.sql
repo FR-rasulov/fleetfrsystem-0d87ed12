@@ -1,0 +1,1 @@
+ALTER TABLE public.vehicles ADD COLUMN IF NOT EXISTS compliance_inspections JSONB NOT NULL DEFAULT '[]'::jsonb;
