@@ -15,7 +15,7 @@ import { MaintenancePanel, computeMaintenance, remainingTone } from '@/component
 import { VehicleFilesGroup } from '@/components/VehicleFilesGroup';
 import { usePremiumUploads } from '@/hooks/usePremiumUploads';
 import { UploadingRows } from '@/components/uploads/UploadingRows';
-import { useConfirm } from '@/components/ui/confirm-dialog';
+
 import { supabase } from '@/integrations/supabase/client';
 import {
   computeComplianceStatus, complianceTone, defaultExpirationFor, getActiveInspection,
