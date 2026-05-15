@@ -26,10 +26,12 @@ import { FilesTab } from "@/components/FilesTab";
 import { WeeklyInspections } from "@/components/WeeklyInspections";
 import { VehicleSummaryFooter } from "@/components/VehicleSummaryFooter";
 import {
-  MaintenancePanel,
   computeMaintenance,
   remainingTone,
 } from "@/components/MaintenancePanel";
+import { VehicleAccordionTabs } from "@/components/vehicle/VehicleAccordionTabs";
+import { computeComplianceStatus, complianceTone } from "@/lib/compliance";
+import { ShieldCheck } from "lucide-react";
 import { PullToRefresh } from "@/components/PullToRefresh";
 import { useDebounce } from "@/hooks/useDebounce";
 import {
