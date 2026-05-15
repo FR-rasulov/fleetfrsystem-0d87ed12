@@ -480,6 +480,7 @@ const vehicleFromRow = (r: any): Vehicle => ({
   lastOilChangeMileage: r.last_oil_change_mileage ?? undefined,
   currentMileageDate: r.current_mileage_date || undefined,
   lastOilChangeDate: r.last_oil_change_date || undefined,
+  complianceInspections: r.compliance_inspections || [],
 });
 const vehicleToRow = (v: Partial<Vehicle>) => ({
   ...(v.id ? { id: v.id } : {}),
@@ -506,6 +507,7 @@ const vehicleToRow = (v: Partial<Vehicle>) => ({
   last_oil_change_mileage: v.lastOilChangeMileage ?? null,
   current_mileage_date: v.currentMileageDate || null,
   last_oil_change_date: v.lastOilChangeDate || null,
+  compliance_inspections: v.complianceInspections || [],
 });
 
 const caseFromRow = (r: any, stops: ServiceStop[] = []): Case => ({

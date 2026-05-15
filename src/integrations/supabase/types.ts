@@ -557,6 +557,7 @@ export type Database = {
           assigned_driver: string | null
           attachments: Json
           company_id: string
+          compliance_inspections: Json
           created_at: string
           current_mileage: number | null
           current_mileage_date: string | null
@@ -584,6 +585,7 @@ export type Database = {
           assigned_driver?: string | null
           attachments?: Json
           company_id: string
+          compliance_inspections?: Json
           created_at?: string
           current_mileage?: number | null
           current_mileage_date?: string | null
@@ -611,6 +613,7 @@ export type Database = {
           assigned_driver?: string | null
           attachments?: Json
           company_id?: string
+          compliance_inspections?: Json
           created_at?: string
           current_mileage?: number | null
           current_mileage_date?: string | null
