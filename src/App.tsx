@@ -23,6 +23,7 @@ import Fleet from "@/pages/Fleet";
 import Gallery from "@/pages/Gallery";
 import Companies from "@/pages/Companies";
 import Shops from "@/pages/Shops";
+import MaintenanceCompliance from "@/pages/MaintenanceCompliance";
 import Reports from "@/pages/Reports";
 import SettingsPage from "@/pages/SettingsPage";
 import ControlPanel from "@/pages/ControlPanel";
