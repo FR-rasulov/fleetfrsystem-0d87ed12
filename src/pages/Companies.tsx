@@ -486,11 +486,28 @@ export default function Companies() {
     await new Promise((r) => setTimeout(r, 350));
   };
 
-  // Sync ?company=ID with selection
+  // Sync ?company=ID with selection (and ?tab=trucks|trailers + ?vehicle=ID for deep links)
+  const focusVehicleId = searchParams.get("vehicle");
   useEffect(() => {
     const cid = searchParams.get("company");
     if (cid && cid !== selectedCompanyId) setSelectedCompanyId(cid);
+    const t = searchParams.get("tab") as TabKey | null;
+    if (t && ["overview", "trucks", "trailers", "files", "cases", "inspections"].includes(t)) {
+      setActiveTab(t);
+    } else if (searchParams.get("vehicle") && !t) {
+      // default to trucks tab on deep link; will be overridden by trailer match below via row defaultExpanded
+      setActiveTab("trucks");
+    }
   }, [searchParams]);
+
+  // Auto-pick correct tab when a vehicle deep-link points to a trailer
+  useEffect(() => {
+    if (!focusVehicleId) return;
+    const v = state.vehicles.find((x) => x.id === focusVehicleId);
+    if (v && v.type === "Trailer" && !searchParams.get("tab")) {
+      setActiveTab("trailers");
+    }
+  }, [focusVehicleId, state.vehicles]);
 
   const filtered = state.companies.filter((c) =>
     c.name.toLowerCase().includes(search.toLowerCase()),
