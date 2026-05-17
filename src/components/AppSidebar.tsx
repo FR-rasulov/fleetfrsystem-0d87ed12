@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FolderOpen, Building2, Settings, Sun, Moon, Truck, BarChart3, Gauge, Container, Image as ImageIcon, Wrench } from 'lucide-react';
+import { LayoutDashboard, FolderOpen, Building2, Settings, Sun, Moon, Truck, BarChart3, Gauge, Container, Image as ImageIcon, Wrench, ShieldCheck } from 'lucide-react';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/utils';
 
@@ -8,6 +8,7 @@ const navItems = [
   { to: '/cases', icon: FolderOpen, label: 'Cases' },
   { to: '/fleet', icon: Container, label: 'Fleet' },
   { to: '/companies', icon: Building2, label: 'Companies' },
+  { to: '/maintenance-compliance', icon: ShieldCheck, label: 'Maintenance & Compliance' },
   { to: '/shops', icon: Wrench, label: 'Shops' },
   { to: '/gallery', icon: ImageIcon, label: 'Gallery' },
   { to: '/reports', icon: BarChart3, label: 'Reports' },
