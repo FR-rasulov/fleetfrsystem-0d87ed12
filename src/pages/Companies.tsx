@@ -178,6 +178,7 @@ function VehicleRow({
   statusOptions,
   leaseProviders,
   onUpdate,
+  defaultExpanded,
 }: {
   v: Vehicle;
   onEdit: () => void;
@@ -186,6 +187,7 @@ function VehicleRow({
   statusOptions: string[];
   leaseProviders: string[];
   onUpdate: (patch: Partial<Vehicle>) => void;
+  defaultExpanded?: boolean;
 }) {
   const driverDisplay =
     v.type === "Trailer"
@@ -194,7 +196,7 @@ function VehicleRow({
         : "—"
       : v.assignedDriver || "—";
   const [notesOpen, setNotesOpen] = useState(false);
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(!!defaultExpanded);
 
   // Maintenance health pill (compact, only when enabled)
   const m = v.maintenanceEnabled ? computeMaintenance(v) : null;
@@ -220,32 +222,36 @@ function VehicleRow({
           </button>
         </div>
 
-        {/* UNIT */}
+        {/* UNIT — number on top, badges stacked below to prevent overlap */}
         <div
-          className={`${CELL} font-mono text-sm font-semibold text-foreground truncate flex items-center gap-1.5`}
+          className={`${CELL} font-mono text-sm font-semibold text-foreground truncate`}
           title={v.unitNumber}
         >
-          <span>{v.unitNumber}</span>
-          {tone && (
-            <span
-              className={`text-[9px] px-1 py-0.5 rounded border ${tone.cls}`}
-              title={`${tone.label} — ${m!.remaining.toLocaleString()} mi remaining`}
-            >
-              <Wrench className="h-2.5 w-2.5 inline" />
-            </span>
-          )}
-          {(() => {
-            const c = computeComplianceStatus(v);
-            const ct = complianceTone(c.kind);
-            return (
-              <span
-                className={`text-[9px] px-1 py-0.5 rounded border ${ct.cls}`}
-                title={c.active ? `Compliance: ${c.label} (expires ${new Date(c.active.expirationDate).toLocaleDateString()})` : 'No inspection on file'}
-              >
-                <ShieldCheck className="h-2.5 w-2.5 inline" />
-              </span>
-            );
-          })()}
+          <div className="flex flex-col gap-1 min-w-0">
+            <span className="truncate">{v.unitNumber}</span>
+            <div className="flex items-center gap-1 flex-wrap">
+              {tone && (
+                <span
+                  className={`text-[9px] px-1 py-0.5 rounded border ${tone.cls}`}
+                  title={`${tone.label} — ${m!.remaining.toLocaleString()} mi remaining`}
+                >
+                  <Wrench className="h-2.5 w-2.5 inline" />
+                </span>
+              )}
+              {(() => {
+                const c = computeComplianceStatus(v);
+                const ct = complianceTone(c.kind);
+                return (
+                  <span
+                    className={`text-[9px] px-1 py-0.5 rounded border ${ct.cls}`}
+                    title={c.active ? `Compliance: ${c.label} (expires ${new Date(c.active.expirationDate).toLocaleDateString()})` : 'No inspection on file'}
+                  >
+                    <ShieldCheck className="h-2.5 w-2.5 inline" />
+                  </span>
+                );
+              })()}
+            </div>
+          </div>
         </div>
 
         {/* DRIVER */}
