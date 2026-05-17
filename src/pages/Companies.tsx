@@ -929,6 +929,7 @@ export default function Companies() {
                           setShowVehicle({ companyId: selectedCompany.id });
                         }}
                         onDelete={() => deleteVehicle(v.id)}
+                        defaultExpanded={focusVehicleId === v.id}
                       />
                     ))}
                     <VehicleSummaryFooter
