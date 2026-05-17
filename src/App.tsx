@@ -80,6 +80,7 @@ function AppContent() {
                 <Route path="/gallery" element={<Gallery />} />
                 <Route path="/companies" element={<Companies />} />
                 <Route path="/shops" element={<Shops />} />
+                <Route path="/maintenance-compliance" element={<MaintenanceCompliance />} />
                 <Route path="/reports" element={<Reports />} />
                 <Route path="/control-panel" element={<ControlPanel />} />
                 <Route path="/settings" element={<SettingsPage />} />
