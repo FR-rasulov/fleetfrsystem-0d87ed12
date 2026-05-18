@@ -537,6 +537,7 @@ export default function MaintenanceCompliance() {
                 <VehicleAccordionTabs
                   key={`${panelVehicle.id}-${panelTab}`}
                   vehicle={panelVehicle}
+                  defaultTab={panelTab}
                   onUpdate={(patch) => updateVehicle({ ...panelVehicle, ...patch })}
                   onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
                 />
