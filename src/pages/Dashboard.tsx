@@ -1,10 +1,11 @@
 import { useFleet } from '@/store/FleetContext';
-import { FolderOpen, Building2, Truck, AlertCircle, BarChart3, Wrench, Briefcase, ChevronRight, Flame, DollarSign } from 'lucide-react';
+import { FolderOpen, Building2, Truck, AlertCircle, BarChart3, Wrench, Briefcase, ChevronRight, Flame, DollarSign, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { StatusBadge } from '@/components/StatusBadge';
 import { format, subDays } from 'date-fns';
 import { useMemo } from 'react';
 import { computeMaintenance, remainingTone } from '@/components/MaintenancePanel';
+import { computeComplianceStatus } from '@/lib/compliance';
 import { PullToRefresh } from '@/components/PullToRefresh';
 
 export default function Dashboard() {
@@ -72,6 +73,25 @@ export default function Dashboard() {
       .sort((a, b) => a.m.remaining - b.m.remaining)
       .slice(0, 5);
   }, [state.vehicles, state.companies]);
+
+  // Compliance + PM operational alerts (deep-link into Maintenance & Compliance)
+  const opsAlerts = useMemo(() => {
+    const out = { complianceExpired: 0, complianceCritical: 0, complianceDueSoon: 0, pmOverdue: 0, pmCritical: 0 };
+    state.vehicles.forEach((v) => {
+      const c = computeComplianceStatus(v);
+      if (c.kind === 'expired') out.complianceExpired++;
+      else if (c.kind === 'critical') out.complianceCritical++;
+      else if (c.kind === 'warning') out.complianceDueSoon++;
+      if (v.maintenanceEnabled) {
+        const m = computeMaintenance(v);
+        if (m) {
+          if (m.remaining < 0) out.pmOverdue++;
+          else if (m.remaining <= 1000) out.pmCritical++;
+        }
+      }
+    });
+    return out;
+  }, [state.vehicles]);
 
   // Analytics — last 30 days, completed cases only
   const analytics = useMemo(() => {
@@ -159,6 +179,38 @@ export default function Dashboard() {
           ) : (
             <p className="text-sm text-muted-foreground">No payment data yet</p>
           )}
+        </div>
+      </div>
+
+
+      {/* Compliance & PM operational alerts (deep-link) */}
+      <div className="surface-1 rounded-lg border border-border mb-6">
+        <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="h-4 w-4 text-primary" />
+            <h2 className="text-sm font-semibold">Compliance &amp; PM Alerts</h2>
+          </div>
+          <button onClick={() => navigate('/maintenance-compliance')} className="text-[11px] text-primary hover:underline">
+            Open workspace
+          </button>
+        </div>
+        <div className="grid grid-cols-2 md:grid-cols-5 divide-x divide-border border-b border-border">
+          {[
+            { label: 'Compliance Expired', count: opsAlerts.complianceExpired, to: '/maintenance-compliance?compliance=expired', cls: 'text-rose-500' },
+            { label: 'Compliance Critical', count: opsAlerts.complianceCritical, to: '/maintenance-compliance?compliance=critical', cls: 'text-orange-500' },
+            { label: 'Compliance Due Soon', count: opsAlerts.complianceDueSoon, to: '/maintenance-compliance?compliance=warning', cls: 'text-amber-500' },
+            { label: 'PM Overdue', count: opsAlerts.pmOverdue, to: '/maintenance-compliance?pm=overdue', cls: 'text-rose-500' },
+            { label: 'PM Critical', count: opsAlerts.pmCritical, to: '/maintenance-compliance?pm=critical', cls: 'text-orange-500' },
+          ].map((a) => (
+            <button
+              key={a.label}
+              onClick={() => navigate(a.to)}
+              className="px-4 py-3 text-left hover:bg-accent/30 transition-colors"
+            >
+              <div className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">{a.label}</div>
+              <div className={`text-xl font-semibold tabular-nums mt-0.5 ${a.cls}`}>{a.count}</div>
+            </button>
+          ))}
         </div>
       </div>
 
