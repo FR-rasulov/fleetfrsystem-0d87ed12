@@ -1,10 +1,11 @@
 import { useFleet } from '@/store/FleetContext';
-import { FolderOpen, Building2, Truck, AlertCircle, BarChart3, Wrench, Briefcase, ChevronRight, Flame, DollarSign } from 'lucide-react';
+import { FolderOpen, Building2, Truck, AlertCircle, BarChart3, Wrench, Briefcase, ChevronRight, Flame, DollarSign, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { StatusBadge } from '@/components/StatusBadge';
 import { format, subDays } from 'date-fns';
 import { useMemo } from 'react';
 import { computeMaintenance, remainingTone } from '@/components/MaintenancePanel';
+import { computeComplianceStatus } from '@/lib/compliance';
 import { PullToRefresh } from '@/components/PullToRefresh';
 
 export default function Dashboard() {
