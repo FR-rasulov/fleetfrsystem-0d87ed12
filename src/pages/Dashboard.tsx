@@ -74,6 +74,25 @@ export default function Dashboard() {
       .slice(0, 5);
   }, [state.vehicles, state.companies]);
 
+  // Compliance + PM operational alerts (deep-link into Maintenance & Compliance)
+  const opsAlerts = useMemo(() => {
+    const out = { complianceExpired: 0, complianceCritical: 0, complianceDueSoon: 0, pmOverdue: 0, pmCritical: 0 };
+    state.vehicles.forEach((v) => {
+      const c = computeComplianceStatus(v);
+      if (c.kind === 'expired') out.complianceExpired++;
+      else if (c.kind === 'critical') out.complianceCritical++;
+      else if (c.kind === 'warning') out.complianceDueSoon++;
+      if (v.maintenanceEnabled) {
+        const m = computeMaintenance(v);
+        if (m) {
+          if (m.remaining < 0) out.pmOverdue++;
+          else if (m.remaining <= 1000) out.pmCritical++;
+        }
+      }
+    });
+    return out;
+  }, [state.vehicles]);
+
   // Analytics — last 30 days, completed cases only
   const analytics = useMemo(() => {
     const finalIds = new Set(state.statuses.filter(s => s.isFinal).map(s => s.id));
