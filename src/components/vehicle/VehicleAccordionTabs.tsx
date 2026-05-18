@@ -26,12 +26,13 @@ interface Props {
   vehicle: Vehicle;
   onUpdate: (patch: Partial<Vehicle>) => void;
   onOpenLightbox?: (url: string, type: 'image' | 'video', name?: string) => void;
+  defaultTab?: TabKey;
 }
 
-type TabKey = 'overview' | 'maintenance' | 'compliance' | 'files' | 'history';
+export type TabKey = 'overview' | 'maintenance' | 'compliance' | 'files' | 'history';
 
-export function VehicleAccordionTabs({ vehicle, onUpdate, onOpenLightbox }: Props) {
-  const [tab, setTab] = useState<TabKey>('overview');
+export function VehicleAccordionTabs({ vehicle, onUpdate, onOpenLightbox, defaultTab = 'overview' }: Props) {
+  const [tab, setTab] = useState<TabKey>(defaultTab);
   const openLb = onOpenLightbox || ((url) => window.open(url, '_blank'));
 
   return (
