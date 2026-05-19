@@ -35,37 +35,50 @@ import { AuthGate } from "@/components/auth/AuthGate";
 
 const queryClient = new QueryClient();
 
-function AppContent() {
-  const { loading } = useFleet();
+function ProtectedApp() {
+  const { loading: fleetLoading } = useFleet();
+  const { loading: authLoading } = useAuth();
 
   const [showLoader, setShowLoader] = useState(() => {
     return !sessionStorage.getItem("app_loaded_once");
   });
 
   useEffect(() => {
-    if (!loading) {
+    if (!fleetLoading && !authLoading) {
       sessionStorage.setItem("app_loaded_once", "true");
-
-      const t = setTimeout(() => {
-        setShowLoader(false);
-      }, 120);
-
+      const t = setTimeout(() => setShowLoader(false), 120);
       return () => clearTimeout(t);
     }
-  }, [loading]);
+  }, [fleetLoading, authLoading]);
 
-  if (loading && showLoader) {
-    return <AppLoader />;
-  }
+  if ((fleetLoading || authLoading) && showLoader) return <AppLoader />;
 
+  return (
+    <AppLayout>
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/cases" element={<Cases />} />
+        <Route path="/cases/:id" element={<CaseDetail />} />
+        <Route path="/fleet" element={<Fleet />} />
+        <Route path="/gallery" element={<Gallery />} />
+        <Route path="/companies" element={<Companies />} />
+        <Route path="/shops" element={<Shops />} />
+        <Route path="/maintenance-compliance" element={<MaintenanceCompliance />} />
+        <Route path="/reports" element={<Reports />} />
+        <Route path="/control-panel" element={<ControlPanel />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="*" element={<NotFound />} />
+      </Routes>
+    </AppLayout>
+  );
+}
+
+function AppContent() {
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      transition={{
-        duration: 0.18,
-        ease: "linear",
-      }}
+      transition={{ duration: 0.18, ease: "linear" }}
       className="min-h-screen"
     >
       <TooltipProvider>
@@ -75,22 +88,20 @@ function AppContent() {
           <OfflineOverlay />
 
           <BrowserRouter>
-            <AppLayout>
-              <Routes>
-                <Route path="/" element={<Dashboard />} />
-                <Route path="/cases" element={<Cases />} />
-                <Route path="/cases/:id" element={<CaseDetail />} />
-                <Route path="/fleet" element={<Fleet />} />
-                <Route path="/gallery" element={<Gallery />} />
-                <Route path="/companies" element={<Companies />} />
-                <Route path="/shops" element={<Shops />} />
-                <Route path="/maintenance-compliance" element={<MaintenanceCompliance />} />
-                <Route path="/reports" element={<Reports />} />
-                <Route path="/control-panel" element={<ControlPanel />} />
-                <Route path="/settings" element={<SettingsPage />} />
-                <Route path="*" element={<NotFound />} />
-              </Routes>
-            </AppLayout>
+            <Routes>
+              <Route path="/auth" element={<AuthPage />} />
+              <Route path="/reset-password" element={<ResetPassword />} />
+              <Route
+                path="/*"
+                element={
+                  <AuthGate>
+                    <FleetProvider>
+                      <ProtectedApp />
+                    </FleetProvider>
+                  </AuthGate>
+                }
+              />
+            </Routes>
           </BrowserRouter>
         </ConfirmProvider>
       </TooltipProvider>
@@ -102,12 +113,13 @@ const App = () => {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <FleetProvider>
+        <AuthProvider>
           <AppContent />
-        </FleetProvider>
+        </AuthProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );
 };
 
 export default App;
+
