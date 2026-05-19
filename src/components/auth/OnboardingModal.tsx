@@ -31,7 +31,7 @@ export function OnboardingModal() {
     if (!file) return;
     setBusy(true);
     try {
-      const up = await uploadFile("misc", user.id, file);
+      const up = await uploadFile("profiles", user.id, file);
       setAvatarUrl(up.url);
     } catch (err) {
       toast({ title: "Upload failed", variant: "destructive" });

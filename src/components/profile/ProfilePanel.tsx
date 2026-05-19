@@ -32,7 +32,7 @@ export function ProfilePanel({ open, onOpenChange }: { open: boolean; onOpenChan
     if (!file) return;
     setBusy(true);
     try {
-      const up = await uploadFile("misc", user.id, file);
+      const up = await uploadFile("profiles", user.id, file);
       setAvatarUrl(up.url);
     } catch {
       toast({ title: "Upload failed", variant: "destructive" });
