@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { v4 as uuid } from "uuid";
 import { uploadFile, type StorageScope, type UploadedFile } from "@/lib/storage";
 import { toast } from "@/hooks/use-toast";
+import { logActivity } from "@/lib/activity";
 
 export interface PendingUpload {
   id: string;
@@ -18,6 +19,8 @@ interface Options {
   scope: StorageScope;
   ownerId: string | (() => string);
   onUploaded: (file: PremiumUploadResult) => void;
+  /** Entity type for audit attribution (e.g. 'vehicle', 'shop', 'company'). Falls back to scope. */
+  entityType?: string;
 }
 
 /**
@@ -27,7 +30,7 @@ interface Options {
  * - Toast on failure
  * Reused everywhere (Shops, Cases, Companies, Vehicles, Inspections, Files).
  */
-export function usePremiumUploads({ scope, ownerId, onUploaded }: Options) {
+export function usePremiumUploads({ scope, ownerId, onUploaded, entityType }: Options) {
   const [pendingUploads, setPendingUploads] = useState<PendingUpload[]>([]);
   const intervalsRef = useRef<Record<string, ReturnType<typeof setInterval>>>({});
 
@@ -71,6 +74,12 @@ export function usePremiumUploads({ scope, ownerId, onUploaded }: Options) {
             prev.map((x) => (x.id === pid ? { ...x, progress: 100 } : x)),
           );
           onUploaded({ ...u, size: file.size });
+          logActivity({
+            action: "file.uploaded",
+            entityType: entityType ?? scope,
+            entityId: id,
+            metadata: { fileName: file.name, size: file.size, mimeType: file.type, url: u.url },
+          });
           setTimeout(() => {
             setPendingUploads((prev) => prev.filter((x) => x.id !== pid));
           }, 350);

@@ -9,6 +9,7 @@ import React, {
 import { v4 as uuid } from "uuid";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
 import { deleteFile } from "@/lib/storage";
+import { logActivity } from "@/lib/activity";
 
 // Cast to `any` to relax generated jsonb typing for nested attachment objects.
 // Runtime payload is still JSON-serializable; this only skips compile-time checks.
@@ -1183,6 +1184,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }) => {
           if (error) logErr("insert company", error);
         });
+      logActivity({ action: "company.created", entityType: "company", entityId: company.id, metadata: { name: company.name } });
       return company;
     },
     updateCompany: (company) => {
@@ -1195,6 +1197,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }) => {
           if (error) logErr("update company", error);
         });
+      logActivity({ action: "company.updated", entityType: "company", entityId: company.id, metadata: { name: company.name } });
     },
     deleteCompany: (id) => {
       const company = state.companies.find((c) => c.id === id);
@@ -1214,6 +1217,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           if (error) logErr("delete company", error);
         });
       cleanupStorage(paths);
+      logActivity({ action: "company.deleted", entityType: "company", entityId: id, metadata: { name: company?.name } });
     },
 
     addAgent: (name) => {
@@ -1247,6 +1251,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }) => {
           if (error) logErr("insert vehicle", error);
         });
+      logActivity({ action: "vehicle.created", entityType: "vehicle", entityId: vehicle.id, metadata: { unit: vehicle.unitNumber, type: vehicle.type } });
       return vehicle;
     },
     updateVehicle: (vehicle) => {
@@ -1259,6 +1264,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }) => {
           if (error) logErr("update vehicle", error);
         });
+      logActivity({ action: "vehicle.updated", entityType: "vehicle", entityId: vehicle.id, metadata: { unit: vehicle.unitNumber } });
     },
     deleteVehicle: (id) => {
       const vehicle = state.vehicles.find((v) => v.id === id);
@@ -1276,6 +1282,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           if (error) logErr("delete vehicle", error);
         });
       cleanupStorage(paths);
+      logActivity({ action: "vehicle.deleted", entityType: "vehicle", entityId: id, metadata: { unit: vehicle?.unitNumber } });
     },
 
     addCase: (data) => {
@@ -1297,6 +1304,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           if (error) logErr("insert case", error);
         });
       addLog(c.id, "created", `Case ${c.caseNumber} created`);
+      logActivity({ action: "case.created", entityType: "case", entityId: c.id, metadata: { caseNumber: c.caseNumber } });
       return c;
     },
     updateCase: (c) => {
@@ -1798,6 +1806,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }: any) => {
           if (error) logErr("insert shop", error);
         });
+      logActivity({ action: "shop.created", entityType: "shop", entityId: shop.id, metadata: { name: shop.name } });
       return shop;
     },
     updateShop: (shop) => {
@@ -1828,6 +1837,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }: any) => {
           if (error) logErr("update shop", error);
         });
+      logActivity({ action: "shop.updated", entityType: "shop", entityId: shop.id, metadata: { name: shop.name } });
     },
     deleteShop: async (id: string) => {
       const { error } = await supabase.from("shops").delete().eq("id", id);
@@ -1844,6 +1854,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           caseShops: state.caseShops.filter((cs) => cs.shopId !== id),
         },
       });
+      logActivity({ action: "shop.deleted", entityType: "shop", entityId: id });
     },
     addCaseShop: (caseId, shop) => {
       const cs: CaseShop = {

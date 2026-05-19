@@ -14,8 +14,46 @@ export type Database = {
   }
   public: {
     Tables: {
+      activity_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_snapshot: Json
+          created_at: string
+          entity_id: string
+          entity_type: string
+          id: string
+          metadata: Json
+          read_by: Json
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_snapshot?: Json
+          created_at?: string
+          entity_id: string
+          entity_type: string
+          id?: string
+          metadata?: Json
+          read_by?: Json
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_snapshot?: Json
+          created_at?: string
+          entity_id?: string
+          entity_type?: string
+          id?: string
+          metadata?: Json
+          read_by?: Json
+        }
+        Relationships: []
+      }
       activity_logs: {
         Row: {
+          actor_id: string | null
+          actor_snapshot: Json | null
           attachment_id: string | null
           attachment_ids: Json | null
           caption: string | null
@@ -31,6 +69,8 @@ export type Database = {
           type: string
         }
         Insert: {
+          actor_id?: string | null
+          actor_snapshot?: Json | null
           attachment_id?: string | null
           attachment_ids?: Json | null
           caption?: string | null
@@ -46,6 +86,8 @@ export type Database = {
           type: string
         }
         Update: {
+          actor_id?: string | null
+          actor_snapshot?: Json | null
           attachment_id?: string | null
           attachment_ids?: Json | null
           caption?: string | null
@@ -380,6 +422,42 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      profiles: {
+        Row: {
+          auth_provider: string
+          avatar_storage_path: string | null
+          avatar_url: string | null
+          created_at: string
+          display_name: string
+          email: string
+          id: string
+          onboarded: boolean
+          updated_at: string
+        }
+        Insert: {
+          auth_provider?: string
+          avatar_storage_path?: string | null
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string
+          email: string
+          id: string
+          onboarded?: boolean
+          updated_at?: string
+        }
+        Update: {
+          auth_provider?: string
+          avatar_storage_path?: string | null
+          avatar_url?: string | null
+          created_at?: string
+          display_name?: string
+          email?: string
+          id?: string
+          onboarded?: boolean
+          updated_at?: string
+        }
+        Relationships: []
       }
       resolution_methods: {
         Row: {
