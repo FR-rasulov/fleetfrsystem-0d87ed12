@@ -28,6 +28,10 @@ import Reports from "@/pages/Reports";
 import SettingsPage from "@/pages/SettingsPage";
 import ControlPanel from "@/pages/ControlPanel";
 import NotFound from "@/pages/NotFound";
+import AuthPage from "@/pages/Auth";
+import ResetPassword from "@/pages/ResetPassword";
+import { AuthProvider, useAuth } from "@/hooks/useAuth";
+import { AuthGate } from "@/components/auth/AuthGate";
 
 const queryClient = new QueryClient();
 

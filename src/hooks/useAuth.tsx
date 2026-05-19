@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
+import { setCurrentActor } from "@/lib/activity";
 
 export interface Profile {
   id: string;
@@ -37,7 +38,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .select("*")
       .eq("id", uid)
       .maybeSingle();
-    setProfile((data as Profile) ?? null);
+    const p = (data as Profile) ?? null;
+    setProfile(p);
+    setCurrentActor(uid, p);
   };
 
   useEffect(() => {
@@ -49,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setTimeout(() => { loadProfile(newSession.user.id); }, 0);
       } else {
         setProfile(null);
+        setCurrentActor(null, null);
       }
     });
 
