@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 import AppLoader from "./components/system/AppLoader";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
