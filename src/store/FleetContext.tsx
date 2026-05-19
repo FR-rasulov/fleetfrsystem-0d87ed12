@@ -9,6 +9,7 @@ import React, {
 import { v4 as uuid } from "uuid";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
 import { deleteFile } from "@/lib/storage";
+import { logActivity } from "@/lib/activity";
 
 // Cast to `any` to relax generated jsonb typing for nested attachment objects.
 // Runtime payload is still JSON-serializable; this only skips compile-time checks.
