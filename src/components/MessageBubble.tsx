@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { format } from "date-fns";
+import { formatActivityTimestamp } from "@/lib/utils";
 import {
   Reply,
   Pin,
@@ -209,6 +209,8 @@ export function MessageBubble({
   const canCopyImage =
     firstKind === "image" && firstAtt?.status !== "uploading";
 
+  const actorName = log.actorSnapshot?.displayName;
+
   return (
     <MessageMenu
       onReply={() => onReply(log.id)}
@@ -243,7 +245,7 @@ export function MessageBubble({
       canDelete
     >
       <div
-        className="flex justify-end px-2 py-1 w-full cursor-pointer"
+        className="flex flex-col items-end px-2 py-1 w-full cursor-pointer"
         onDoubleClick={(e) => {
           // Don't hijack dbl-click on the editable caption (used to enter edit mode)
           const target = e.target as HTMLElement;
@@ -260,6 +262,11 @@ export function MessageBubble({
           }
         }}
       >
+        {actorName && (
+          <span className="text-[11px] font-medium text-muted-foreground/80 mb-0.5 px-1">
+            {actorName}
+          </span>
+        )}
         <div
           id={`msg-${log.id}`}
           className={`
@@ -477,7 +484,7 @@ export function MessageBubble({
           {/* Footer */}
           <div className="flex items-center justify-end gap-1.5 mt-1">
             <span className="text-[10px] text-muted-foreground/70">
-              {format(new Date(log.createdAt), "h:mm a")}
+              {formatActivityTimestamp(log.createdAt)}
             </span>
           </div>
         </div>

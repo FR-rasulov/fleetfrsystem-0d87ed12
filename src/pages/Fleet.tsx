@@ -100,9 +100,9 @@ export default function Fleet() {
   return (
     <div className="max-w-[1400px] mx-auto animate-fade-in">
       {/* Header */}
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-0 mb-5">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Fleet</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Fleet</h1>
           <p className="text-sm text-muted-foreground mt-1">All trucks and trailers across companies</p>
         </div>
         <Button onClick={() => setShowAdd({ defaultType: tab === 'trucks' ? 'Truck' : 'Trailer' })} size="sm" disabled={state.companies.length === 0}>
@@ -120,7 +120,7 @@ export default function Fleet() {
       </div>
 
       {/* Sticky controls */}
-      <div className="sticky top-0 z-20 -mx-1 px-1 py-3 bg-background/85 backdrop-blur border-b border-border mb-4">
+      <div className="sticky top-0 z-20 -mx-3 sm:-mx-1 px-3 sm:px-1 py-2 sm:py-3 bg-background/85 backdrop-blur border-b border-border mb-4">
         <div className="flex flex-col sm:flex-row sm:items-center gap-2">
           <div className="flex bg-muted/40 rounded-md p-0.5 border border-border">
             <TabButton active={tab === 'trucks'} onClick={() => setTab('trucks')}>
@@ -147,7 +147,7 @@ export default function Fleet() {
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-full sm:w-[150px] h-9"><SelectValue placeholder="Status" /></SelectTrigger>
+            <SelectTrigger className="w-full sm:w-[140px] h-9"><SelectValue placeholder="Status" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
               {state.dropdowns.vehicleStatuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
@@ -166,8 +166,8 @@ export default function Fleet() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
+          <div className="overflow-x-auto -mx-3 sm:mx-0">
+            <table className="min-w-[800px] sm:min-w-0 w-full">
               <thead>
                 <tr className="border-b border-border bg-muted/30">
                   <Th>Unit</Th>

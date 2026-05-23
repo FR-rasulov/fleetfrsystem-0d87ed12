@@ -198,9 +198,9 @@ export default function MaintenanceCompliance() {
   // Sync key filters into URL (shareable + dashboard deep-links)
   useEffect(() => {
     const next = new URLSearchParams(params);
-    bucket ? next.set('status', bucket) : next.delete('status');
-    pmFilter !== 'all' ? next.set('pm', pmFilter) : next.delete('pm');
-    compFilter !== 'all' ? next.set('compliance', compFilter) : next.delete('compliance');
+    if (bucket) { next.set('status', bucket); } else { next.delete('status'); }
+    if (pmFilter !== 'all') { next.set('pm', pmFilter); } else { next.delete('pm'); }
+    if (compFilter !== 'all') { next.set('compliance', compFilter); } else { next.delete('compliance'); }
     setParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bucket, pmFilter, compFilter]);
@@ -372,6 +372,55 @@ export default function MaintenanceCompliance() {
               </SelectContent>
             </Select>
           </div>
+          {/* Mobile filter overflow: scrollable row */}
+          <div className="flex md:hidden gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
+            <Select value={companyId} onValueChange={setCompanyId}>
+              <SelectTrigger className="h-8 text-xs w-[130px] shrink-0"><SelectValue placeholder="Company" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All companies</SelectItem>
+                {state.companies.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>))}
+              </SelectContent>
+            </Select>
+            <Select value={driver} onValueChange={setDriver}>
+              <SelectTrigger className="h-8 text-xs w-[120px] shrink-0"><SelectValue placeholder="Driver" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All drivers</SelectItem>
+                {drivers.map((d) => (<SelectItem key={d} value={d}>{d}</SelectItem>))}
+              </SelectContent>
+            </Select>
+            <Select value={pmFilter} onValueChange={setPmFilter}>
+              <SelectTrigger className="h-8 text-xs w-[120px] shrink-0"><SelectValue placeholder="PM" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">PM: All</SelectItem>
+                <SelectItem value="valid">Valid</SelectItem>
+                <SelectItem value="warning">Due Soon</SelectItem>
+                <SelectItem value="critical">Critical</SelectItem>
+                <SelectItem value="overdue">Overdue</SelectItem>
+                <SelectItem value="disabled">Disabled</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={compFilter} onValueChange={setCompFilter}>
+              <SelectTrigger className="h-8 text-xs w-[130px] shrink-0"><SelectValue placeholder="Compliance" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Comp: All</SelectItem>
+                <SelectItem value="valid">Valid</SelectItem>
+                <SelectItem value="warning">Due Soon</SelectItem>
+                <SelectItem value="critical">Critical</SelectItem>
+                <SelectItem value="expired">Expired</SelectItem>
+                <SelectItem value="missing">Missing</SelectItem>
+              </SelectContent>
+            </Select>
+            <Select value={dueWindow} onValueChange={setDueWindow}>
+              <SelectTrigger className="h-8 text-xs w-[130px] shrink-0"><SelectValue placeholder="Window" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">Any window</SelectItem>
+                <SelectItem value="15">Due in 15 days</SelectItem>
+                <SelectItem value="30">Due in 30 days</SelectItem>
+                <SelectItem value="60">Due in 60 days</SelectItem>
+                <SelectItem value="expired">Expired only</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
           {(chips.length > 0 || sort?.key !== 'daysRemaining' || sort?.dir !== 'asc') && (
             <div className="flex items-center gap-2 flex-wrap">
@@ -397,9 +446,67 @@ export default function MaintenanceCompliance() {
           )}
         </div>
 
-        {/* Table */}
-        <div className="surface-1 rounded-lg border border-border overflow-x-auto">
-          <table className="w-full text-sm min-w-[1200px]">
+        {/* Table — card view on mobile, table on tablet+ */}
+        <div className="surface-1 rounded-lg border border-border overflow-hidden">
+          {/* Mobile card view */}
+          <div className="block lg:hidden divide-y divide-border">
+            {sorted.length === 0 ? (
+              <div className="px-3 py-12 text-center text-sm text-muted-foreground">
+                <div className="flex flex-col items-center gap-2">
+                  <Search className="h-5 w-5 opacity-40" />
+                  <span>No vehicles match the current filters.</span>
+                  {chips.length > 0 && (
+                    <Button variant="link" size="sm" onClick={clearAll} className="h-auto p-0 text-xs">
+                      Clear all filters
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ) : sorted.map((r) => {
+              const ct = complianceTone(r.comp.kind);
+              const exp = r.comp.active ? new Date(r.comp.active.expirationDate).toLocaleDateString() : '—';
+              return (
+                <div
+                  key={r.v.id}
+                  onClick={() => openPanel(r.v.id, 'overview')}
+                  className="px-3 py-3 hover:bg-accent/30 cursor-pointer transition-colors space-y-2"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-sm font-semibold">{r.v.unitNumber}</span>
+                    <span className="text-xs text-muted-foreground">{r.companyName}</span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1', pmTone(r.pmKind))}>
+                      <Wrench className="h-2.5 w-2.5" /> {pmLabel(r.pmKind)}
+                    </span>
+                    <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1', ct.cls)}>
+                      <ShieldCheck className="h-2.5 w-2.5" /> {compLabel(r.comp.kind)}
+                    </span>
+                    {r.pmRemaining !== null && (
+                      <span className="text-[10px] text-muted-foreground">{r.pmRemaining.toLocaleString()} mi</span>
+                    )}
+                    {r.comp.daysRemaining !== null && (
+                      <span className="text-[10px] tabular-nums">{r.comp.daysRemaining}d</span>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-muted-foreground">
+                    <span>{r.v.assignedDriver || '—'} · {[r.v.model, r.v.year].filter(Boolean).join(' • ') || '—'}</span>
+                    <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                      <ActionIcon label="Renew" onClick={() => openPanel(r.v.id, 'compliance')}>
+                        <RefreshCw className="h-3 w-3" />
+                      </ActionIcon>
+                      <ActionIcon label="Upload" onClick={() => openPanel(r.v.id, 'files')}>
+                        <Upload className="h-3 w-3" />
+                      </ActionIcon>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          {/* Desktop table */}
+          <div className="hidden lg:block overflow-x-auto">
+          <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur border-b border-border text-[10px] uppercase tracking-wider font-medium text-muted-foreground">
               <tr>
                 <th className="px-3 py-2.5 text-left"><SortHeader k="unit" label="Unit" /></th>
@@ -507,6 +614,7 @@ export default function MaintenanceCompliance() {
               })}
             </tbody>
           </table>
+          </div>
         </div>
 
         <p className="text-[11px] text-muted-foreground">

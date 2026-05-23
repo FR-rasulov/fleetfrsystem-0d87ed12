@@ -164,15 +164,15 @@ export default function Dashboard() {
   return (
     <PullToRefresh onRefresh={onRefresh}>
     <div className="max-w-6xl mx-auto animate-fade-in">
-      <div className="mb-8 flex items-end justify-between gap-3">
+      <div className="mb-6 sm:mb-8 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
           <p className="text-sm text-muted-foreground mt-1">Fleet operations overview</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Building2 className="h-4 w-4 text-muted-foreground" />
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
           <Select value={companyFilter} onValueChange={setCompanyFilter}>
-            <SelectTrigger className="h-9 w-[200px] text-sm"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 w-full sm:w-[200px] text-sm"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Companies</SelectItem>
               {state.companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
@@ -263,7 +263,7 @@ export default function Dashboard() {
 
       {/* Compliance & PM operational alerts (deep-link) */}
       <div className="surface-1 rounded-lg border border-border mb-6">
-        <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
+        <div className="px-3 sm:px-5 py-3.5 border-b border-border flex items-center justify-between">
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4 text-primary" />
             <h2 className="text-sm font-semibold">Compliance &amp; PM Alerts</h2>
@@ -272,7 +272,7 @@ export default function Dashboard() {
             Open workspace
           </button>
         </div>
-        <div className="grid grid-cols-2 md:grid-cols-5 divide-x divide-border border-b border-border">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 divide-x divide-border border-b border-border">
           {[
             { label: 'Compliance Expired', count: opsAlerts.complianceExpired, to: '/maintenance-compliance?compliance=expired', cls: 'text-rose-500' },
             { label: 'Compliance Critical', count: opsAlerts.complianceCritical, to: '/maintenance-compliance?compliance=critical', cls: 'text-orange-500' },
@@ -283,7 +283,7 @@ export default function Dashboard() {
             <button
               key={a.label}
               onClick={() => navigate(a.to)}
-              className="px-4 py-3 text-left hover:bg-accent/30 transition-colors"
+              className="px-2 sm:px-4 py-3 text-left hover:bg-accent/30 transition-colors"
             >
               <div className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">{a.label}</div>
               <div className={`text-xl font-semibold tabular-nums mt-0.5 ${a.cls}`}>{a.count}</div>
@@ -293,10 +293,10 @@ export default function Dashboard() {
       </div>
 
       <div className="surface-1 rounded-lg border border-border mb-6">
-        <div className="px-5 py-3.5 border-b border-border flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Wrench className="h-4 w-4 text-amber-500" />
-            <h2 className="text-sm font-semibold">Maintenance Alerts</h2>
+        <div className="px-3 sm:px-5 py-3.5 border-b border-border flex items-center justify-between">
+          <div className="flex items-center gap-2 min-w-0">
+            <Wrench className="h-4 w-4 text-amber-500 shrink-0" />
+            <h2 className="text-sm font-semibold truncate">Maintenance Alerts</h2>
           </div>
           <span className="text-[11px] text-muted-foreground">Top vehicles closest to next oil change</span>
         </div>
@@ -311,8 +311,8 @@ export default function Dashboard() {
               <button
                 key={v.id}
                 onClick={() => navigate(`/companies?company=${v.companyId}`)}
-                className="w-full flex items-center gap-3 px-5 py-3 text-left hover:bg-accent/30 transition-colors"
-              >
+              className="w-full flex items-center gap-3 px-3 sm:px-5 py-3 text-left hover:bg-accent/30 transition-colors"
+            >
                 <div className={`text-[10px] font-semibold px-2 py-1 rounded border tabular-nums ${tone.cls}`}>{tone.label}</div>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-semibold flex items-center gap-2">
@@ -334,7 +334,7 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
         {/* Cases by Status */}
         <div className="surface-1 rounded-lg border border-border lg:col-span-1">
-          <div className="px-5 py-3.5 border-b border-border flex items-center gap-2">
+          <div className="px-3 sm:px-5 py-3.5 border-b border-border flex items-center gap-2">
             <BarChart3 className="h-4 w-4 text-muted-foreground" />
             <h2 className="text-sm font-semibold">Cases by Status</h2>
           </div>
@@ -373,8 +373,8 @@ export default function Dashboard() {
 
         {/* Fleet Status Overview */}
         <div className="surface-1 rounded-lg border border-border">
-          <div className="px-5 py-3.5 border-b border-border flex items-center gap-2">
-            <Truck className="h-4 w-4 text-muted-foreground" />
+          <div className="px-3 sm:px-5 py-3.5 border-b border-border flex items-center gap-2">
+            <Truck className="h-4 w-4 text-muted-foreground shrink-0" />
             <h2 className="text-sm font-semibold">Fleet Status</h2>
           </div>
           {fleetStatus.length === 0 ? (
@@ -386,8 +386,8 @@ export default function Dashboard() {
 
         {/* Ownership Distribution */}
         <div className="surface-1 rounded-lg border border-border">
-          <div className="px-5 py-3.5 border-b border-border flex items-center gap-2">
-            <Briefcase className="h-4 w-4 text-muted-foreground" />
+          <div className="px-3 sm:px-5 py-3.5 border-b border-border flex items-center gap-2">
+            <Briefcase className="h-4 w-4 text-muted-foreground shrink-0" />
             <h2 className="text-sm font-semibold">Ownership</h2>
           </div>
           {ownershipDist.length === 0 ? (
@@ -400,7 +400,7 @@ export default function Dashboard() {
 
       {/* Recent Cases */}
       <div className="surface-1 rounded-lg border border-border">
-        <div className="px-5 py-3.5 border-b border-border">
+        <div className="px-3 sm:px-5 py-3.5 border-b border-border">
           <h2 className="text-sm font-semibold">Recent Cases</h2>
         </div>
         {recentCases.length === 0 ? (
@@ -421,7 +421,7 @@ export default function Dashboard() {
                 <button
                   key={c.id}
                   onClick={() => navigate(`/cases/${c.id}`)}
-                  className="w-full flex items-center gap-4 px-5 py-3 text-left hover:bg-accent/50 transition-colors"
+                  className="w-full flex items-center gap-3 sm:gap-4 px-3 sm:px-5 py-3 text-left hover:bg-accent/50 transition-colors"
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">

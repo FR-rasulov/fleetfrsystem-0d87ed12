@@ -170,7 +170,7 @@ export default function Reports() {
       if (scope === 'trucks') return v.type === 'Truck' || v.type === 'Truck&Trailer';
       return v.type === 'Trailer';
     });
-    if (prevCases.length === 0) return null; // no previous month data — skip comparison
+    if (prevCases.length === 0) return null;
     return prevCases.reduce((n, c) => n + (paymentsByCase[c.id] || 0), 0);
   }, [showComparison, range, state, paymentsByCase, scope, companyId]);
 
@@ -183,16 +183,16 @@ export default function Reports() {
 
   return (
     <PullToRefresh onRefresh={onRefresh}>
-    <div className="max-w-6xl mx-auto animate-fade-in">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="max-w-6xl mx-auto animate-fade-in px-3 sm:px-0">
+      <div className="mb-6 flex flex-col sm:flex-row flex-wrap items-start sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Reports</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Reports</h1>
           <p className="text-sm text-muted-foreground mt-1">Operational analytics — completed cases only</p>
         </div>
-        <div className="flex items-center gap-2">
-          <Building2 className="h-4 w-4 text-muted-foreground" />
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
           <Select value={companyId} onValueChange={setCompanyId}>
-            <SelectTrigger className="h-9 w-[220px] text-sm"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="h-9 flex-1 sm:w-[220px] text-sm"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All companies</SelectItem>
               {state.companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
@@ -202,8 +202,8 @@ export default function Reports() {
       </div>
 
       {/* Date range controls */}
-      <div className="surface-1 rounded-lg border border-border p-4 mb-6 flex flex-wrap items-center gap-3">
-        <div className="flex gap-1.5">
+      <div className="surface-1 rounded-lg border border-border p-4 mb-6 flex flex-col sm:flex-row flex-wrap items-start sm:items-center gap-3">
+        <div className="flex gap-1.5 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0 scrollbar-none">
           {([
             ['this-month', 'This month'],
             ['last-month', 'Last month'],
@@ -214,7 +214,7 @@ export default function Reports() {
               key={k}
               onClick={() => setRangeKey(k)}
               className={cn(
-                'text-xs px-3 py-1.5 rounded-md border transition-colors',
+                'text-xs px-3 py-1.5 rounded-md border transition-colors shrink-0',
                 rangeKey === k
                   ? 'bg-primary text-primary-foreground border-primary'
                   : 'border-border text-muted-foreground hover:text-foreground hover:bg-accent/50'
@@ -224,21 +224,21 @@ export default function Reports() {
         </div>
 
         {rangeKey === 'custom' && (
-          <div className="flex gap-2 items-center">
+          <div className="flex gap-2 items-center w-full sm:w-auto">
             <DateBtn date={custom.from} onChange={(d) => setCustom({ ...custom, from: d })} />
             <span className="text-xs text-muted-foreground">to</span>
             <DateBtn date={custom.to} onChange={(d) => setCustom({ ...custom, to: d })} />
           </div>
         )}
 
-        <div className="ml-auto text-xs text-muted-foreground tabular-nums">
+        <div className="sm:ml-auto text-xs text-muted-foreground tabular-nums whitespace-nowrap">
           {format(range.from, 'MMM d, yyyy')} — {format(range.to, 'MMM d, yyyy')}
           <span className="ml-2 text-muted-foreground/60">({differenceInDays(range.to, range.from) + 1}d)</span>
         </div>
       </div>
 
       {/* Summary tiles */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
         <SummaryTile label="Total cases" value={totalCases.toString()} />
         <SummaryTile label="Truck cases" value={trucksCount.toString()} icon={<Truck className="h-3.5 w-3.5" />} />
         <SummaryTile label="Trailer cases" value={trailersCount.toString()} icon={<Container className="h-3.5 w-3.5" />} />
@@ -256,9 +256,9 @@ export default function Reports() {
 
         {(['combined', 'trucks', 'trailers'] as Scope[]).map(s => (
           <TabsContent key={s} value={s} className="mt-4 space-y-6">
-            {/* TEXT FIRST — Category Ranking */}
-            <div className="surface-1 rounded-lg border border-border">
-              <div className="px-5 py-3.5 border-b border-border">
+            {/* Category Ranking */}
+            <div className="surface-1 rounded-lg border border-border overflow-hidden">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-border">
                 <h2 className="text-sm font-semibold">Category Ranking</h2>
                 <p className="text-[11px] text-muted-foreground mt-0.5">Sorted by case count — descending</p>
               </div>
@@ -267,14 +267,15 @@ export default function Reports() {
               ) : (
                 <div className="divide-y divide-border">
                   {activeCatList.map((row, i) => (
-                    <div key={row.category} className="px-5 py-2.5 flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-[11px] font-mono text-muted-foreground/60 w-5 tabular-nums">{i + 1}.</span>
+                    <div key={row.category} className="px-4 sm:px-5 py-2.5 flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+                        <span className="text-[11px] font-mono text-muted-foreground/60 w-5 tabular-nums shrink-0">{i + 1}.</span>
                         <span className="font-medium truncate">{row.category}</span>
                       </div>
-                      <div className="flex items-center gap-6 text-xs tabular-nums">
-                        <span className="text-muted-foreground">{row.count} {row.count === 1 ? 'case' : 'cases'}</span>
-                        <span className="font-mono font-semibold text-foreground w-24 text-right">{fmtMoney(row.cost)}</span>
+                      <div className="flex items-center gap-3 sm:gap-6 text-xs tabular-nums shrink-0">
+                        <span className="text-muted-foreground hidden sm:inline">{row.count} {row.count === 1 ? 'case' : 'cases'}</span>
+                        <span className="text-muted-foreground sm:hidden">{row.count}</span>
+                        <span className="font-mono font-semibold text-foreground sm:w-24 text-right">{fmtMoney(row.cost)}</span>
                       </div>
                     </div>
                   ))}
@@ -283,8 +284,8 @@ export default function Reports() {
             </div>
 
             {/* Cost per Unit */}
-            <div className="surface-1 rounded-lg border border-border">
-              <div className="px-5 py-3.5 border-b border-border">
+            <div className="surface-1 rounded-lg border border-border overflow-hidden">
+              <div className="px-4 sm:px-5 py-3.5 border-b border-border">
                 <h2 className="text-sm font-semibold">Cost per Unit</h2>
                 <p className="text-[11px] text-muted-foreground mt-0.5">Aggregated spend per truck / trailer</p>
               </div>
@@ -296,16 +297,17 @@ export default function Reports() {
                     const v = row.vehicle!;
                     const Icon = v.type === 'Trailer' ? Container : Truck;
                     return (
-                      <div key={row.vehicleId} className="px-5 py-2.5 flex items-center justify-between text-sm">
-                        <div className="flex items-center gap-2.5 min-w-0">
+                      <div key={row.vehicleId} className="px-4 sm:px-5 py-2.5 flex items-center justify-between text-sm">
+                        <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                           <Icon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{v.type}</span>
+                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground hidden sm:inline">{v.type}</span>
                           <span className="font-mono font-semibold">Unit {v.unitNumber}</span>
-                          {v.assignedDriver && <span className="text-xs text-muted-foreground truncate">— {v.assignedDriver}</span>}
+                          {v.assignedDriver && <span className="text-xs text-muted-foreground truncate hidden md:inline">— {v.assignedDriver}</span>}
                         </div>
-                        <div className="flex items-center gap-6 text-xs tabular-nums">
-                          <span className="text-muted-foreground">{row.count} {row.count === 1 ? 'case' : 'cases'}</span>
-                          <span className="font-mono font-semibold text-foreground w-24 text-right">{fmtMoney(row.cost)}</span>
+                        <div className="flex items-center gap-3 sm:gap-6 text-xs tabular-nums shrink-0">
+                          <span className="text-muted-foreground hidden sm:inline">{row.count} {row.count === 1 ? 'case' : 'cases'}</span>
+                          <span className="text-muted-foreground sm:hidden">{row.count}</span>
+                          <span className="font-mono font-semibold text-foreground sm:w-24 text-right">{fmtMoney(row.cost)}</span>
                         </div>
                       </div>
                     );
@@ -314,7 +316,7 @@ export default function Reports() {
               )}
             </div>
 
-            {/* Chart (secondary) */}
+            {/* Chart */}
             <div className="surface-1 rounded-lg border border-border">
               <div className="px-5 py-3.5 border-b border-border flex items-center gap-2">
                 <BarChart3 className="h-4 w-4 text-muted-foreground" />
@@ -324,7 +326,7 @@ export default function Reports() {
                 <div className="p-12 text-center text-sm text-muted-foreground">No cost data in this range.</div>
               ) : (
                 <div className="p-4">
-                  <ChartContainer config={chartConfig} className="h-[280px] w-full">
+                  <ChartContainer config={chartConfig} className="h-[200px] sm:h-[280px] w-full">
                     <ResponsiveContainer width="100%" height="100%">
                       <BarChart data={costByCategoryChart} margin={{ top: 8, right: 16, left: 0, bottom: 8 }}>
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
@@ -343,9 +345,9 @@ export default function Reports() {
       </Tabs>
 
       {/* Insights */}
-      <div className="surface-1 rounded-lg border border-border p-5">
+      <div className="surface-1 rounded-lg border border-border p-4 sm:p-5">
         <h2 className="text-sm font-semibold mb-4">Insights</h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-4">
           <Stat label="Most common issue" value={mostCommonIssue ? `${mostCommonIssue.category} (${mostCommonIssue.count})` : '—'} />
           <Stat label="Highest cost category" value={highestCostCategory ? `${highestCostCategory.category} (${fmtMoney(highestCostCategory.cost)})` : '—'} />
           <Stat label="Total spend" value={fmtMoney(totalSpend)} />

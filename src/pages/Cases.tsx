@@ -80,9 +80,9 @@ export default function Cases() {
 
   return (
     <div className="max-w-6xl mx-auto animate-fade-in">
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-0 mb-6">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Cases</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Cases</h1>
           <p className="text-sm text-muted-foreground mt-1">{state.cases.length} total cases</p>
         </div>
         <Button onClick={() => setShowCreate(true)} size="sm">
@@ -93,18 +93,18 @@ export default function Cases() {
 
       {/* Status summary cards (live, only shown for statuses with count > 0) */}
       {statusCounts.length > 0 && (
-        <div className="flex gap-2 mb-4 overflow-x-auto pb-1 -mx-1 px-1">
+        <div className="flex gap-2 mb-4 overflow-x-auto pb-2 -mx-2 px-2 snap-x snap-mandatory">
           <button
             onClick={() => setStatusFilter('all')}
             className={cn(
-              'shrink-0 rounded-lg border px-3 py-2 text-left transition-all',
+              'shrink-0 snap-start rounded-lg border px-2.5 sm:px-3 py-2 text-left transition-all',
               statusFilter === 'all'
                 ? 'border-primary/40 bg-primary/10 ring-1 ring-primary/30'
                 : 'border-border bg-card hover:border-primary/20'
             )}
           >
             <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Total</div>
-            <div className="text-lg font-semibold leading-tight">{state.cases.length}</div>
+            <div className="text-base sm:text-lg font-semibold leading-tight">{state.cases.length}</div>
           </button>
           {statusCounts.map(({ status, count }) => {
             const active = statusFilter === status.id;
@@ -113,7 +113,7 @@ export default function Cases() {
                 key={status.id}
                 onClick={() => setStatusFilter(active ? 'all' : status.id)}
                 className={cn(
-                  'shrink-0 rounded-lg border px-3 py-2 text-left transition-all',
+                  'shrink-0 snap-start rounded-lg border px-2.5 sm:px-3 py-2 text-left transition-all',
                   active ? 'ring-1' : 'hover:border-primary/20',
                 )}
                 style={{
@@ -127,7 +127,7 @@ export default function Cases() {
                   <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: status.color }} />
                   {status.name}
                 </div>
-                <div className="text-lg font-semibold leading-tight">{count}</div>
+                <div className="text-base sm:text-lg font-semibold leading-tight">{count}</div>
               </button>
             );
           })}
@@ -166,8 +166,8 @@ export default function Cases() {
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
+          <div className="overflow-x-auto -mx-3 sm:mx-0">
+            <table className="min-w-[700px] sm:min-w-0 w-full">
               <thead>
                 <tr className="border-b border-border">
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Case #</th>

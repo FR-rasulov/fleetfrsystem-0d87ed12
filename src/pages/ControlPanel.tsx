@@ -120,23 +120,22 @@ export default function ControlPanel() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto animate-fade-in">
+    <div className="max-w-6xl mx-auto animate-fade-in px-3 sm:px-0">
       <div className="mb-6">
         <h1 className="text-2xl font-semibold tracking-tight">Control Panel</h1>
         <p className="text-sm text-muted-foreground mt-1">Operations analytics, performance and scheduling.</p>
       </div>
 
-      <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="mb-4">
-          <TabsTrigger value="overview">Overview</TabsTrigger>
-          <TabsTrigger value="statuses">Status Analytics</TabsTrigger>
-          <TabsTrigger value="agents">Agent Performance</TabsTrigger>
-          <TabsTrigger value="timetable">Timetable</TabsTrigger>
+      <Tabs value={tab} onValueChange={setTab}>          <TabsList className="mb-4 overflow-x-auto w-full justify-start">
+          <TabsTrigger value="overview" className="shrink-0">Overview</TabsTrigger>
+          <TabsTrigger value="statuses" className="shrink-0">Status Analytics</TabsTrigger>
+          <TabsTrigger value="agents" className="shrink-0">Agent Performance</TabsTrigger>
+          <TabsTrigger value="timetable" className="shrink-0">Timetable</TabsTrigger>
         </TabsList>
 
         {/* OVERVIEW */}
         <TabsContent value="overview" className="space-y-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <MetricCard label="Total Cases" value={metrics.total} />
             <MetricCard label="Done" value={metrics.done} accent="#22c55e" />
             <MetricCard label="Cancelled" value={metrics.cancelled} accent="#ef4444" />
@@ -211,7 +210,7 @@ export default function ControlPanel() {
                   {heatmap.globalMax === 0 ? (
                     <p className="text-xs text-muted-foreground italic">No case activity in this period.</p>
                   ) : (
-                    <div className="overflow-x-auto">
+                    <div className="overflow-x-auto -mx-1 px-1">
                       <table className="border-separate border-spacing-0.5">
                         <thead>
                           <tr>
@@ -312,8 +311,8 @@ export default function ControlPanel() {
           {agentRows.length === 0 ? (
             <p className="text-sm text-muted-foreground">No agents added.</p>
           ) : (
-            <div className="surface-1 rounded-lg border border-border overflow-hidden">
-              <table className="w-full">
+            <div className="surface-1 rounded-lg border border-border overflow-x-auto">
+              <table className="w-full min-w-[500px]">
                 <thead>
                   <tr className="border-b border-border">
                     <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Agent</th>

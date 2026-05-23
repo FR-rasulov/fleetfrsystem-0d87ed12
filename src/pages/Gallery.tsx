@@ -418,15 +418,14 @@ export default function Gallery() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <div className="flex items-center justify-between mb-5">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-5">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Gallery</h1>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Gallery</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {counts.all} files across cases, companies, and vehicles
           </p>
         </div>
-        <div className="flex items-center gap-2">
-          {selectMode ? (
+        <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">              {selectMode ? (
             <>
               <Button
                 variant="outline"
@@ -436,6 +435,7 @@ export default function Gallery() {
                   selected.size === all.length ? deselectAll : selectAllGlobal
                 }
                 title={`Select all ${all.length} files across the app`}
+                className="text-xs h-8"
               >
                 <CheckSquare className="h-3.5 w-3.5 mr-1" />
                 {selected.size === all.length && all.length > 0
@@ -448,7 +448,7 @@ export default function Gallery() {
                 disabled={selected.size === 0 || deleting}
                 onClick={() => setConfirmBulk(true)}
                 className={cn(
-                  "transition-all duration-300",
+                  "transition-all duration-300 text-xs h-8",
                   deleting && "opacity-70 cursor-not-allowed",
                 )}
               >
@@ -469,6 +469,7 @@ export default function Gallery() {
                 size="sm"
                 onClick={exitSelectMode}
                 disabled={deleting}
+                className="text-xs h-8"
               >
                 <X className="h-3.5 w-3.5 mr-1" /> Cancel
               </Button>
@@ -478,6 +479,7 @@ export default function Gallery() {
               variant="outline"
               size="sm"
               onClick={() => setSelectMode(true)}
+              className="text-xs h-8 w-full sm:w-auto"
             >
               <CheckSquare className="h-3.5 w-3.5 mr-1" /> Select
             </Button>
@@ -495,7 +497,27 @@ export default function Gallery() {
             className="pl-9 h-9"
           />
         </div>
-        <div className="flex flex-wrap gap-1">
+        {/* Mobile: scrollable tab bar */}
+        <div className="flex md:hidden gap-1 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
+          {tabs.map((t) => (
+            <button
+              key={t.key}
+              onClick={() => setTab(t.key)}
+              className={cn(
+                "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-all shrink-0",
+                tab === t.key
+                  ? "bg-primary/10 border-primary/40 text-primary"
+                  : "bg-card border-border text-muted-foreground hover:text-foreground hover:border-primary/20",
+              )}
+            >
+              {t.icon}
+              {t.label}
+              <span className="ml-0.5 opacity-60">{counts[t.key]}</span>
+            </button>
+          ))}
+        </div>
+        {/* Desktop: wrapped tab bar */}
+        <div className="hidden md:flex flex-wrap gap-1">
           {tabs.map((t) => (
             <button
               key={t.key}
@@ -622,8 +644,8 @@ export default function Gallery() {
               <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2.5">
                 Files & Documents · {docs.length}
               </h2>
-              <div className="surface-1 rounded-lg border border-border overflow-hidden">
-                <table className="w-full">
+              <div className="surface-1 rounded-lg border border-border overflow-x-auto">
+                <table className="w-full min-w-[500px]">
                   <thead>
                     <tr className="border-b border-border bg-muted/30">
                       {selectMode && <th className="w-10 px-3 py-2.5" />}

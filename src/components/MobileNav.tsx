@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FolderOpen, Building2, Settings, Menu, X, Truck, BarChart3, Gauge, Container, Image as ImageIcon, ShieldCheck } from 'lucide-react';
+import {
+  LayoutDashboard, FolderOpen, Building2, Settings,
+  Menu, X, Truck, BarChart3, Gauge, Container,
+  Image as ImageIcon, ShieldCheck,
+} from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 const navItems = [
@@ -9,6 +13,7 @@ const navItems = [
   { to: '/fleet', icon: Container, label: 'Fleet' },
   { to: '/companies', icon: Building2, label: 'Companies' },
   { to: '/maintenance-compliance', icon: ShieldCheck, label: 'Maintenance & Compliance' },
+  { to: '/shops', icon: Wrench, label: 'Shops' },
   { to: '/gallery', icon: ImageIcon, label: 'Gallery' },
   { to: '/reports', icon: BarChart3, label: 'Reports' },
   { to: '/control-panel', icon: Gauge, label: 'Control Panel' },
@@ -21,35 +26,59 @@ export function MobileNav() {
 
   return (
     <div className="md:hidden">
-      <div className="flex items-center justify-between h-14 px-4 border-b border-border bg-sidebar">
-        <div className="flex items-center gap-2">
-          <Truck className="h-5 w-5 text-primary" />
-          <span className="font-semibold text-sm tracking-tight">FleetOps</span>
-        </div>
-        <button onClick={() => setOpen(!open)} className="text-muted-foreground">
-          {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-        </button>
-      </div>
+      <button
+        onClick={() => setOpen(true)}
+        className="text-muted-foreground hover:text-foreground p-1 -ml-1 transition-colors"
+        aria-label="Open navigation menu"
+      >
+        <Menu className="h-5 w-5" />
+      </button>
+
       {open && (
-        <nav className="border-b border-border bg-sidebar p-3 flex flex-col gap-0.5">
-          {navItems.map(item => {
-            const isActive = item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to);
-            return (
-              <NavLink
-                key={item.to}
-                to={item.to}
+        <>
+          {/* Backdrop */}
+          <div
+            className="fixed inset-0 bg-black/30 z-40 animate-fade-in"
+            onClick={() => setOpen(false)}
+          />
+          {/* Slide-in drawer */}
+          <div className="fixed left-0 top-0 bottom-0 w-[280px] max-w-[85vw] bg-sidebar border-r border-border z-50 animate-fade-in shadow-xl">
+            <div className="flex items-center justify-between px-5 h-14 border-b border-border">
+              <div className="flex items-center gap-2.5">
+                <Truck className="h-5 w-5 text-primary" />
+                <span className="font-semibold text-sm text-foreground tracking-tight">FleetOps</span>
+              </div>
+              <button
                 onClick={() => setOpen(false)}
-                className={cn(
-                  'flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] font-medium transition-colors',
-                  isActive ? 'bg-accent text-foreground' : 'text-muted-foreground hover:text-foreground hover:bg-accent/50'
-                )}
+                className="text-muted-foreground hover:text-foreground p-1 transition-colors"
+                aria-label="Close navigation menu"
               >
-                <item.icon className="h-4 w-4" />
-                {item.label}
-              </NavLink>
-            );
-          })}
-        </nav>
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <nav className="flex flex-col gap-0.5 p-3 overflow-y-auto">
+              {navItems.map(item => {
+                const isActive = item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to);
+                return (
+                  <NavLink
+                    key={item.to}
+                    to={item.to}
+                    onClick={() => setOpen(false)}
+                    className={cn(
+                      'flex items-center gap-2.5 px-3 py-2.5 rounded-md text-sm font-medium transition-colors',
+                      isActive
+                        ? 'bg-accent text-foreground'
+                        : 'text-muted-foreground hover:text-foreground hover:bg-accent/50'
+                    )}
+                  >
+                    <item.icon className="h-4 w-4 shrink-0" />
+                    {item.label}
+                  </NavLink>
+                );
+              })}
+            </nav>
+          </div>
+        </>
       )}
     </div>
   );

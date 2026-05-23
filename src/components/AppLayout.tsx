@@ -1,3 +1,4 @@
+import { Truck } from 'lucide-react';
 import { AppSidebar } from '@/components/AppSidebar';
 import { MobileNav } from '@/components/MobileNav';
 import { ProfileMenu } from '@/components/profile/ProfileMenu';
@@ -8,11 +9,16 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
     <div className="flex min-h-screen w-full bg-background">
       <AppSidebar />
       <div className="flex-1 flex flex-col min-w-0">
-        <div className="flex items-center justify-between gap-2 border-b border-border/40 px-4 md:px-6 lg:px-8 h-12">
-          <div className="flex-1"><MobileNav /></div>
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-border/40 bg-background px-3 md:px-6 lg:px-8 h-12 md:h-14">
+          <div className="flex items-center gap-2 md:hidden">
+            <MobileNav />
+            <Truck className="h-5 w-5 text-primary shrink-0" />
+            <span className="font-semibold text-sm tracking-tight">FleetOps</span>
+          </div>
+          <div className="hidden md:block flex-1" />
           <ProfileMenu />
-        </div>
-        <main className="flex-1 p-4 md:p-6 lg:p-8 overflow-auto">
+        </header>
+        <main className="flex-1 p-3 sm:p-4 md:p-6 lg:p-8 overflow-auto">
           {children}
         </main>
       </div>

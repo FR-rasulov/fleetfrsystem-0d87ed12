@@ -216,8 +216,7 @@ export default function Shops() {
 
         {/* FILTERS */}
 
-        <Card className="rounded-2xl border-border bg-card p-3 backdrop-blur-xl">
-          <div className="flex flex-wrap gap-3">
+        <Card className="rounded-2xl border-border bg-card p-3 backdrop-blur-xl">            <div className="flex flex-wrap gap-2 sm:gap-3">
             <div className="relative min-w-[260px] flex-1">
               <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
 
@@ -522,7 +521,8 @@ export default function Shops() {
             onClick={(e) => e.stopPropagation()}
             className="
         h-screen
-        w-[760px]
+        w-full sm:w-[760px]
+        max-w-full
         overflow-y-auto
         border-l
         border-border
@@ -533,9 +533,9 @@ export default function Shops() {
             {/* HEADER */}
 
             <div className="border-b border-border px-7 py-6">
-              <div className="flex items-start justify-between gap-4">
-                <div className="min-w-0">
-                  <h2 className="truncate text-[32px] font-semibold tracking-tight text-foreground">
+              <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
+                <div className="min-w-0 w-full sm:w-auto">
+                  <h2 className="truncate text-xl sm:text-[32px] font-semibold tracking-tight text-foreground">
                     {selectedShop.name}
                   </h2>
 
@@ -544,18 +544,18 @@ export default function Shops() {
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 sm:gap-2">
                   <Button
                     variant="ghost"
                     size="sm"
                     className="
-                            h-10
+                            h-9 sm:h-10
                             rounded-xl
                             border
                             border-red-500/20
                             bg-red-500/10
-                            px-4
-                            text-[12px]
+                            px-2 sm:px-4
+                            text-[11px] sm:text-[12px]
                             font-medium
                             text-red-400
                             transition-all
@@ -573,12 +573,12 @@ export default function Shops() {
                   <Button
                     variant="outline"
                     className="
-                            h-10
+                            h-9 sm:h-10
                             rounded-xl
                             border-primary/20
                             bg-primary/10
-                            px-4
-                            text-[12px]
+                            px-2 sm:px-4
+                            text-[11px] sm:text-[12px]
                             font-semibold
                             text-primary
                             transition-all
@@ -600,13 +600,13 @@ export default function Shops() {
                     size="sm"
                     onClick={() => setSelectedShop(null)}
                     className="
-                            h-10
+                            h-9 sm:h-10
                             rounded-xl
                             border
                             border-border
                             bg-background/40
-                            px-4
-                            text-[12px]
+                            px-2 sm:px-4
+                            text-[11px] sm:text-[12px]
                             font-medium
                             text-muted-foreground
                             transition-all
@@ -623,11 +623,11 @@ export default function Shops() {
 
             {/* CONTENT */}
 
-            <div className="grid gap-5 p-6 2xl:grid-cols-2">
+            <div className="grid gap-4 sm:gap-5 p-4 sm:p-6 2xl:grid-cols-2">
               {/* STATUS */}
 
-              <Card className="rounded-2xl border-border bg-card p-5 xl:col-span-2">
-                <div className="flex items-center justify-between gap-4">
+              <Card className="rounded-2xl border-border bg-card p-4 sm:p-5 xl:col-span-2">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div>
                     <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                       Status
@@ -650,7 +650,7 @@ export default function Shops() {
                       setSelectedShop(updated);
                     }}
                   >
-                    <SelectTrigger className="h-10 w-[180px] rounded-xl text-[12px]">
+                    <SelectTrigger className="h-10 w-full sm:w-[180px] rounded-xl text-[12px]">
                       <SelectValue />
                     </SelectTrigger>
 

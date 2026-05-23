@@ -326,8 +326,7 @@ function VehicleRow({
         </div>
 
         {/* OWNERSHIP — stacked vertically: type → provider → domicile, or owner name */}
-        <div className={CELL} onClick={(e) => e.stopPropagation()}>
-          <div className="flex flex-col gap-1 min-w-0">
+        <div className={CELL} onClick={(e) => e.stopPropagation()}>                  <div className="flex flex-col gap-1 min-w-0">
             <Select
               value={v.ownershipType || ""}
               onValueChange={(val) => {
@@ -345,7 +344,7 @@ function VehicleRow({
               }}
             >
               <SelectTrigger
-                className={`h-7 px-2 text-[13px] rounded border bg-muted/30 border-border w-full min-w-0 justify-between gap-1 [&>svg]:h-3 [&>svg]:w-3 ${ownershipToneClass(v.ownershipType)}`}
+                className={`h-7 px-1.5 sm:px-2 text-[12px] sm:text-[13px] rounded border bg-muted/30 border-border w-full min-w-0 justify-between gap-1 [&>svg]:h-3 [&>svg]:w-3 ${ownershipToneClass(v.ownershipType)}`}
               >
                 <SelectValue placeholder="—" />
               </SelectTrigger>
@@ -638,10 +637,10 @@ export default function Companies() {
                 )}
               </div>
               <div className="flex-1 min-w-0">
-                <h1 className="text-xl font-semibold tracking-tight mb-1.5 truncate">
+                <h1 className="text-lg sm:text-xl font-semibold tracking-tight mb-1.5 truncate">
                   {selectedCompany.name}
                 </h1>
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-3 sm:gap-x-4 gap-y-1 text-[11px] sm:text-xs text-muted-foreground">
                   <span>
                     State:{" "}
                     <span className="text-foreground font-medium">
@@ -689,12 +688,12 @@ export default function Companies() {
           </div>
 
           {/* Heavy Tabs */}
-          <div className="border-b border-border mb-5 flex items-center gap-1">
+          <div className="border-b border-border mb-5 flex items-center gap-1 overflow-x-auto -mx-3 px-3 sm:mx-0 sm:px-0">
             {tabs.map((t) => (
               <button
                 key={t.key}
                 onClick={() => setActiveTab(t.key)}
-                className={`relative px-4 py-2.5 text-sm font-medium transition-colors ${
+                className={`relative shrink-0 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-medium transition-colors ${
                   activeTab === t.key
                     ? "text-foreground"
                     : "text-muted-foreground hover:text-foreground"
@@ -703,7 +702,7 @@ export default function Companies() {
                 {t.label}
                 {typeof t.count === "number" && (
                   <span
-                    className={`ml-1.5 text-[11px] ${activeTab === t.key ? "text-primary" : "text-muted-foreground/70"}`}
+                    className={`ml-1 text-[11px] ${activeTab === t.key ? "text-primary" : "text-muted-foreground/70"}`}
                   >
                     ({t.count})
                   </span>
@@ -734,7 +733,7 @@ export default function Companies() {
                       <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
                         Company Info
                       </h3>
-                      <div className="grid grid-cols-2 gap-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <span className="text-xs text-muted-foreground">
                             Address

@@ -3,6 +3,7 @@ import { useFleet } from "@/store/FleetContext";
 import { useState, useRef, useMemo, useCallback, useEffect } from "react";
 import { motion } from "framer-motion";
 import { format } from "date-fns";
+import { formatActivityTimestamp } from "@/lib/utils";
 import {
   ArrowLeft,
   Send,
@@ -252,7 +253,7 @@ function SystemLog({ log }: { log: ActivityLogEntry }) {
         {log.message}
       </p>
       <span className="text-[10px] text-muted-foreground/40 whitespace-nowrap">
-        {format(new Date(log.createdAt), "h:mm a")}
+        {formatActivityTimestamp(log.createdAt)}
       </span>
     </div>
   );
@@ -270,6 +271,7 @@ function MetaBubble({
 }) {
   const isPayment = log.type === "payment";
   const md = log.metadata;
+  const actorName = log.actorSnapshot?.displayName;
   const hl = (s: string) => {
     if (!searchQuery) return <Linkify>{s}</Linkify>;
     const idx = s.toLowerCase().indexOf(searchQuery.toLowerCase());
@@ -295,6 +297,11 @@ function MetaBubble({
         id={`msg-${log.id}`}
         className={`max-w-[70%] cursor-pointer rounded-2xl px-3 py-2 border ${isPayment ? "bg-emerald-500/10 border-emerald-500/25" : "bg-violet-500/10 border-violet-500/25"} [overflow-wrap:anywhere]`}
       >
+        {actorName && (
+          <div className="text-[11px] font-medium text-muted-foreground/80 mb-1">
+            {actorName}
+          </div>
+        )}
         {isPayment ? (
           <>
             <div className="flex items-center gap-2 mb-0.5">
@@ -334,7 +341,7 @@ function MetaBubble({
         ) : null}
         <div className="flex items-center justify-end gap-1.5 mt-1">
           <span className="text-[10px] text-muted-foreground/70">
-            {format(new Date(log.createdAt), "h:mm a")}
+            {formatActivityTimestamp(log.createdAt)}
           </span>
         </div>
       </div>
@@ -959,6 +966,20 @@ export default function CaseDetail() {
     }
   }, []);
 
+  // Cross-reference payments with activity logs to get actor attribution
+  const paymentActorMap = useMemo(() => {
+    const map: Record<string, { actorName: string }> = {};
+    logs.forEach(log => {
+      if (log.metadata?.paymentId) {
+        const actorName = log.actorSnapshot?.displayName;
+        if (actorName) {
+          map[log.metadata.paymentId] = { actorName };
+        }
+      }
+    });
+    return map;
+  }, [logs]);
+
   const totalPayments = payments.reduce((sum, p) => sum + p.amount, 0);
   const replyToLog = replyToId ? logs.find((l) => l.id === replyToId) : null;
 
@@ -986,14 +1007,12 @@ export default function CaseDetail() {
           startIndex={lightbox.startIndex}
           onClose={() => setLightbox(null)}
         />
-      )}
-
-      <div className="flex items-center justify-between mb-4">
+      )}      <div className="flex items-center justify-between mb-4">
         <button
           onClick={() => navigate("/cases")}
-          className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
         >
-          <ArrowLeft className="h-4 w-4" /> Back to Cases
+          <ArrowLeft className="h-4 w-4 shrink-0" /> <span className="hidden sm:inline">Back to Cases</span>
         </button>
         <Button
           variant="ghost"
@@ -1001,7 +1020,7 @@ export default function CaseDetail() {
           onClick={() => setShowDeleteCase(true)}
           className="text-muted-foreground hover:text-destructive"
         >
-          <Trash2 className="h-3.5 w-3.5 mr-1" /> Delete Case
+          <Trash2 className="h-3.5 w-3.5 mr-1" /> <span className="hidden sm:inline">Delete Case</span>
         </Button>
       </div>
 
@@ -1132,7 +1151,7 @@ export default function CaseDetail() {
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start">
         {/* Left: Info + Payments + Service Stops + Attachments */}
         <div className="lg:col-span-1 flex flex-col gap-4 transition-all duration-200 ease-out">
           <div className="surface-1 rounded-2xl border border-white/[0.06] p-5">
@@ -1409,7 +1428,10 @@ export default function CaseDetail() {
               </p>
             ) : (
               <div className="space-y-2">
-                {payments.map((p) => (
+                {payments.map((p) => {
+                  const paidActor = paymentActorMap[p.id];
+                  const displayAmount = p.paidAmount ?? p.amount;
+                  return (
                   <div key={p.id}>
                     {editingPaymentId === p.id ? (
                       <div className="space-y-2 p-2 rounded bg-accent/30">
@@ -1492,13 +1514,20 @@ export default function CaseDetail() {
                         </div>
                       </div>
                     ) : (
-                      <div>
-                        <div className="flex items-center justify-between text-sm">
-                          <div>
-                            <span className="font-medium">
-                              ${p.amount.toFixed(2)}
+                      <div className="py-1">
+                        {/* Actor attribution */}
+                        {paidActor && (
+                          <div className="text-[10px] font-medium text-muted-foreground/60 mb-0.5">
+                            {paidActor.actorName}
+                          </div>
+                        )}
+                        {/* Primary: paid amount dominant */}
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-sm font-semibold">
+                              ${displayAmount.toFixed(2)}
                             </span>
-                            <span className="text-muted-foreground text-xs ml-2">
+                            <span className="text-[10px] text-muted-foreground/50">
                               {p.method}
                             </span>
                           </div>
@@ -1524,32 +1553,35 @@ export default function CaseDetail() {
                             </button>
                           </div>
                         </div>
-                        {/* Savings details */}
+                        {/* Secondary: savings/original details — compact */}
                         {p.savingsAmount != null && (
-                          <div className="mt-1.5 flex items-center gap-2 text-xs">
+                          <div className="mt-1 flex items-center gap-2 flex-wrap">
                             {p.savingsAmount > 0 ? (
                               <>
                                 <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-emerald-500 font-semibold text-[10px] uppercase tracking-wider">
                                   SAVED ${p.savingsAmount.toFixed(2)}
                                 </span>
-                                {p.savingsAmount > 0 && p.savingsReason && (
-                                  <span className="text-muted-foreground truncate">— {p.savingsReason}</span>
+                                {p.savingsReason && (
+                                  <span className="text-[10px] text-muted-foreground/50 truncate max-w-[180px]">
+                                    {p.savingsReason}
+                                  </span>
                                 )}
                               </>
                             ) : (
-                              <span className="text-muted-foreground/60 italic">No savings</span>
+                              <span className="text-[10px] text-muted-foreground/40 italic">No savings</span>
                             )}
-                            {p.originalAmount != null && p.paidAmount != null && (
-                              <span className="text-muted-foreground/40">
-                                Original ${p.originalAmount.toFixed(2)} · Paid ${p.paidAmount.toFixed(2)}
-                              </span>
-                            )}
+                          </div>
+                        )}
+                        {p.originalAmount != null && (
+                          <div className="text-[10px] text-muted-foreground/40 mt-0.5">
+                            Original: ${p.originalAmount.toFixed(2)}
                           </div>
                         )}
                       </div>
                     )}
-                  </div>
-                ))}
+                </div>
+              );
+              })}
                 <div className="pt-2 border-t border-border flex justify-between text-sm font-semibold">
                   <span>Total</span>
                   <span>${totalPayments.toFixed(2)}</span>
@@ -1912,7 +1944,7 @@ export default function CaseDetail() {
         </div>
 
         {/* Right: Timeline */}
-        <div className="lg:col-span-2 flex lg:sticky lg:top-4 transition-all duration-200 ease-out h-[950px]">
+        <div className="lg:col-span-2 flex lg:sticky lg:top-4 transition-all duration-200 ease-out min-h-[500px] lg:h-[950px] h-auto">
           <div
             className={`surface-1 rounded-lg border flex flex-col w-full h-full relative ${isDragging ? "border-primary border-2" : "border-border"}`}
             onDrop={handleDrop}
