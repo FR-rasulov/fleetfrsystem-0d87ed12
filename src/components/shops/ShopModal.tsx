@@ -325,7 +325,7 @@ export function ShopModal({
         rounded-3xl
         border
         border-border
-        bg-[#090B11]
+        bg-background
         p-0
         shadow-2xl
         "
@@ -491,7 +491,7 @@ export function ShopModal({
                         rounded-xl
                         border
                         border-border
-                        bg-[#0F1117]
+                        bg-background
                         px-3
                         text-[13px]
                         transition-colors
@@ -524,7 +524,7 @@ export function ShopModal({
                       overflow-y-auto
                       border
                       border-border
-                      bg-[#0B0D12]
+                      bg-popover
                       p-1
                     "
                   >
@@ -638,7 +638,7 @@ export function ShopModal({
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-2 rounded-2xl border border-border bg-[#0F1117]/60 p-4">
+              <div className="flex flex-wrap gap-2 rounded-2xl border border-border bg-muted/50 p-4">
                 {state.dropdowns.shopServices.map((service) => {
                   const active = form.services.includes(service);
 
@@ -722,7 +722,7 @@ export function ShopModal({
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-dashed border-border bg-[#0F1117]/60 p-4">
+              <div className="rounded-2xl border border-dashed border-border bg-muted/50 p-4">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -760,7 +760,7 @@ export function ShopModal({
                             <Loader2 className="h-4 w-4 animate-spin text-primary" />
                           </div>
                           <div className="min-w-0 flex-1">
-                            <p className="truncate text-[12px] text-white">
+                            <p className="truncate text-[12px] text-foreground">
                               {p.name}
                             </p>
                             <p className="text-[10px] text-muted-foreground">
@@ -770,7 +770,7 @@ export function ShopModal({
                         </div>
                         <Progress
                           value={p.progress}
-                          className="mt-2 h-1 bg-background/60"
+                          className="mt-2 h-1 bg-muted/40"
                         />
                       </div>
                     ))}
@@ -790,7 +790,7 @@ export function ShopModal({
                             <FileText className="h-4 w-4 text-primary" />
                           </div>
                           <div className="min-w-0">
-                            <p className="truncate text-[12px] text-white">
+                            <p className="truncate text-[12px] text-foreground">
                               {attachment.name}
                             </p>
                             <p className="text-[10px] text-muted-foreground">

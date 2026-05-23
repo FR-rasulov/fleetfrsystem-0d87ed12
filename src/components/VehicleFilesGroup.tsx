@@ -4,6 +4,7 @@ import { FileTile } from './FileTile';
 import { usePremiumUploads } from '@/hooks/usePremiumUploads';
 import { UploadingRows } from '@/components/uploads/UploadingRows';
 import { supabase } from '@/integrations/supabase/client';
+import { getCurrentActor, logActivity } from '@/lib/activity';
 import type { Vehicle, VehicleAttachment } from '@/types';
 
 interface Props {
@@ -37,6 +38,7 @@ export function VehicleFilesGroup({
     ownerId: vehicle.id,
     onUploaded: async (u) => {
       const id = crypto.randomUUID();
+      const actor = getCurrentActor();
       const att: VehicleAttachment = {
         id,
         name: u.name,
@@ -45,6 +47,7 @@ export function VehicleFilesGroup({
         type: u.type,
         createdAt: new Date().toISOString(),
         ...(defaultCategory ? { category: defaultCategory } : {}),
+        ...(actor?.snapshot ? { uploadedBy: actor.snapshot } : {}),
       };
       const next = [...attachmentsRef.current, att];
       attachmentsRef.current = next;
@@ -120,7 +123,10 @@ export function VehicleFilesGroup({
                 ownerId={vehicle.id}
                 scope="vehicles"
                 onUpdate={(next) => onChange(allFiles.map(x => x.id === next.id ? next : x))}
-                onDelete={() => onChange(allFiles.filter(x => x.id !== f.id))}
+                onDelete={() => {
+                  logActivity({ action: "file.deleted", entityType: "vehicle", entityId: vehicle.id, metadata: { fileName: f.name, fileType: f.type } });
+                  onChange(allFiles.filter(x => x.id !== f.id));
+                }}
                 onOpenLightbox={onOpenLightbox}
               />
             ))}

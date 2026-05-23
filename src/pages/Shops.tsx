@@ -216,7 +216,7 @@ export default function Shops() {
 
         {/* FILTERS */}
 
-        <Card className="rounded-2xl border-border bg-[#0F1117]/80 p-3 backdrop-blur-xl">
+        <Card className="rounded-2xl border-border bg-card p-3 backdrop-blur-xl">
           <div className="flex flex-wrap gap-3">
             <div className="relative min-w-[260px] flex-1">
               <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
@@ -281,7 +281,7 @@ export default function Shops() {
 
         {/* TABLE */}
 
-        <Card className="overflow-hidden rounded-2xl border border-border bg-[#0F1117]/70 backdrop-blur-xl">
+        <Card className="overflow-hidden rounded-2xl border border-border bg-card backdrop-blur-xl">
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead className="border-b border-border bg-muted/20">
@@ -317,7 +317,7 @@ export default function Shops() {
                       border-b
                       border-border/40
                       transition-colors
-                      hover:bg-white/[0.025]
+                      hover:bg-accent/30
 
                       ${selectedShop?.id === shop.id ? "bg-primary/[0.04]" : ""}
                     `}
@@ -326,7 +326,7 @@ export default function Shops() {
 
                     <td className="px-6 py-5">
                       <div className="space-y-1">
-                        <p className="whitespace-nowrap text-[13px] font-medium text-white">
+                        <p className="whitespace-nowrap text-[13px] font-medium text-foreground">
                           {shop.name}
                         </p>
 
@@ -361,7 +361,7 @@ export default function Shops() {
                         <MapPin className="mt-0.5 h-4 w-4 text-muted-foreground" />
 
                         <div className="space-y-1">
-                          <p className="text-[12px] text-white">
+                          <p className="text-[12px] text-foreground">
                             {shop.city || "—"}, {shop.state || "—"}
                           </p>
 
@@ -438,7 +438,7 @@ export default function Shops() {
                     {/* RATE */}
 
                     <td className="px-6 py-5">
-                      <p className="text-[13px] font-semibold text-white">
+                      <p className="text-[13px] font-semibold text-foreground">
                         ${shop.hourlyRate || 0}/hr
                       </p>
                     </td>
@@ -526,7 +526,7 @@ export default function Shops() {
         overflow-y-auto
         border-l
         border-border
-        bg-[#0B0D12]
+        bg-background
         shadow-2xl
       "
           >
@@ -535,11 +535,11 @@ export default function Shops() {
             <div className="border-b border-border px-7 py-6">
               <div className="flex items-start justify-between gap-4">
                 <div className="min-w-0">
-                  <h2 className="truncate text-[32px] font-semibold tracking-tight text-white">
+                  <h2 className="truncate text-[32px] font-semibold tracking-tight text-foreground">
                     {selectedShop.name}
                   </h2>
 
-                  <p className="mt-1 text-[15px] text-zinc-400">
+                  <p className="mt-1 text-[15px] text-muted-foreground">
                     {selectedShop.city}, {selectedShop.state}
                   </p>
                 </div>
@@ -612,7 +612,7 @@ export default function Shops() {
                             transition-all
                             hover:border-primary/20
                             hover:bg-primary/10
-                            hover:text-white
+                            hover:text-foreground
                           "
                   >
                     Close
@@ -626,7 +626,7 @@ export default function Shops() {
             <div className="grid gap-5 p-6 2xl:grid-cols-2">
               {/* STATUS */}
 
-              <Card className="rounded-2xl border-border bg-[#11141D] p-5 xl:col-span-2">
+              <Card className="rounded-2xl border-border bg-card p-5 xl:col-span-2">
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
@@ -666,7 +666,7 @@ export default function Shops() {
 
               {/* CONTACT */}
 
-              <Card className="rounded-2xl border-border bg-[#11141D] p-5">
+              <Card className="rounded-2xl border-border bg-card p-5">
                 <p className="mb-5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                   Contact
                 </p>
@@ -675,9 +675,7 @@ export default function Shops() {
                   <div>
                     <p className="mb-1 text-[11px] text-muted-foreground">
                       Phone
-                    </p>
-
-                    <p className="text-[14px] font-medium text-white">
+                    </p>                      <p className="text-[14px] font-medium text-foreground">
                       {selectedShop.phone || "No phone"}
                     </p>
                   </div>
@@ -685,9 +683,7 @@ export default function Shops() {
                   <div>
                     <p className="mb-1 text-[11px] text-muted-foreground">
                       Email
-                    </p>
-
-                    <p className="break-all text-[13px] text-white">
+                    </p>                      <p className="break-all text-[13px] text-foreground">
                       {selectedShop.email || "No email"}
                     </p>
                   </div>
@@ -696,19 +692,19 @@ export default function Shops() {
 
               {/* RATE */}
 
-              <Card className="rounded-2xl border-border bg-[#11141D] p-5">
+              <Card className="rounded-2xl border-border bg-card p-5">
                 <p className="mb-3 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                   Hourly Rate
                 </p>
 
-                <h2 className="text-[25px] font-semibold text-white">
+                <h2 className="text-[25px] font-semibold text-foreground">
                   ${selectedShop.hourlyRate || 0}/hr
                 </h2>
               </Card>
 
               {/* LOCATION */}
 
-              <Card className="rounded-2xl border-border bg-[#11141D] p-5 xl:col-span-2">
+              <Card className="rounded-2xl border-border bg-card p-5 xl:col-span-2">
                 <p className="mb-5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                   Location
                 </p>
@@ -717,9 +713,7 @@ export default function Shops() {
                   <div>
                     <p className="mb-1 text-[11px] text-muted-foreground">
                       Address
-                    </p>
-
-                    <p className="text-[16px] font-semibold leading-7 text-white">
+                    </p>                      <p className="text-[16px] font-semibold leading-7 text-foreground">
                       {selectedShop.address || "No address"}
                     </p>
                   </div>
@@ -727,9 +721,7 @@ export default function Shops() {
                   <div>
                     <p className="mb-1 text-[11px] text-muted-foreground">
                       City / State
-                    </p>
-
-                    <p className="text-[16px] font-semibold text-white">
+                    </p>                      <p className="text-[16px] font-semibold text-foreground">
                       {selectedShop.city}, {selectedShop.state}
                     </p>
                   </div>
@@ -738,7 +730,7 @@ export default function Shops() {
 
               {/* SERVICES */}
 
-              <Card className="rounded-2xl border-border bg-[#11141D] p-5 xl:col-span-2">
+              <Card className="rounded-2xl border-border bg-card p-5 xl:col-span-2">
                 <p className="mb-5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                   Services
                 </p>
@@ -776,7 +768,7 @@ export default function Shops() {
 
               {/* ATTACHMENTS */}
 
-              <Card className="rounded-2xl border-border bg-[#11141D] p-5 xl:col-span-2">
+              <Card className="rounded-2xl border-border bg-card p-5 xl:col-span-2">
                 <div className="mb-5 flex items-center justify-between">
                   <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                     Attachments
@@ -835,7 +827,7 @@ export default function Shops() {
                                 <FileText className="h-4 w-4 text-primary" />
                               </div>
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-[12px] font-medium text-white">{f.name}</p>
+                                <p className="truncate text-[12px] font-medium text-foreground">{f.name}</p>
                                 <p className="text-[10px] text-muted-foreground">Click to open</p>
                               </div>
                             </button>
@@ -848,7 +840,7 @@ export default function Shops() {
               </Card>
 
               {/* USAGE ANALYTICS */}
-              <Card className="rounded-2xl border-border bg-[#11141D] p-5 xl:col-span-2">
+              <Card className="rounded-2xl border-border bg-card p-5 xl:col-span-2">
                 <div className="mb-4 flex items-center justify-between">
                   <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Usage</p>
                   <div className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-medium text-primary">
@@ -865,7 +857,7 @@ export default function Shops() {
                         href={`/cases/${c.id}`}
                         className="flex items-center justify-between rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-[12px] transition-colors hover:border-primary/30 hover:bg-primary/[0.05]"
                       >
-                        <span className="font-medium text-white">#{c.caseNumber}</span>
+                        <span className="font-medium text-foreground">#{c.caseNumber}</span>
                         <span className="truncate text-[11px] text-muted-foreground">{c.driverName || c.category || '—'}</span>
                       </a>
                     ))}
@@ -875,24 +867,24 @@ export default function Shops() {
 
               {/* INTERNAL NOTES */}
 
-              <Card className="rounded-2xl border-border bg-[#11141D] p-5">
+              <Card className="rounded-2xl border-border bg-card p-5">
                 <p className="mb-3 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                   Internal Notes
                 </p>
 
-                <p className="whitespace-pre-wrap text-[14px] leading-7 text-zinc-200">
+                <p className="whitespace-pre-wrap text-[14px] leading-7 text-foreground/80">
                   {selectedShop.internalNotes || "No internal notes."}
                 </p>
               </Card>
 
               {/* DISCOUNT NOTES */}
 
-              <Card className="rounded-2xl border-border bg-[#11141D] p-5">
+              <Card className="rounded-2xl border-border bg-card p-5">
                 <p className="mb-3 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
                   Discount Notes
                 </p>
 
-                <p className="whitespace-pre-wrap text-[14px] leading-7 text-white/90">
+                <p className="whitespace-pre-wrap text-[14px] leading-7 text-foreground/80">
                   {selectedShop.discountNotes || "No discount notes."}
                 </p>
               </Card>
@@ -941,7 +933,7 @@ export default function Shops() {
         open={!!deleteTarget}
         onOpenChange={() => setDeleteTarget(null)}
       >
-        <AlertDialogContent className="border-border bg-[#0B0D12]">
+        <AlertDialogContent className="border-border bg-background">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete Shop</AlertDialogTitle>
 
@@ -983,7 +975,7 @@ export default function Shops() {
 
 function StatsCard({ icon: Icon, label, value }: any) {
   return (
-    <Card className="relative overflow-hidden rounded-2xl border-border bg-[#0F1117]/80 p-3 backdrop-blur-xl transition-colors duration-200 hover:border-primary/20 hover:bg-[#12141c]">
+    <Card className="relative overflow-hidden rounded-2xl border-border bg-card p-3 backdrop-blur-xl transition-colors duration-200 hover:border-primary/20 hover:bg-accent/50">
       <div className="absolute right-0 top-0 h-20 w-20 bg-primary/5 blur-3xl" />
 
       <div className="relative flex items-start justify-between">
@@ -992,7 +984,7 @@ function StatsCard({ icon: Icon, label, value }: any) {
             {label}
           </p>
 
-          <h2 className="text-[24px] font-semibold tracking-tight text-white">
+          <h2 className="text-[24px] font-semibold tracking-tight text-foreground">
             {value}
           </h2>
         </div>

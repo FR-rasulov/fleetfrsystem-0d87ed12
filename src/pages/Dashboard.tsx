@@ -1,67 +1,99 @@
 import { useFleet } from '@/store/FleetContext';
-import { FolderOpen, Building2, Truck, AlertCircle, BarChart3, Wrench, Briefcase, ChevronRight, Flame, DollarSign, ShieldCheck } from 'lucide-react';
+import { FolderOpen, Building2, Truck, AlertCircle, BarChart3, Wrench, Briefcase, ChevronRight, Flame, DollarSign, ShieldCheck, PiggyBank, CreditCard } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { StatusBadge } from '@/components/StatusBadge';
-import { format, subDays } from 'date-fns';
-import { useMemo } from 'react';
+import { format, subDays, startOfMonth } from 'date-fns';
+import { useMemo, useState } from 'react';
 import { computeMaintenance, remainingTone } from '@/components/MaintenancePanel';
 import { computeComplianceStatus } from '@/lib/compliance';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PullToRefresh } from '@/components/PullToRefresh';
 
 export default function Dashboard() {
   const { state } = useFleet();
   const navigate = useNavigate();
+  const [companyFilter, setCompanyFilter] = useState<string>('all');
 
-  const totalCases = state.cases.length;
-  const openCases = state.cases.filter(c => {
+  // Company filter
+  const filteredCases = useMemo(() => {
+    if (companyFilter === 'all') return state.cases;
+    return state.cases.filter(c => c.companyId === companyFilter);
+  }, [state.cases, companyFilter]);
+
+  const filteredVehicleIds = useMemo(() => {
+    if (companyFilter === 'all') return new Set(state.vehicles.map(v => v.id));
+    return new Set(state.vehicles.filter(v => v.companyId === companyFilter).map(v => v.id));
+  }, [state.vehicles, companyFilter]);
+
+  const totalCases = filteredCases.length;
+  const openCases = filteredCases.filter(c => {
     const s = state.statuses.find(st => st.id === c.statusId);
     return s && !s.isFinal;
   }).length;
   const totalCompanies = state.companies.length;
-  const totalVehicles = state.vehicles.length;
+  const totalVehicles = filteredVehicleIds.size;
+
+  // Financial: current month, based on filtered cases
+  const now = new Date();
+  const monthStart = startOfMonth(now);
+  const filteredCaseIds = useMemo(() => new Set(filteredCases.map(c => c.id)), [filteredCases]);
+  const monthPayments = useMemo(() => {
+    return state.payments.filter(p => {
+      if (!filteredCaseIds.has(p.caseId)) return false;
+      return new Date(p.createdAt) >= monthStart;
+    });
+  }, [state.payments, filteredCaseIds, monthStart]);
+
+  const totalPaidThisMonth = useMemo(() =>
+    monthPayments.reduce((sum, p) => sum + (p.paidAmount ?? p.amount), 0),
+  [monthPayments]);
+
+  const totalSavedThisMonth = useMemo(() =>
+    monthPayments.reduce((sum, p) => sum + (p.savingsAmount ?? 0), 0),
+  [monthPayments]);
 
   const recentCases = useMemo(() =>
-    [...state.cases]
+    [...filteredCases]
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
       .slice(0, 5),
-    [state.cases]
+    [filteredCases]
   );
 
   // Cases by status distribution (with %)
   const statusDistribution = useMemo(() => {
     const counts: Record<string, number> = {};
-    state.cases.forEach(c => { counts[c.statusId] = (counts[c.statusId] || 0) + 1; });
+    filteredCases.forEach(c => { counts[c.statusId] = (counts[c.statusId] || 0) + 1; });
     return state.statuses
       .filter(s => counts[s.id])
       .map(s => ({ ...s, count: counts[s.id] || 0 }))
       .sort((a, b) => b.count - a.count);
-  }, [state.cases, state.statuses]);
+  }, [filteredCases, state.statuses]);
   const totalForStatus = statusDistribution.reduce((n, s) => n + s.count, 0) || 1;
 
   // Fleet status distribution
   const fleetStatus = useMemo(() => {
     const map: Record<string, number> = {};
-    state.vehicles.forEach(v => {
+    state.vehicles.filter(v => filteredVehicleIds.has(v.id)).forEach(v => {
       const k = v.status || 'Unset';
       map[k] = (map[k] || 0) + 1;
     });
     return Object.entries(map).map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count);
-  }, [state.vehicles]);
+  }, [state.vehicles, filteredVehicleIds]);
 
   // Ownership distribution
   const ownershipDist = useMemo(() => {
     const map: Record<string, number> = {};
-    state.vehicles.forEach(v => {
+    state.vehicles.filter(v => filteredVehicleIds.has(v.id)).forEach(v => {
       const k = v.ownershipType || 'Unset';
       map[k] = (map[k] || 0) + 1;
     });
     return Object.entries(map).map(([key, count]) => ({ key, count })).sort((a, b) => b.count - a.count);
-  }, [state.vehicles]);
+  }, [state.vehicles, filteredVehicleIds]);
 
   // Maintenance alerts — top 5 vehicles closest to next oil change
   const maintenanceAlerts = useMemo(() => {
     return state.vehicles
-      .filter(v => v.maintenanceEnabled)
+      .filter(v => v.maintenanceEnabled && filteredVehicleIds.has(v.id))
       .map(v => {
         const m = computeMaintenance(v);
         if (!m) return null;
@@ -72,12 +104,12 @@ export default function Dashboard() {
       .filter((x): x is NonNullable<typeof x> => x !== null)
       .sort((a, b) => a.m.remaining - b.m.remaining)
       .slice(0, 5);
-  }, [state.vehicles, state.companies]);
+  }, [state.vehicles, state.companies, filteredVehicleIds]);
 
   // Compliance + PM operational alerts (deep-link into Maintenance & Compliance)
   const opsAlerts = useMemo(() => {
     const out = { complianceExpired: 0, complianceCritical: 0, complianceDueSoon: 0, pmOverdue: 0, pmCritical: 0 };
-    state.vehicles.forEach((v) => {
+    state.vehicles.filter(v => filteredVehicleIds.has(v.id)).forEach((v) => {
       const c = computeComplianceStatus(v);
       if (c.kind === 'expired') out.complianceExpired++;
       else if (c.kind === 'critical') out.complianceCritical++;
@@ -91,13 +123,13 @@ export default function Dashboard() {
       }
     });
     return out;
-  }, [state.vehicles]);
+  }, [state.vehicles, filteredVehicleIds]);
 
   // Analytics — last 30 days, completed cases only
   const analytics = useMemo(() => {
     const finalIds = new Set(state.statuses.filter(s => s.isFinal).map(s => s.id));
     const cutoff = subDays(new Date(), 30);
-    const completed = state.cases.filter(c => {
+    const completed = filteredCases.filter(c => {
       if (!finalIds.has(c.statusId)) return false;
       const d = c.doneDate ? new Date(c.doneDate) : new Date(c.createdAt);
       return d >= cutoff;
@@ -105,7 +137,7 @@ export default function Dashboard() {
     const issueCounts: Record<string, number> = {};
     const costByCat: Record<string, number> = {};
     const paySum: Record<string, number> = {};
-    state.payments.forEach(p => { paySum[p.caseId] = (paySum[p.caseId] || 0) + p.amount; });
+    state.payments.forEach(p => { paySum[p.caseId] = (paySum[p.caseId] || 0) + (p.paidAmount ?? p.amount); });
     completed.forEach(c => {
       const cat = c.category || 'Uncategorized';
       issueCounts[cat] = (issueCounts[cat] || 0) + 1;
@@ -118,7 +150,7 @@ export default function Dashboard() {
       mostExpensive: costRanked[0] || null,
       completedCount: completed.length,
     };
-  }, [state.cases, state.statuses, state.payments]);
+  }, [filteredCases, state.statuses, state.payments]);
 
   const stats = [
     { label: 'Open Cases', value: openCases, icon: AlertCircle, accent: 'text-primary' },
@@ -132,9 +164,21 @@ export default function Dashboard() {
   return (
     <PullToRefresh onRefresh={onRefresh}>
     <div className="max-w-6xl mx-auto animate-fade-in">
-      <div className="mb-8">
-        <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-        <p className="text-sm text-muted-foreground mt-1">Fleet operations overview</p>
+      <div className="mb-8 flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+          <p className="text-sm text-muted-foreground mt-1">Fleet operations overview</p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Building2 className="h-4 w-4 text-muted-foreground" />
+          <Select value={companyFilter} onValueChange={setCompanyFilter}>
+            <SelectTrigger className="h-9 w-[200px] text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Companies</SelectItem>
+              {state.companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       {/* Stats */}
@@ -148,6 +192,40 @@ export default function Dashboard() {
             <p className="text-2xl font-semibold tabular-nums">{s.value}</p>
           </div>
         ))}
+      </div>
+
+      {/* Financial widgets — Total Paid & Total Saved This Month */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+        <div className="surface-1 rounded-lg border border-border p-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Total Paid This Month</span>
+            <CreditCard className="h-4 w-4 text-emerald-500" />
+          </div>
+          <p className="text-2xl font-semibold tabular-nums">
+            ${totalPaidThisMonth.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+          </p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {monthPayments.length} payment{monthPayments.length === 1 ? '' : 's'}
+          </p>
+        </div>
+        <div className="surface-1 rounded-lg border border-border p-4">
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Total Saved This Month</span>
+            <PiggyBank className="h-4 w-4 text-emerald-500" />
+          </div>
+          <p className="text-2xl font-semibold tabular-nums">
+            {totalSavedThisMonth > 0 ? (
+              <span className="text-emerald-500">${totalSavedThisMonth.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            ) : (
+              <span className="text-muted-foreground">$0.00</span>
+            )}
+          </p>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            {totalSavedThisMonth > 0
+              ? `Saved across ${monthPayments.filter(p => (p.savingsAmount ?? 0) > 0).length} payments`
+              : 'No savings recorded this month'}
+          </p>
+        </div>
       </div>
 
       {/* Analytics — completed cases, last 30 days */}

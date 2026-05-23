@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { FileText, Play, Download, Pencil, RefreshCw, Trash2, ExternalLink, Check, X, FileType2 } from 'lucide-react';
 import { openInNewTab, triggerDownload, isLegacyUrl, getFileType } from '@/lib/fileUtils';
 import { uploadFile } from '@/lib/storage';
+import { UploaderAttribution } from '@/components/common/UploaderAttribution';
 import type { VehicleAttachment } from '@/types';
 
 interface FileTileProps {
@@ -151,6 +152,13 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
           </button>
         )}
       </div>
+
+      {/* Uploader attribution */}
+      {file.uploadedBy && (
+        <div className="px-2.5 pb-1">
+          <UploaderAttribution actor={file.uploadedBy} uploadedAt={file.createdAt} />
+        </div>
+      )}
 
       {/* Hover actions */}
       <div className="absolute top-1.5 right-1.5 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">

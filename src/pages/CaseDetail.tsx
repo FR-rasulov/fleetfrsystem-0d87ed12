@@ -241,13 +241,17 @@ function InlineSelectEdit({
 
 /* ── Inline system log row (status changes, case created) ── */
 function SystemLog({ log }: { log: ActivityLogEntry }) {
+  const actorName = log.actorSnapshot?.displayName;
   return (
-    <div id={`msg-${log.id}`} className="flex items-center gap-2 py-1 px-3">
-      <div className="h-1 w-1 rounded-full bg-muted-foreground/40" />
-      <p className="text-[11px] text-muted-foreground/60 flex-1">
+    <div id={`msg-${log.id}`} className="flex items-center gap-1.5 py-1 px-3">
+      <div className="h-1 w-1 rounded-full bg-muted-foreground/40 shrink-0" />
+      <p className="text-[11px] text-muted-foreground/70 flex-1 min-w-0">
+        {actorName && (
+          <span className="font-medium text-muted-foreground/90">{actorName}</span>
+        )}{" "}
         {log.message}
       </p>
-      <span className="text-[10px] text-muted-foreground/40">
+      <span className="text-[10px] text-muted-foreground/40 whitespace-nowrap">
         {format(new Date(log.createdAt), "h:mm a")}
       </span>
     </div>
@@ -421,10 +425,16 @@ export default function CaseDetail() {
   }, []);
   const [payAmount, setPayAmount] = useState("");
   const [payMethod, setPayMethod] = useState("");
+  const [payOriginalAmount, setPayOriginalAmount] = useState("");
+  const [payPaidAmount, setPayPaidAmount] = useState("");
+  const [paySavingsReason, setPaySavingsReason] = useState("");
   const [showPayment, setShowPayment] = useState(false);
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null);
   const [editPayAmount, setEditPayAmount] = useState("");
   const [editPayMethod, setEditPayMethod] = useState("");
+  const [editPayOriginalAmount, setEditPayOriginalAmount] = useState("");
+  const [editPayPaidAmount, setEditPayPaidAmount] = useState("");
+  const [editPaySavingsReason, setEditPaySavingsReason] = useState("");
   const [showServiceStop, setShowServiceStop] = useState(false);
   const [stopShopName, setStopShopName] = useState("");
   const [stopAddress, setStopAddress] = useState("");
@@ -697,16 +707,37 @@ export default function CaseDetail() {
   const handlePayment = () => {
     const amount = parseFloat(payAmount);
     if (!amount || !payMethod) return;
-    addPayment({ caseId: caseData.id, amount, method: payMethod });
+    const originalAmount = payOriginalAmount ? parseFloat(payOriginalAmount) : undefined;
+    const paidAmount = payPaidAmount ? parseFloat(payPaidAmount) : undefined;
+    addPayment({
+      caseId: caseData.id,
+      amount,
+      method: payMethod,
+      originalAmount,
+      paidAmount,
+      savingsReason: paySavingsReason.trim() || undefined,
+    });
     setPayAmount("");
     setPayMethod("");
+    setPayOriginalAmount("");
+    setPayPaidAmount("");
+    setPaySavingsReason("");
     setShowPayment(false);
   };
 
   const handleEditPayment = (p: (typeof payments)[0]) => {
     const amount = parseFloat(editPayAmount);
     if (!amount || !editPayMethod) return;
-    updatePayment({ ...p, amount, method: editPayMethod });
+    const originalAmount = editPayOriginalAmount ? parseFloat(editPayOriginalAmount) : undefined;
+    const paidAmount = editPayPaidAmount ? parseFloat(editPayPaidAmount) : undefined;
+    updatePayment({
+      ...p,
+      amount,
+      method: editPayMethod,
+      originalAmount,
+      paidAmount,
+      savingsReason: editPaySavingsReason.trim() || undefined,
+    });
     setEditingPaymentId(null);
   };
 
@@ -1328,6 +1359,40 @@ export default function CaseDetail() {
                     ))}
                   </SelectContent>
                 </Select>
+                <div className="border-t border-border pt-2 mt-2 space-y-2">
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Savings Tracking</p>
+                  <Input
+                    type="number"
+                    placeholder="Original amount (e.g. 700)"
+                    value={payOriginalAmount}
+                    onChange={(e) => setPayOriginalAmount(e.target.value)}
+                  />
+                  <Input
+                    type="number"
+                    placeholder="Paid amount (e.g. 600)"
+                    value={payPaidAmount}
+                    onChange={(e) => setPayPaidAmount(e.target.value)}
+                  />
+                  {payOriginalAmount && payPaidAmount && (
+                    <div className="text-xs font-medium">
+                      {(() => {
+                        const orig = parseFloat(payOriginalAmount);
+                        const paid = parseFloat(payPaidAmount);
+                        if (paid > orig) return <span className="text-destructive">Paid cannot exceed original</span>;
+                        const saved = orig - paid;
+                        return saved > 0
+                          ? <span className="text-emerald-500">Savings: ${saved.toFixed(2)}</span>
+                          : <span className="text-muted-foreground">No savings</span>;
+                      })()}
+                    </div>
+                  )}
+                  <Textarea
+                    placeholder="Savings reason (required if savings > 0)"
+                    value={paySavingsReason}
+                    onChange={(e) => setPaySavingsReason(e.target.value)}
+                    className="min-h-[60px] text-sm"
+                  />
+                </div>
                 <Button
                   size="sm"
                   onClick={handlePayment}
@@ -1372,6 +1437,42 @@ export default function CaseDetail() {
                             ))}
                           </SelectContent>
                         </Select>
+                        <div className="border-t border-border pt-2 space-y-2">
+                          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Savings Tracking</p>
+                          <Input
+                            type="number"
+                            placeholder="Original amount"
+                            value={editPayOriginalAmount}
+                            onChange={(e) => setEditPayOriginalAmount(e.target.value)}
+                            className="h-7 text-sm"
+                          />
+                          <Input
+                            type="number"
+                            placeholder="Paid amount"
+                            value={editPayPaidAmount}
+                            onChange={(e) => setEditPayPaidAmount(e.target.value)}
+                            className="h-7 text-sm"
+                          />
+                          {editPayOriginalAmount && editPayPaidAmount && (
+                            <div className="text-xs font-medium">
+                              {(() => {
+                                const orig = parseFloat(editPayOriginalAmount);
+                                const paid = parseFloat(editPayPaidAmount);
+                                if (paid > orig) return <span className="text-destructive">Paid cannot exceed original</span>;
+                                const saved = orig - paid;
+                                return saved > 0
+                                  ? <span className="text-emerald-500">Savings: ${saved.toFixed(2)}</span>
+                                  : <span className="text-muted-foreground">No savings</span>;
+                              })()}
+                            </div>
+                          )}
+                          <Textarea
+                            placeholder="Savings reason (required if savings > 0)"
+                            value={editPaySavingsReason}
+                            onChange={(e) => setEditPaySavingsReason(e.target.value)}
+                            className="min-h-[50px] text-sm"
+                          />
+                        </div>
                         <div className="flex gap-1">
                           <Button
                             size="sm"
@@ -1391,33 +1492,60 @@ export default function CaseDetail() {
                         </div>
                       </div>
                     ) : (
-                      <div className="flex items-center justify-between text-sm">
-                        <div>
-                          <span className="font-medium">
-                            ${p.amount.toFixed(2)}
-                          </span>
-                          <span className="text-muted-foreground text-xs ml-2">
-                            {p.method}
-                          </span>
+                      <div>
+                        <div className="flex items-center justify-between text-sm">
+                          <div>
+                            <span className="font-medium">
+                              ${p.amount.toFixed(2)}
+                            </span>
+                            <span className="text-muted-foreground text-xs ml-2">
+                              {p.method}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            <button
+                              onClick={() => {
+                                setEditingPaymentId(p.id);
+                                setEditPayAmount(String(p.amount));
+                                setEditPayMethod(p.method);
+                                setEditPayOriginalAmount(p.originalAmount != null ? String(p.originalAmount) : "");
+                                setEditPayPaidAmount(p.paidAmount != null ? String(p.paidAmount) : "");
+                                setEditPaySavingsReason(p.savingsReason || "");
+                              }}
+                              className="text-muted-foreground hover:text-foreground transition-colors"
+                            >
+                              <Pencil className="h-3 w-3" />
+                            </button>
+                            <button
+                              onClick={() => deletePayment(p.id)}
+                              className="text-muted-foreground hover:text-destructive transition-colors"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => {
-                              setEditingPaymentId(p.id);
-                              setEditPayAmount(String(p.amount));
-                              setEditPayMethod(p.method);
-                            }}
-                            className="text-muted-foreground hover:text-foreground transition-colors"
-                          >
-                            <Pencil className="h-3 w-3" />
-                          </button>
-                          <button
-                            onClick={() => deletePayment(p.id)}
-                            className="text-muted-foreground hover:text-destructive transition-colors"
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </button>
-                        </div>
+                        {/* Savings details */}
+                        {p.savingsAmount != null && (
+                          <div className="mt-1.5 flex items-center gap-2 text-xs">
+                            {p.savingsAmount > 0 ? (
+                              <>
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-emerald-500 font-semibold text-[10px] uppercase tracking-wider">
+                                  SAVED ${p.savingsAmount.toFixed(2)}
+                                </span>
+                                {p.savingsAmount > 0 && p.savingsReason && (
+                                  <span className="text-muted-foreground truncate">— {p.savingsReason}</span>
+                                )}
+                              </>
+                            ) : (
+                              <span className="text-muted-foreground/60 italic">No savings</span>
+                            )}
+                            {p.originalAmount != null && p.paidAmount != null && (
+                              <span className="text-muted-foreground/40">
+                                Original ${p.originalAmount.toFixed(2)} · Paid ${p.paidAmount.toFixed(2)}
+                              </span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>

@@ -35,6 +35,20 @@ export default function Cases() {
     return m;
   }, [state.payments]);
 
+  // Savings per case (total savings amount across all payments for this case)
+  const savingsByCase = useMemo(() => {
+    const m = new Map<string, { total: number; reasons: string[] }>();
+    state.payments.forEach(p => {
+      if (p.savingsAmount && p.savingsAmount > 0) {
+        const entry = m.get(p.caseId) || { total: 0, reasons: [] };
+        entry.total += p.savingsAmount;
+        if (p.savingsReason) entry.reasons.push(p.savingsReason.toLowerCase());
+        m.set(p.caseId, entry);
+      }
+    });
+    return m;
+  }, [state.payments]);
+
   const filtered = state.cases
     .filter(c => {
       if (statusFilter !== 'all' && c.statusId !== statusFilter) return false;
@@ -44,6 +58,7 @@ export default function Cases() {
         const company = state.companies.find(co => co.id === c.companyId);
         const vehicle = state.vehicles.find(v => v.id === c.vehicleId);
         const total = paymentsByCase.get(c.id) || 0;
+        const savings = savingsByCase.get(c.id);
         const hay = [
           c.caseNumber, c.issueDescription, c.driverName,
           company?.name,
@@ -51,6 +66,11 @@ export default function Cases() {
           c.address, c.responsibleParty, c.category,
           total ? total.toFixed(2) : '',
           total ? `$${total.toFixed(2)}` : '',
+          // Savings searchable
+          savings ? savings.total.toFixed(2) : '',
+          savings ? `$${savings.total.toFixed(2)}` : '',
+          savings ? `saved $${savings.total.toFixed(2)}` : '',
+          ...(savings?.reasons || []),
         ].filter(Boolean).join(' ').toLowerCase();
         return hay.includes(q) || hay.includes(qNorm);
       }
@@ -197,11 +217,22 @@ export default function Cases() {
                       <td className="px-4 py-2.5 hidden md:table-cell">
                         {(() => {
                           const total = paymentsByCase.get(c.id) || 0;
-                          return total > 0 ? (
-                            <span className="inline-flex items-center text-[11px] px-2 py-0.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-emerald-500 font-medium whitespace-nowrap">
-                              Paid ${total.toFixed(2)}
-                            </span>
-                          ) : <span className="text-muted-foreground text-xs">—</span>;
+                          const savings = savingsByCase.get(c.id);
+                          if (total > 0) {
+                            return (
+                              <div className="flex flex-col gap-0.5">
+                                <span className="inline-flex items-center text-[11px] px-2 py-0.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-emerald-500 font-medium whitespace-nowrap">
+                                  Paid ${total.toFixed(2)}
+                                </span>
+                                {savings && savings.total > 0 && (
+                                  <span className="inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-md border border-emerald-500/15 bg-emerald-500/5 text-emerald-500/80 font-medium whitespace-nowrap">
+                                    Saved $${savings.total.toFixed(2)}
+                                  </span>
+                                )}
+                              </div>
+                            );
+                          }
+                          return <span className="text-muted-foreground text-xs">—</span>;
                         })()}
                       </td>
                       <td className="px-4 py-2.5 text-xs text-muted-foreground hidden sm:table-cell whitespace-nowrap">

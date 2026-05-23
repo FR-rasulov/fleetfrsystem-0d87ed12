@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useFleet } from '@/store/FleetContext';
-import { Calendar as CalendarIcon, BarChart3, TrendingUp, TrendingDown, Minus, Building2, Truck, Container } from 'lucide-react';
+import { Calendar as CalendarIcon, BarChart3, TrendingUp, TrendingDown, Minus, Building2, Truck, Container, PiggyBank } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -79,9 +79,21 @@ export default function Reports() {
   const truckCases = useMemo(() => completedInRange.filter(c => isTruckCase(c.id)), [completedInRange]);
   const trailerCases = useMemo(() => completedInRange.filter(c => isTrailerCase(c.id)), [completedInRange]);
 
+  // Payments: use paidAmount (operational actuals) when available, fallback to amount
   const paymentsByCase = useMemo(() => {
     const m: Record<string, number> = {};
-    state.payments.forEach(p => { m[p.caseId] = (m[p.caseId] || 0) + p.amount; });
+    state.payments.forEach(p => { m[p.caseId] = (m[p.caseId] || 0) + (p.paidAmount ?? p.amount); });
+    return m;
+  }, [state.payments]);
+
+  // Savings per case
+  const savingsByCase = useMemo(() => {
+    const m: Record<string, number> = {};
+    state.payments.forEach(p => {
+      if (p.savingsAmount && p.savingsAmount > 0) {
+        m[p.caseId] = (m[p.caseId] || 0) + p.savingsAmount;
+      }
+    });
     return m;
   }, [state.payments]);
 
@@ -113,6 +125,11 @@ export default function Reports() {
   const totalCases = scopedCases.length;
   const trucksCount = truckCases.length;
   const trailersCount = trailerCases.length;
+
+  // Total savings across all completed cases in range
+  const totalSavings = useMemo(() =>
+    scopedCases.reduce((sum, c) => sum + (savingsByCase[c.id] || 0), 0),
+  [scopedCases, savingsByCase]);
 
   const mostCommonIssue = activeCatList[0];
   const highestCostCategory = [...activeCatList].sort((a, b) => b.cost - a.cost)[0];
@@ -226,6 +243,7 @@ export default function Reports() {
         <SummaryTile label="Truck cases" value={trucksCount.toString()} icon={<Truck className="h-3.5 w-3.5" />} />
         <SummaryTile label="Trailer cases" value={trailersCount.toString()} icon={<Container className="h-3.5 w-3.5" />} />
         <SummaryTile label="Total spend" value={fmtMoney(totalSpend)} highlight />
+        <SummaryTile label="Total savings" value={fmtMoney(totalSavings)} icon={<PiggyBank className="h-3.5 w-3.5" />} savings />
       </div>
 
       {/* Scope tabs */}
@@ -331,6 +349,8 @@ export default function Reports() {
           <Stat label="Most common issue" value={mostCommonIssue ? `${mostCommonIssue.category} (${mostCommonIssue.count})` : '—'} />
           <Stat label="Highest cost category" value={highestCostCategory ? `${highestCostCategory.category} (${fmtMoney(highestCostCategory.cost)})` : '—'} />
           <Stat label="Total spend" value={fmtMoney(totalSpend)} />
+          <Stat label="Total savings" value={fmtMoney(totalSavings)} savingsStat />
+          <Stat label="Avg savings per case" value={totalCases > 0 ? fmtMoney(totalSavings / totalCases) : '$0.00'} />
         </div>
 
         {showComparison && prevSpend !== null && (
@@ -342,11 +362,11 @@ export default function Reports() {
   );
 }
 
-function SummaryTile({ label, value, icon, highlight }: { label: string; value: string; icon?: React.ReactNode; highlight?: boolean }) {
+function SummaryTile({ label, value, icon, highlight, savings }: { label: string; value: string; icon?: React.ReactNode; highlight?: boolean; savings?: boolean }) {
   return (
-    <div className={cn('rounded-lg border p-4', highlight ? 'border-primary/30 bg-primary/5' : 'border-border surface-1')}>
+    <div className={cn('rounded-lg border p-4', savings ? 'border-emerald-500/30 bg-emerald-500/5' : highlight ? 'border-primary/30 bg-primary/5' : 'border-border surface-1')}>
       <div className="text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">{icon}{label}</div>
-      <div className="text-xl font-semibold tabular-nums mt-1">{value}</div>
+      <div className={cn('text-xl font-semibold tabular-nums mt-1', savings && 'text-emerald-500')}>{value}</div>
     </div>
   );
 }
@@ -367,11 +387,11 @@ function DateBtn({ date, onChange }: { date: Date; onChange: (d: Date) => void }
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Stat({ label, value, savingsStat }: { label: string; value: string; savingsStat?: boolean }) {
   return (
     <div>
       <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">{label}</div>
-      <div className="text-base font-semibold tabular-nums">{value}</div>
+      <div className={cn('text-base font-semibold tabular-nums', savingsStat && 'text-emerald-500')}>{value}</div>
     </div>
   );
 }

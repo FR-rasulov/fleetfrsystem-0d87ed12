@@ -106,6 +106,12 @@ export interface VehicleAttachment {
   status?: 'uploading' | 'done' | 'error';
   /** Optional category to group within the vehicle Files area. */
   category?: 'compliance' | 'maintenance' | 'general';
+  /** Actor attribution: who uploaded this file. */
+  uploadedBy?: {
+    displayName: string;
+    avatarUrl: string | null;
+    email: string;
+  };
 }
 
 export interface ComplianceInspection {
@@ -173,6 +179,14 @@ export interface Payment {
   caseId: string;
   amount: number;
   method: string;
+  /** Original repair cost before savings — required when payment exists. */
+  originalAmount?: number;
+  /** Final paid amount (what was actually paid). Defaults to amount for backward compat. */
+  paidAmount?: number;
+  /** Auto-calculated: originalAmount - paidAmount. Stored for queryability. */
+  savingsAmount?: number;
+  /** Required if savings > 0. e.g. "negotiated labor discount" */
+  savingsReason?: string;
   createdAt: string;
 }
 
@@ -202,6 +216,13 @@ export interface ActivityLogEntry {
   caption?: string;
   editedAt?: string;
   status?: 'uploading' | 'done' | 'error';
+  /** Actor attribution for historically-accurate display. */
+  actorId?: string;
+  actorSnapshot?: {
+    displayName: string;
+    avatarUrl: string | null;
+    email: string;
+  };
 }
 
 export interface Case {

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useFleet } from "@/store/FleetContext";
+import { logActivity } from "@/lib/activity";
 import { useNavigate } from "react-router-dom";
 import {
   Search,
@@ -293,6 +294,11 @@ export default function Gallery() {
       }
       setDeleteProgress({ done: i + 1, total: atts.length });
     }
+    // Log each deleted attachment
+    for (const a of atts) {
+      logActivity({ action: "file.deleted", entityType: a.entity_type, entityId: a.entity_id, metadata: { fileName: a.name, fileType: a.file_type, galleryDelete: "true" } });
+    }
+
     const keys = new Set(
       atts.map((a) =>
         [a.entity_type, a.entity_id, a.storage_path || a.url].join("::"),

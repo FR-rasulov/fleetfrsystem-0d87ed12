@@ -9,7 +9,7 @@ import React, {
 import { v4 as uuid } from "uuid";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
 import { deleteFile } from "@/lib/storage";
-import { logActivity } from "@/lib/activity";
+import { logActivity, getCurrentActor } from "@/lib/activity";
 
 // Cast to `any` to relax generated jsonb typing for nested attachment objects.
 // Runtime payload is still JSON-serializable; this only skips compile-time checks.
@@ -565,6 +565,10 @@ const paymentFromRow = (r: any): Payment => ({
   caseId: r.case_id,
   amount: Number(r.amount),
   method: r.method || "",
+  originalAmount: r.original_amount != null ? Number(r.original_amount) : undefined,
+  paidAmount: r.paid_amount != null ? Number(r.paid_amount) : undefined,
+  savingsAmount: r.savings_amount != null ? Number(r.savings_amount) : undefined,
+  savingsReason: r.savings_reason || undefined,
   createdAt: r.created_at,
 });
 const logFromRow = (r: any): ActivityLogEntry => ({
@@ -581,6 +585,8 @@ const logFromRow = (r: any): ActivityLogEntry => ({
   editedAt: r.edited_at || undefined,
   status: r.status || undefined,
   createdAt: r.created_at,
+  actorId: r.actor_id || undefined,
+  actorSnapshot: r.actor_snapshot || undefined,
 });
 const logToRow = (l: Partial<ActivityLogEntry>) => ({
   ...(l.id ? { id: l.id } : {}),
@@ -1141,6 +1147,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       replyToId?: string,
       attachmentId?: string,
     ) => {
+      const actor = getCurrentActor();
       const log: ActivityLogEntry = {
         id: uuid(),
         caseId,
@@ -1150,11 +1157,17 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         metadata,
         replyToId,
         attachmentId,
+        actorId: actor?.id,
+        actorSnapshot: actor?.snapshot,
       };
       dispatch({ type: "ADD_LOG", payload: log });
       supabase
         .from("activity_logs")
-        .insert(logToRow(log))
+        .insert({
+          ...logToRow(log),
+          actor_id: actor?.id || null,
+          actor_snapshot: actor?.snapshot ? (actor.snapshot as any) : null,
+        })
         .then(({ error }) => {
           if (error) logErr("insert activity_log", error);
         });
@@ -1317,6 +1330,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }) => {
           if (error) logErr("update case", error);
         });
+      logActivity({ action: "case.updated", entityType: "case", entityId: c.id, metadata: { caseNumber: c.caseNumber } });
     },
     patchCase: (id, updater) => {
       const current = state.cases.find((c) => c.id === id);
@@ -1331,6 +1345,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }) => {
           if (error) logErr("patch case", error);
         });
+      logActivity({ action: "case.updated", entityType: "case", entityId: id, metadata: { caseNumber: current.caseNumber } });
     },
     deleteCase: (id) => {
       const c = state.cases.find((x) => x.id === id);
@@ -1344,6 +1359,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           if (error) logErr("delete case", error);
         });
       cleanupStorage(paths);
+      logActivity({ action: "case.deleted", entityType: "case", entityId: id, metadata: { caseNumber: c?.caseNumber } });
     },
     updateCaseStatus: (caseId, statusId) => {
       const c = state.cases.find((x) => x.id === caseId);
@@ -1368,6 +1384,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         "status_change",
         `Status changed from "${oldStatus?.name || "Unknown"}" to "${newStatus.name}"`,
       );
+      logActivity({ action: "case.status_changed", entityType: "case", entityId: caseId, metadata: { from: oldStatus?.name || "Unknown", to: newStatus.name } });
     },
 
     addAttachment: (caseId, att) => {
@@ -1395,6 +1412,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         undefined,
         attachment.id,
       );
+      logActivity({ action: "file.uploaded", entityType: "case", entityId: caseId, metadata: { fileName: att.name, attachmentId: attachment.id } });
     },
     addAttachmentGroup: (caseId, atts, caption) => {
       // Phase 3: attachments live in the `attachments` table only — DO NOT mutate
@@ -1423,6 +1441,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }) => {
           if (error) logErr("insert log group", error);
         });
+      if (atts.length > 0) {
+        logActivity({ action: "file.uploaded", entityType: "case", entityId: caseId, metadata: { fileCount: String(atts.length), firstFileName: atts[0].name } });
+      }
       return log;
     },
     deleteAttachment: (caseId, attachmentId) => {
@@ -1447,11 +1468,18 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         "attachment",
         `Attachment "${att?.name || "unknown"}" removed`,
       );
+      logActivity({ action: "file.deleted", entityType: "case", entityId: caseId, metadata: { fileName: att?.name || "unknown", attachmentId } });
     },
 
     addPayment: (data) => {
+      // Compute savings
+      let savingsAmount: number | undefined;
+      if (data.originalAmount != null && data.paidAmount != null) {
+        savingsAmount = Math.max(0, data.originalAmount - data.paidAmount);
+      }
       const payment: Payment = {
         ...data,
+        savingsAmount,
         id: uuid(),
         createdAt: new Date().toISOString(),
       };
@@ -1463,32 +1491,76 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           case_id: payment.caseId,
           amount: payment.amount,
           method: payment.method,
+          original_amount: payment.originalAmount ?? null,
+          paid_amount: payment.paidAmount ?? null,
+          savings_amount: payment.savingsAmount ?? null,
+          savings_reason: payment.savingsReason ?? null,
           created_at: payment.createdAt,
         })
         .then(({ error }) => {
           if (error) logErr("insert payment", error);
         });
-      addLog(
-        data.caseId,
-        "payment",
-        `Payment of $${data.amount.toFixed(2)} via ${data.method} added`,
-      );
+
+      // Build detailed activity message
+      let activityMsg = `Payment of $${data.amount.toFixed(2)} via ${data.method} added`;
+      if (payment.originalAmount != null && payment.paidAmount != null) {
+        activityMsg += ` — Original: $${payment.originalAmount.toFixed(2)}, Paid: $${payment.paidAmount.toFixed(2)}`;
+        if (payment.savingsAmount && payment.savingsAmount > 0) {
+          activityMsg += `, Saved: $${payment.savingsAmount.toFixed(2)}`;
+          if (payment.savingsReason) activityMsg += ` (${payment.savingsReason})`;
+        }
+      }
+      addLog(data.caseId, "payment", activityMsg);
+      logActivity({
+        action: "case.payment",
+        entityType: "case",
+        entityId: data.caseId,
+        metadata: {
+          amount: String(data.amount),
+          method: data.method,
+          action: "added",
+          originalAmount: data.originalAmount != null ? String(data.originalAmount) : undefined,
+          paidAmount: data.paidAmount != null ? String(data.paidAmount) : undefined,
+          savingsAmount: savingsAmount != null ? String(savingsAmount) : undefined,
+          savingsReason: data.savingsReason,
+        },
+      });
       return payment;
     },
     updatePayment: (payment) => {
-      dispatch({ type: "UPDATE_PAYMENT", payload: payment });
+      // Re-compute savings on update
+      let savingsAmount: number | undefined;
+      if (payment.originalAmount != null && payment.paidAmount != null) {
+        savingsAmount = Math.max(0, payment.originalAmount - payment.paidAmount);
+      }
+      const updated: Payment = { ...payment, savingsAmount };
+      dispatch({ type: "UPDATE_PAYMENT", payload: updated });
       supabase
         .from("payments")
-        .update({ amount: payment.amount, method: payment.method })
+        .update({
+          amount: updated.amount,
+          method: updated.method,
+          original_amount: updated.originalAmount ?? null,
+          paid_amount: updated.paidAmount ?? null,
+          savings_amount: updated.savingsAmount ?? null,
+          savings_reason: updated.savingsReason ?? null,
+        })
         .eq("id", payment.id)
         .then(({ error }) => {
           if (error) logErr("update payment", error);
         });
-      addLog(
-        payment.caseId,
-        "payment",
-        `Payment updated to $${payment.amount.toFixed(2)} via ${payment.method}`,
-      );
+
+      // Build detailed activity message
+      let activityMsg = `Payment updated to $${updated.amount.toFixed(2)} via ${updated.method}`;
+      if (updated.originalAmount != null && updated.paidAmount != null) {
+        activityMsg += ` — Original: $${updated.originalAmount.toFixed(2)}, Paid: $${updated.paidAmount.toFixed(2)}`;
+        if (updated.savingsAmount && updated.savingsAmount > 0) {
+          activityMsg += `, Saved: $${updated.savingsAmount.toFixed(2)}`;
+          if (updated.savingsReason) activityMsg += ` (${updated.savingsReason})`;
+        }
+      }
+      addLog(payment.caseId, "payment", activityMsg);
+      logActivity({ action: "case.payment", entityType: "case", entityId: payment.caseId, metadata: { amount: String(payment.amount), method: payment.method, action: "updated", originalAmount: updated.originalAmount != null ? String(updated.originalAmount) : undefined, paidAmount: updated.paidAmount != null ? String(updated.paidAmount) : undefined, savingsAmount: savingsAmount != null ? String(savingsAmount) : undefined, savingsReason: updated.savingsReason } });
     },
     deletePayment: (id) => {
       const p = state.payments.find((x) => x.id === id);
@@ -1500,16 +1572,20 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }) => {
           if (error) logErr("delete payment", error);
         });
-      if (p)
-        addLog(
-          p.caseId,
-          "payment",
-          `Payment of $${p.amount.toFixed(2)} removed`,
-        );
+      if (p) {
+        let msg = `Payment of $${p.amount.toFixed(2)} removed`;
+        if (p.savingsAmount && p.savingsAmount > 0) {
+          msg += ` (Saved $${p.savingsAmount.toFixed(2)} — ${p.savingsReason || "no reason given"})`;
+        }
+        addLog(p.caseId, "payment", msg);
+        logActivity({ action: "case.payment", entityType: "case", entityId: p.caseId, metadata: { amount: String(p.amount), method: p.method, action: "deleted", savingsAmount: p.savingsAmount != null ? String(p.savingsAmount) : undefined, savingsReason: p.savingsReason } });
+      }
     },
 
-    addNote: (caseId, message, replyToId) =>
-      addLog(caseId, "note", message, undefined, replyToId),
+    addNote: (caseId, message, replyToId) => {
+      addLog(caseId, "note", message, undefined, replyToId);
+      logActivity({ action: "note.added", entityType: "case", entityId: caseId, metadata: { hasReply: String(!!replyToId) } });
+    },
     updateLog: (log) => {
       dispatch({ type: "UPDATE_LOG", payload: log });
       const { id, ...patch } = logToRow(log);
@@ -1520,6 +1596,8 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }) => {
           if (error) logErr("update log", error);
         });
+      if (log.type === "note")
+        logActivity({ action: "note.edited", entityType: "case", entityId: log.caseId, metadata: { logId: log.id } });
     },
     deleteLog: (id) => {
       dispatch({ type: "DELETE_LOG", payload: id });
@@ -1584,6 +1662,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           ...(stop.note ? { note: stop.note } : {}),
         },
       );
+      logActivity({ action: "case.service_stop", entityType: "case", entityId: caseId, metadata: { shopName: stop.shopName, address: stop.address, stopId: serviceStop.id } });
     },
 
     setStatuses: (statuses) => {
@@ -1666,6 +1745,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         ...inspection,
         updatedAt: new Date().toISOString(),
       };
+      const isNew = !state.inspections.find((i) => i.id === inspection.id);
       dispatch({ type: "UPSERT_INSPECTION", payload: next });
       supabase
         .from("weekly_inspections")
@@ -1673,6 +1753,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .then(({ error }: any) => {
           if (error) logErr("upsert weekly_inspection", error);
         });
+      logActivity({ action: isNew ? "inspection.uploaded" : "inspection.renewed", entityType: "vehicle", entityId: inspection.vehicleId, metadata: { inspectionId: inspection.id, weekStart: inspection.weekStart, statusId: inspection.statusId } });
     },
     deleteInspection: (id) => {
       const insp = state.inspections.find((i) => i.id === id);
@@ -1686,6 +1767,8 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           if (error) logErr("delete weekly_inspection", error);
         });
       cleanupStorage(paths);
+      if (insp)
+        logActivity({ action: "inspection.deleted", entityType: "vehicle", entityId: insp.vehicleId, metadata: { inspectionId: id, weekStart: insp.weekStart } });
     },
     setInspectionStatuses: (statuses) => {
       const prev = state.inspectionStatuses;
@@ -1898,6 +1981,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           ...(cs.shopPhoneSnapshot ? { phone: cs.shopPhoneSnapshot } : {}),
         },
       );
+      logActivity({ action: "case.shop_linked", entityType: "case", entityId: caseId, metadata: { caseShopId: cs.id, shopName: cs.shopNameSnapshot, shopId: cs.shopId } });
     },
     updateCaseShopNote: (id: string, note: string) => {
       dispatch({
@@ -1949,6 +2033,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           "system",
           `Linked shop removed: ${cs.shopNameSnapshot}`,
         );
+        logActivity({ action: "case.shop_unlinked", entityType: "case", entityId: cs.caseId, metadata: { caseShopId: cs.id, shopName: cs.shopNameSnapshot } });
       }
     },
     removeServiceStop: async (id: string) => {
@@ -1989,6 +2074,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           });
       }
       addLog(owningCaseId, "system", `Service stop deleted: ${stopName}`);
+      logActivity({ action: "case.service_stop", entityType: "case", entityId: owningCaseId, metadata: { stopName, action: "deleted" } });
     },
     deleteAttachmentEverywhere: async ({ id, url, storagePath }) => {
       const normalize = (u?: string | null) => {
