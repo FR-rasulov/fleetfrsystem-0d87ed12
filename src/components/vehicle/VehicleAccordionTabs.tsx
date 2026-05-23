@@ -20,6 +20,7 @@ import { supabase } from '@/integrations/supabase/client';
 import {
   computeComplianceStatus, complianceTone, defaultExpirationFor, getActiveInspection,
 } from '@/lib/compliance';
+import { getCurrentActor } from '@/lib/activity';
 import type { ComplianceInspection, Vehicle, VehicleAttachment } from '@/types';
 
 interface Props {
@@ -138,6 +139,7 @@ function CompliancePanel({
   };
 
   const renewSubmit = (data: { performedDate: string; expirationDate: string; notes?: string; attachmentIds: string[] }) => {
+    const actor = getCurrentActor();
     const next: ComplianceInspection[] = inspections.map((i) =>
       i.id === active?.id ? { ...i, archived: true } : i
     );
@@ -149,6 +151,7 @@ function CompliancePanel({
       attachmentIds: data.attachmentIds,
       archived: false,
       createdAt: new Date().toISOString(),
+      createdBy: actor ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl } : undefined,
     });
     onUpdate({ complianceInspections: next });
     setRenewing(false);
@@ -417,11 +420,23 @@ interface HistoryEvent {
   icon: React.ReactNode;
   title: string;
   detail?: string;
+  actor?: string;
 }
 
 function HistoryPanel({ vehicle }: { vehicle: Vehicle }) {
   const events = useMemo<HistoryEvent[]>(() => {
     const out: HistoryEvent[] = [];
+
+    // Vehicle creation event
+    if (vehicle.createdBy && vehicle.createdAt) {
+      out.push({
+        ts: new Date(vehicle.createdAt).getTime(),
+        icon: <LayoutDashboard className="h-3.5 w-3.5 text-muted-foreground" />,
+        title: 'Vehicle created',
+        detail: `Created by ${vehicle.createdBy.displayName}`,
+        actor: vehicle.createdBy.displayName,
+      });
+    }
 
     (vehicle.complianceInspections || []).forEach((i) => {
       out.push({
@@ -429,6 +444,7 @@ function HistoryPanel({ vehicle }: { vehicle: Vehicle }) {
         icon: <ShieldCheck className="h-3.5 w-3.5 text-primary" />,
         title: i.archived ? 'Inspection archived (renewed)' : 'Inspection recorded',
         detail: `Performed ${format(new Date(i.performedDate), 'PP')} · Expires ${format(new Date(i.expirationDate), 'PP')}`,
+        actor: i.createdBy?.displayName,
       });
     });
 
@@ -437,7 +453,10 @@ function HistoryPanel({ vehicle }: { vehicle: Vehicle }) {
         ts: new Date(vehicle.lastOilChangeDate).getTime(),
         icon: <Wrench className="h-3.5 w-3.5 text-amber-500" />,
         title: 'Oil change logged',
-        detail: vehicle.lastOilChangeMileage ? `at ${vehicle.lastOilChangeMileage.toLocaleString()} mi` : undefined,
+        detail: vehicle.lastOilChangeMileage
+          ? `performed at ${vehicle.lastOilChangeMileage.toLocaleString()} mi`
+          : undefined,
+        actor: vehicle.lastOilChangePerformedBy?.displayName,
       });
     }
     if (vehicle.currentMileageDate) {
@@ -446,6 +465,7 @@ function HistoryPanel({ vehicle }: { vehicle: Vehicle }) {
         icon: <Wrench className="h-3.5 w-3.5 text-muted-foreground" />,
         title: 'Mileage updated',
         detail: vehicle.currentMileage ? `${vehicle.currentMileage.toLocaleString()} mi` : undefined,
+        actor: vehicle.currentMileageUpdatedBy?.displayName,
       });
     }
 
@@ -455,6 +475,7 @@ function HistoryPanel({ vehicle }: { vehicle: Vehicle }) {
         icon: <Paperclip className="h-3.5 w-3.5 text-muted-foreground" />,
         title: `File uploaded${a.category ? ` (${a.category})` : ''}`,
         detail: a.name,
+        actor: a.uploadedBy?.displayName,
       });
     });
 
@@ -484,7 +505,12 @@ function HistoryPanel({ vehicle }: { vehicle: Vehicle }) {
           </span>
           <div className="text-xs font-medium text-foreground">{e.title}</div>
           {e.detail && <div className="text-[11px] text-muted-foreground">{e.detail}</div>}
-          <div className="text-[10px] text-muted-foreground/70 mt-0.5">{format(new Date(e.ts), 'PP p')}</div>
+          <div className="flex items-center gap-2 mt-0.5">
+            {e.actor && (
+              <span className="text-[10px] text-muted-foreground/70">by {e.actor}</span>
+            )}
+            <span className="text-[10px] text-muted-foreground/70">{format(new Date(e.ts), 'PP p')}</span>
+          </div>
         </li>
       ))}
     </ol>

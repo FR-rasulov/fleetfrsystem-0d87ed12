@@ -127,6 +127,7 @@ export function MessageBubble({
 
   const isNote = log.type === "note";
   const isAttachment = log.type === "attachment";
+  const isPayment = log.type === "payment";
   const text = isNote ? log.message : log.caption || "";
   const hasMedia = attachments.length > 0;
 
@@ -411,8 +412,37 @@ export function MessageBubble({
               );
             })()}
 
-          {/* Caption (below attachments — Telegram style). Click to edit inline. */}
-          {(text || editing) &&
+          {/* Payment card with visual hierarchy */}
+          {isPayment && log.metadata && log.metadata.paymentAmount != null && (
+            <div className="mb-1">
+              {/* Primary line: final paid amount + method */}
+              <p className="text-sm font-semibold leading-tight text-foreground">
+                Payment of ${Number(log.metadata.paymentAmount).toFixed(2)} via {log.metadata.paymentMethod || "Unknown"} added
+              </p>
+              {/* Secondary lines: original/paid/saved breakdown */}
+              {log.metadata.originalAmount != null && log.metadata.paidAmount != null && (
+                <div className="mt-1.5 space-y-0.5">
+                  <p className="text-[11px] text-muted-foreground/60 leading-relaxed">
+                    Original: <span className="text-muted-foreground/80">${Number(log.metadata.originalAmount).toFixed(2)}</span>
+                  </p>
+                  <p className="text-[11px] text-muted-foreground/60 leading-relaxed">
+                    Paid: <span className="text-muted-foreground/80">${Number(log.metadata.paidAmount).toFixed(2)}</span>
+                  </p>
+                  {log.metadata.savingsAmount != null && Number(log.metadata.savingsAmount) > 0 && (
+                    <p className="text-[11px] text-emerald-400/70 leading-relaxed">
+                      Saved: <span className="text-emerald-400">${Number(log.metadata.savingsAmount).toFixed(2)}</span>
+                      {log.metadata.savingsReason && (
+                        <span className="text-emerald-400/60"> ({String(log.metadata.savingsReason)})</span>
+                      )}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* For non-payment logs: caption (below attachments — Telegram style). Click to edit inline. */}
+          {!isPayment && (text || editing) &&
             (editing ? (
               isNote ? (
                 <Textarea

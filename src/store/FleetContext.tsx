@@ -413,6 +413,7 @@ const inspectionFromRow = (r: any): WeeklyInspection => ({
   attachments: r.attachments || [],
   completedAt: r.completed_at || undefined,
   updatedAt: r.updated_at || r.created_at,
+  createdBy: r.created_by || undefined,
 });
 const inspectionToRow = (i: WeeklyInspection) => ({
   id: i.id,
@@ -422,6 +423,7 @@ const inspectionToRow = (i: WeeklyInspection) => ({
   notes: i.notes || null,
   attachments: i.attachments || [],
   completed_at: i.completedAt || null,
+  created_by: i.createdBy || null,
 });
 
 /* ── Row mappers (DB ⇆ app) ── */
@@ -482,6 +484,10 @@ const vehicleFromRow = (r: any): Vehicle => ({
   currentMileageDate: r.current_mileage_date || undefined,
   lastOilChangeDate: r.last_oil_change_date || undefined,
   complianceInspections: r.compliance_inspections || [],
+  createdBy: r.created_by || undefined,
+  createdAt: r.created_at || undefined,
+  currentMileageUpdatedBy: r.current_mileage_updated_by || undefined,
+  lastOilChangePerformedBy: r.last_oil_change_performed_by || undefined,
 });
 const vehicleToRow = (v: Partial<Vehicle>) => ({
   ...(v.id ? { id: v.id } : {}),
@@ -509,6 +515,9 @@ const vehicleToRow = (v: Partial<Vehicle>) => ({
   current_mileage_date: v.currentMileageDate || null,
   last_oil_change_date: v.lastOilChangeDate || null,
   compliance_inspections: v.complianceInspections || [],
+  created_by: v.createdBy || null,
+  current_mileage_updated_by: v.currentMileageUpdatedBy || null,
+  last_oil_change_performed_by: v.lastOilChangePerformedBy || null,
 });
 
 const caseFromRow = (r: any, stops: ServiceStop[] = []): Case => ({
@@ -1047,8 +1056,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         resolutionMethods,
         operationalOutcomes,
         partyMethodMap: partyMap,
-        shops:
-          (shopsRes.data || []).length > 0
+        shops:            (shopsRes.data || []).length > 0
             ? (shopsRes.data || []).map((r: any) => ({
                 id: r.id,
                 name: r.name,
@@ -1067,6 +1075,8 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
                 attachments: r.attachments || [],
                 createdAt: r.created_at,
                 updatedAt: r.updated_at,
+                createdBy: r.created_by || undefined,
+                updatedBy: r.updated_by || undefined,
               }))
             : state.shops,
         caseShops: (csRes.data || []).map((r: any) => ({
@@ -1254,7 +1264,14 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     },
 
     addVehicle: (data) => {
-      const vehicle: Vehicle = { ...data, id: uuid() };
+      const actor = getCurrentActor();
+      const now = new Date().toISOString();
+      const vehicle: Vehicle = {
+        ...data,
+        id: uuid(),
+        createdAt: now,
+        createdBy: actor ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl } : undefined,
+      };
       dispatch({ type: "ADD_VEHICLE", payload: vehicle });
       supabase
         .from("vehicles")
@@ -1266,8 +1283,37 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       return vehicle;
     },
     updateVehicle: (vehicle) => {
-      dispatch({ type: "UPDATE_VEHICLE", payload: vehicle });
-      const { id, ...patch } = vehicleToRow(vehicle);
+      const existing = state.vehicles.find((v) => v.id === vehicle.id);
+      const actor = getCurrentActor();
+      let enriched = { ...vehicle };
+
+      // Capture actor when mileage fields change
+      if (actor && existing) {
+        const mileageChanged =
+          vehicle.currentMileage !== existing.currentMileage ||
+          vehicle.currentMileageDate !== existing.currentMileageDate;
+        const oilChanged =
+          vehicle.lastOilChangeMileage !== existing.lastOilChangeMileage ||
+          vehicle.lastOilChangeDate !== existing.lastOilChangeDate;
+
+        if (mileageChanged) {
+          enriched.currentMileageUpdatedBy = {
+            id: actor.id,
+            displayName: actor.snapshot.displayName,
+            avatarUrl: actor.snapshot.avatarUrl,
+          };
+        }
+        if (oilChanged) {
+          enriched.lastOilChangePerformedBy = {
+            id: actor.id,
+            displayName: actor.snapshot.displayName,
+            avatarUrl: actor.snapshot.avatarUrl,
+          };
+        }
+      }
+
+      dispatch({ type: "UPDATE_VEHICLE", payload: enriched });
+      const { id, ...patch } = vehicleToRow(enriched);
       supabase
         .from("vehicles")
         .update(patch)
@@ -1511,7 +1557,15 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           if (payment.savingsReason) activityMsg += ` (${payment.savingsReason})`;
         }
       }
-      addLog(data.caseId, "payment", activityMsg, { paymentId: payment.id });
+      addLog(data.caseId, "payment", activityMsg, {
+        paymentId: payment.id,
+        paymentAmount: payment.amount,
+        paymentMethod: payment.method,
+        originalAmount: payment.originalAmount,
+        paidAmount: payment.paidAmount,
+        savingsAmount: payment.savingsAmount,
+        savingsReason: payment.savingsReason,
+      });
       logActivity({
         action: "case.payment",
         entityType: "case",
@@ -1574,7 +1628,25 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           if (error) logErr("delete payment", error);
         });
       if (p) {
-        let msg = `removed payment of $${p.amount.toFixed(2)} via ${p.method}`;
+        // CRITICAL: Remove the original green payment-added activity
+        // Only the gray audit/removal entry should remain
+        const origLog = state.activityLog.find(
+          (l) => l.type === "payment" && l.metadata?.paymentId === id
+        );
+        if (origLog) {
+          dispatch({ type: "DELETE_LOG", payload: origLog.id });
+          supabase
+            .from("activity_logs")
+            .delete()
+            .eq("id", origLog.id)
+            .then(({ error }) => {
+              if (error) logErr("delete original payment log", error);
+            });
+        }
+
+        const actor = getCurrentActor();
+        const actorPrefix = actor ? `${actor.snapshot.displayName} ` : '';
+        let msg = `${actorPrefix}removed payment of $${p.amount.toFixed(2)} via ${p.method}`;
         if (p.savingsAmount && p.savingsAmount > 0) {
           msg += ` (Saved $${p.savingsAmount.toFixed(2)} — ${p.savingsReason || "no reason given"})`;
         }
@@ -1742,11 +1814,15 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         });
     },
     upsertInspection: (inspection) => {
+      const actor = getCurrentActor();
+      const isNew = !state.inspections.find((i) => i.id === inspection.id);
       const next: WeeklyInspection = {
         ...inspection,
         updatedAt: new Date().toISOString(),
+        createdBy: isNew && actor
+          ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl }
+          : inspection.createdBy,
       };
-      const isNew = !state.inspections.find((i) => i.id === inspection.id);
       dispatch({ type: "UPSERT_INSPECTION", payload: next });
       supabase
         .from("weekly_inspections")
@@ -1860,10 +1936,12 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       })();
     },
     addShop: (data) => {
+      const actor = getCurrentActor();
       const shop: Shop = {
         ...data,
         id: uuid(),
         createdAt: new Date().toISOString(),
+        createdBy: actor ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl } : undefined,
       };
       dispatch({
         type: "LOAD_STATE",
@@ -1886,6 +1964,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           status: shop.status,
           services: shop.services || [],
           attachments: shop.attachments || [],
+          created_by: shop.createdBy || null,
         })
         .then(({ error }: any) => {
           if (error) logErr("insert shop", error);
@@ -1894,28 +1973,36 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       return shop;
     },
     updateShop: (shop) => {
+      const actor = getCurrentActor();
+      const updatedShop = {
+        ...shop,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actor ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl } : undefined,
+      };
       dispatch({
         type: "LOAD_STATE",
         payload: {
-          shops: state.shops.map((s) => (s.id === shop.id ? shop : s)),
+          shops: state.shops.map((s) => (s.id === shop.id ? updatedShop : s)),
         },
       });
       supabase
         .from("shops")
         .update({
-          name: shop.name,
-          logo_url: shop.logoUrl || null,
-          address: shop.address || null,
-          state: shop.state || null,
-          city: shop.city || null,
-          phone: shop.phone || null,
-          email: shop.email || null,
-          hourly_rate: shop.hourlyRate ?? null,
-          discount_notes: shop.discountNotes || null,
-          internal_notes: shop.internalNotes || null,
-          status: shop.status,
-          services: shop.services || [],
-          attachments: shop.attachments || [],
+          name: updatedShop.name,
+          logo_url: updatedShop.logoUrl || null,
+          address: updatedShop.address || null,
+          state: updatedShop.state || null,
+          city: updatedShop.city || null,
+          phone: updatedShop.phone || null,
+          email: updatedShop.email || null,
+          hourly_rate: updatedShop.hourlyRate ?? null,
+          discount_notes: updatedShop.discountNotes || null,
+          internal_notes: updatedShop.internalNotes || null,
+          status: updatedShop.status,
+          services: updatedShop.services || [],
+          attachments: updatedShop.attachments || [],
+          updated_by: updatedShop.updatedBy || null,
+          updated_at: updatedShop.updatedAt,
         })
         .eq("id", shop.id)
         .then(({ error }: any) => {

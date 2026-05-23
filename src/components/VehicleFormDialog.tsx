@@ -26,6 +26,7 @@ interface VehicleFormDialogProps {
 
 export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defaultType }: VehicleFormDialogProps) {
   const { addVehicle, updateVehicle, state } = useFleet();
+  const [selectedCompanyId, setSelectedCompanyId] = useState(companyId || '');
   const [type, setType] = useState<'Truck' | 'Trailer' | 'Truck&Trailer'>('Truck');
   const [unitNumber, setUnitNumber] = useState('');
   const [vin, setVin] = useState('');
@@ -62,12 +63,14 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
       setStatus(vehicle.status || '');
       setNotes(vehicle.notes || '');
       setAttachments(vehicle.attachments || []);
+      setSelectedCompanyId(vehicle.companyId);
     } else {
+      setSelectedCompanyId(companyId || (state.companies[0]?.id || ''));
       setType(defaultType || 'Truck'); setUnitNumber(''); setVin(''); setModel(''); setYear(''); setAssignedDriver('');
       setOwnershipType(''); setLeaseProvider(''); setDomicileAddress(''); setOwnerName('');
       setStateRegistered(''); setLinkedTruckId(''); setStatus(''); setNotes(''); setAttachments([]);
     }
-  }, [vehicle, open, defaultType]);
+  }, [vehicle, open, defaultType, companyId, state.companies]);
 
   const { pendingUploads, upload: runUpload } = usePremiumUploads({
     scope: 'vehicles',
@@ -92,9 +95,9 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!unitNumber || !companyId) return;
+    if (!unitNumber || !selectedCompanyId) return;
     const data = {
-      type, unitNumber, companyId, vin: vin || undefined, model: model || undefined, year: year ? parseInt(year, 10) : undefined,
+      type, unitNumber, companyId: selectedCompanyId, vin: vin || undefined, model: model || undefined, year: year ? parseInt(year, 10) : undefined,
       assignedDriver: isTruckType ? (assignedDriver || undefined) : undefined,
       ownershipType: ownershipType || undefined,
       leaseProvider: showLeaseFields ? (leaseProvider || undefined) : undefined,
@@ -121,6 +124,22 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
           <DialogTitle>{vehicle ? 'Edit Vehicle' : 'Add Vehicle'}</DialogTitle>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 mt-2">
+          {/* Company selector - required for creation, always visible */}
+          <div className="space-y-1.5">
+            <Label className="text-xs">Company *</Label>
+            <Select
+              value={selectedCompanyId}
+              onValueChange={setSelectedCompanyId}
+            >
+              <SelectTrigger><SelectValue placeholder="Select company" /></SelectTrigger>
+              <SelectContent>
+                {state.companies.map(c => (
+                  <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs">Type</Label>

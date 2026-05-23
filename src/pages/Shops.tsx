@@ -1,4 +1,5 @@
 import { useMemo, useState, useEffect } from "react";
+import { format } from "date-fns";
 
 import {
   Plus,
@@ -542,6 +543,26 @@ export default function Shops() {
                   <p className="mt-1 text-[15px] text-muted-foreground">
                     {selectedShop.city}, {selectedShop.state}
                   </p>
+
+                  {/* Attribution */}
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground/60">
+                    {selectedShop.createdBy && (
+                      <span>
+                        Created by <span className="text-muted-foreground/80 font-medium">{selectedShop.createdBy.displayName}</span>
+                        {selectedShop.createdAt && (
+                          <> • {format(new Date(selectedShop.createdAt), 'MMM d, yyyy')}</>
+                        )}
+                      </span>
+                    )}
+                    {selectedShop.updatedBy && (
+                      <span>
+                        Edited by <span className="text-muted-foreground/80 font-medium">{selectedShop.updatedBy.displayName}</span>
+                        {selectedShop.updatedAt && (
+                          <> • {format(new Date(selectedShop.updatedAt), 'MMM d, yyyy h:mm a')}</>
+                        )}
+                      </span>
+                    )}
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-1.5 sm:gap-2">

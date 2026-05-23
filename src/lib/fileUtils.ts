@@ -1,7 +1,7 @@
 // File-handling utilities. ALL new uploads go through Supabase Storage
-// (lib/storage.ts) which returns permanent public https URLs. These helpers
-// distinguish those modern URLs from legacy data:/blob: URLs that older
-// records may still hold, and route opening/downloading correctly.
+// (lib/storage.ts) which returns signed URLs for authenticated access.
+// These helpers distinguish those modern signed URLs from legacy data:/blob:
+// URLs that older records may still hold, and route opening/downloading correctly.
 
 export function fileToDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {

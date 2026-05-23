@@ -241,11 +241,11 @@ export default function Fleet() {
         )}
       </div>
 
-      {showAdd && state.companies[0] && (
+      {showAdd && state.companies.length > 0 && (
         <VehicleFormDialog
           open
           onOpenChange={(o) => !o && setShowAdd(null)}
-          companyId={state.companies[0].id}
+          companyId=""
           defaultType={showAdd.defaultType}
         />
       )}

@@ -83,6 +83,12 @@ export interface WeeklyInspection {
   attachments: InspectionAttachment[];
   completedAt?: string;
   updatedAt: string;
+  /** Actor attribution for who created/performed this inspection */
+  createdBy?: {
+    id: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
 }
 
 export const DEFAULT_INSPECTION_STATUSES: InspectionStatus[] = [
@@ -123,6 +129,12 @@ export interface ComplianceInspection {
   attachmentIds: string[];
   archived?: boolean;
   createdAt: string;
+  /** Actor attribution for who performed/renewed this inspection */
+  createdBy?: {
+    id: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
 }
 
 export interface Vehicle {
@@ -153,6 +165,25 @@ export interface Vehicle {
   lastOilChangeDate?: string;       // ISO date of last oil change
   /** DOT / annual compliance inspection history (one active, rest archived). */
   complianceInspections?: ComplianceInspection[];
+  /** Actor attribution for creation */
+  createdBy?: {
+    id: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
+  /** Timestamp when the vehicle was created */
+  createdAt?: string;
+  /** Actor attribution for the last mileage update */
+  currentMileageUpdatedBy?: {
+    id: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
+  /** Actor attribution for the last oil change */
+  lastOilChangePerformedBy?: {
+    id: string;
+    displayName: string;    avatarUrl: string | null;
+  };
 }
 
 export interface WorkflowStatus {
@@ -345,6 +376,18 @@ export interface Shop {
   attachments?: ShopAttachment[];
   createdAt: string;
   updatedAt?: string;
+  /** Actor attribution for creation */
+  createdBy?: {
+    id: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
+  /** Actor attribution for last edit */
+  updatedBy?: {
+    id: string;
+    displayName: string;
+    avatarUrl: string | null;
+  };
 }
 
 export interface CaseShop {

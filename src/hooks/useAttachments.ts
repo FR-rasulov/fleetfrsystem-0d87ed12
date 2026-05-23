@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
-import { uploadFile, deleteFile, type StorageScope } from '@/lib/storage';
+import { uploadFile, deleteFile, resolveAttachmentUrl, type StorageScope } from '@/lib/storage';
 
 export type EntityType = 'vehicle' | 'company' | 'case';
 
@@ -37,8 +37,20 @@ export function useAttachments(entityType: EntityType, entityId: string | null) 
       .eq('entity_type', entityType)
       .eq('entity_id', entityId)
       .order('created_at', { ascending: false });
-    if (error) setError(error.message);
-    else setItems((data || []) as DBAttachment[]);
+    if (error) {
+      setError(error.message);
+    } else {
+      const rows = (data || []) as DBAttachment[];
+      // Resolve all URLs in parallel — generates signed URLs for any attachment
+      // with a storage_path, ensuring legacy public URLs work after bucket privacy change.
+      const resolved = await Promise.all(
+        rows.map(async (att) => ({
+          ...att,
+          url: await resolveAttachmentUrl(att),
+        }))
+      );
+      setItems(resolved);
+    }
     setLoading(false);
   }, [entityType, entityId]);
 

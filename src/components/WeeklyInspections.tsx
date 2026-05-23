@@ -230,6 +230,7 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
                     const { insp, effectiveStatusId } = getCell(v.id, w);
                     const status = state.inspectionStatuses.find(s => s.id === effectiveStatusId);
                     const hasAttach = insp.attachments.length > 0;
+                    const isReal = !insp.id.startsWith('synthetic-');
                     return (
                       <td key={w} className="px-1.5 py-1.5 text-center align-middle">
                         <button
@@ -246,6 +247,11 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
                             <span>{status?.name || '—'}</span>
                             {hasAttach && <Paperclip className="h-2.5 w-2.5 opacity-70" />}
                           </div>
+                          {isReal && insp.createdBy && (
+                            <div className="text-[9px] text-muted-foreground/50 mt-0.5 truncate max-w-full leading-tight">
+                              by {insp.createdBy.displayName}
+                            </div>
+                          )}
                         </button>
                       </td>
                     );
@@ -349,6 +355,11 @@ function InspectionEditor({
           <DialogTitle>
             {vehicle.type} {vehicle.unitNumber} · Week of {fmtWeekShort(weekStart)}
           </DialogTitle>
+          {existing?.createdBy && (
+            <p className="text-[11px] text-muted-foreground/60 mt-0.5">
+              Created by {existing.createdBy.displayName}
+            </p>
+          )}
         </DialogHeader>
 
         <div className="space-y-3">
