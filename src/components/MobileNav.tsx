@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, FolderOpen, Building2, Settings,
-  Menu, X, Truck, BarChart3, Gauge, Container,
+  Menu, X, Truck, BarChart3, Gauge, Container, Wrench,
   Image as ImageIcon, ShieldCheck,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
