@@ -1261,53 +1261,72 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
 
     refetch: fetchAll,
 
-    addCompany: (data) => {
+    addCompany: async (data) => {
       const company: Company = {
         ...data,
         id: uuid(),
         createdAt: new Date().toISOString(),
       };
       dispatch({ type: "ADD_COMPANY", payload: company });
-      supabase
-        .from("companies")
-        .insert(companyToRow(company))
-        .then(({ error }) => {
-          if (error) logErr("insert company", error);
-        });
-      logActivity({ action: "company.created", entityType: "company", entityId: company.id, metadata: { name: company.name } });
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("companies")
+          .insert(companyToRow(company));
+        if (error) throw error;
+        logActivity({ action: "company.created", entityType: "company", entityId: company.id, metadata: { name: company.name } });
+      } catch (e) {
+        logErr("insert company", e);
+        dispatch({ type: "DELETE_COMPANY", payload: company.id });
+      } finally {
+        completeMutation();
+      }
       return company;
     },
-    updateCompany: (company) => {
+    updateCompany: async (company) => {
+      const existing = stateRef.current.companies.find((c) => c.id === company.id);
       dispatch({ type: "UPDATE_COMPANY", payload: company });
       const { id, ...patch } = companyToRow(company);
-      supabase
-        .from("companies")
-        .update(patch)
-        .eq("id", company.id)
-        .then(({ error }) => {
-          if (error) logErr("update company", error);
-        });
-      logActivity({ action: "company.updated", entityType: "company", entityId: company.id, metadata: { name: company.name } });
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("companies")
+          .update(patch)
+          .eq("id", company.id);
+        if (error) throw error;
+        logActivity({ action: "company.updated", entityType: "company", entityId: company.id, metadata: { name: company.name } });
+      } catch (e) {
+        logErr("update company", e);
+        if (existing) dispatch({ type: "UPDATE_COMPANY", payload: existing });
+      } finally {
+        completeMutation();
+      }
     },
-    deleteCompany: (id) => {
-      const company = state.companies.find((c) => c.id === id);
-      const childVehicles = state.vehicles.filter((v) => v.companyId === id);
-      const childCases = state.cases.filter((c) => c.companyId === id);
+    deleteCompany: async (id) => {
+      const company = stateRef.current.companies.find((c) => c.id === id);
+      const childVehicles = stateRef.current.vehicles.filter((v) => v.companyId === id);
+      const childCases = stateRef.current.cases.filter((c) => c.companyId === id);
       const paths = collectPaths(
         company?.attachments,
         ...childVehicles.map((v) => v.attachments),
         ...childCases.map((c) => c.attachments),
       );
       dispatch({ type: "DELETE_COMPANY", payload: id });
-      supabase
-        .from("companies")
-        .delete()
-        .eq("id", id)
-        .then(({ error }) => {
-          if (error) logErr("delete company", error);
-        });
-      cleanupStorage(paths);
-      logActivity({ action: "company.deleted", entityType: "company", entityId: id, metadata: { name: company?.name } });
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("companies")
+          .delete()
+          .eq("id", id);
+        if (error) throw error;
+        await cleanupStorage(paths);
+        logActivity({ action: "company.deleted", entityType: "company", entityId: id, metadata: { name: company?.name } });
+      } catch (e) {
+        logErr("delete company", e);
+        if (company) dispatch({ type: "ADD_COMPANY", payload: company });
+      } finally {
+        completeMutation();
+      }
     },
 
     addAgent: (name) => {
@@ -1332,7 +1351,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         });
     },
 
-    addVehicle: (data) => {
+    addVehicle: async (data) => {
       const actor = getCurrentActor();
       const now = new Date().toISOString();
       const vehicle: Vehicle = {
@@ -1342,26 +1361,214 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         createdBy: actor ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl } : undefined,
       };
       dispatch({ type: "ADD_VEHICLE", payload: vehicle });
-      supabase
-        .from("vehicles")
-        .insert(vehicleToRow(vehicle))
-        .then(({ error }) => {
-          if (error) logErr("insert vehicle", error);
-        });
-      logActivity({ action: "vehicle.created", entityType: "vehicle", entityId: vehicle.id, metadata: { unit: vehicle.unitNumber, type: vehicle.type } });
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("vehicles")
+          .insert(vehicleToRow(vehicle));
+        if (error) throw error;
+        logActivity({ action: "vehicle.created", entityType: "vehicle", entityId: vehicle.id, metadata: { unit: vehicle.unitNumber, type: vehicle.type } });
+      } catch (e) {
+        logErr("insert vehicle", e);
+        dispatch({ type: "DELETE_VEHICLE", payload: vehicle.id });
+      } finally {
+        completeMutation();
+      }
       return vehicle;
+    },
+    deleteVehicle: async (id) => {
+      const vehicle = stateRef.current.vehicles.find((v) => v.id === id);
+      const childCases = stateRef.current.cases.filter((c) => c.vehicleId === id);
+      const paths = collectPaths(
+        vehicle?.attachments,
+        ...childCases.map((c) => c.attachments),
+      );
+      dispatch({ type: "DELETE_VEHICLE", payload: id });
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("vehicles")
+          .delete()
+          .eq("id", id);
+        if (error) throw error;
+        await cleanupStorage(paths);
+        logActivity({ action: "vehicle.deleted", entityType: "vehicle", entityId: id, metadata: { unit: vehicle?.unitNumber } });
+      } catch (e) {
+        logErr("delete vehicle", e);
+        if (vehicle) dispatch({ type: "ADD_VEHICLE", payload: vehicle });
+      } finally {
+        completeMutation();
+      }
+    },
+
+    addCase: async (data) => {
+      const now = new Date().toISOString();
+      const c: Case = {
+        ...data,
+        id: uuid(),
+        openDate: now,
+        createdAt: now,
+        attachments: [],
+        serviceStops: [],
+        doneDate: undefined,
+      };
+      dispatch({ type: "ADD_CASE", payload: c });
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("cases")
+          .insert(caseToRow(c));
+        if (error) throw error;
+        addLog(c.id, "created", `Case ${c.caseNumber} created`);
+        logActivity({ action: "case.created", entityType: "case", entityId: c.id, metadata: { caseNumber: c.caseNumber } });
+      } catch (e) {
+        logErr("insert case", e);
+        dispatch({ type: "DELETE_CASE", payload: c.id });
+      } finally {
+        completeMutation();
+      }
+      return c;
+    },
+    updateCase: async (c) => {
+      const existing = stateRef.current.cases.find((x) => x.id === c.id);
+      dispatch({ type: "UPDATE_CASE", payload: c });
+      const { id, ...patch } = caseToRow(c);
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("cases")
+          .update(patch)
+          .eq("id", c.id);
+        if (error) throw error;
+        logActivity({ action: "case.updated", entityType: "case", entityId: c.id, metadata: { caseNumber: c.caseNumber } });
+      } catch (e) {
+        logErr("update case", e);
+        if (existing) dispatch({ type: "UPDATE_CASE", payload: existing });
+      } finally {
+        completeMutation();
+      }
+    },
+    patchCase: async (id, updater) => {
+      const current = stateRef.current.cases.find((c) => c.id === id);
+      if (!current) return;
+      const next = updater(current);
+      dispatch({ type: "UPDATE_CASE", payload: next });
+      const { id: _omit, ...patch } = caseToRow(next);
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("cases")
+          .update(patch)
+          .eq("id", id);
+        if (error) throw error;
+        logActivity({ action: "case.updated", entityType: "case", entityId: id, metadata: { caseNumber: current.caseNumber } });
+      } catch (e) {
+        logErr("patch case", e);
+        dispatch({ type: "UPDATE_CASE", payload: current });
+      } finally {
+        completeMutation();
+      }
+    },
+    deleteCase: async (id) => {
+      const c = stateRef.current.cases.find((x) => x.id === id);
+      const paths = collectPaths(c?.attachments);
+      dispatch({ type: "DELETE_CASE", payload: id });
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("cases")
+          .delete()
+          .eq("id", id);
+        if (error) throw error;
+        await cleanupStorage(paths);
+        logActivity({ action: "case.deleted", entityType: "case", entityId: id, metadata: { caseNumber: c?.caseNumber } });
+      } catch (e) {
+        logErr("delete case", e);
+        if (c) dispatch({ type: "ADD_CASE", payload: c });
+      } finally {
+        completeMutation();
+      }
+    },
+    updateCaseStatus: async (caseId, statusId) => {
+      const c = stateRef.current.cases.find((x) => x.id === caseId);
+      const newStatus = stateRef.current.statuses.find((s) => s.id === statusId);
+      if (!c || !newStatus) return;
+      const oldStatus = stateRef.current.statuses.find((s) => s.id === c.statusId);
+      const updated: Case = {
+        ...c,
+        statusId,
+        doneDate: newStatus.isFinal ? new Date().toISOString() : undefined,
+      };
+      dispatch({ type: "UPDATE_CASE", payload: updated });
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("cases")
+          .update({ status_id: statusId, done_date: updated.doneDate || null })
+          .eq("id", caseId);
+        if (error) throw error;
+        addLog(
+          caseId,
+          "status_change",
+          `Status changed from "${oldStatus?.name || "Unknown"}" to "${newStatus.name}"`,
+        );
+        logActivity({ action: "case.status_changed", entityType: "case", entityId: caseId, metadata: { from: oldStatus?.name || "Unknown", to: newStatus.name } });
+      } catch (e) {
+        logErr("update case status", e);
+        dispatch({ type: "UPDATE_CASE", payload: c });
+      } finally {
+        completeMutation();
+      }
+    },
+
+    addAttachment: async (caseId, att) => {
+      const c = stateRef.current.cases.find((x) => x.id === caseId);
+      if (!c) return;
+      const attachment: Attachment = {
+        ...att,
+        id: uuid(),
+        createdAt: new Date().toISOString(),
+      };
+      const next = { ...c, attachments: [...c.attachments, attachment] };
+      dispatch({ type: "UPDATE_CASE", payload: next });
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("cases")
+          .update({ attachments: next.attachments })
+          .eq("id", caseId);
+        if (error) throw error;
+        addLog(
+          caseId,
+          "attachment",
+          `Attachment "${att.name}" added`,
+          undefined,
+          undefined,
+          attachment.id,
+        );
+        logActivity({ action: "file.uploaded", entityType: "case", entityId: caseId, metadata: { fileName: att.name, attachmentId: attachment.id } });
+      } catch (e) {
+        logErr("add attachment", e);
+        dispatch({ type: "UPDATE_CASE", payload: c });
+      } finally {
+        completeMutation();
+      }
     },
     updateVehicle: async (vehicle) => {
       const existing = stateRef.current.vehicles.find((v) => v.id === vehicle.id);
       const actor = getCurrentActor();
       let enriched = { ...vehicle };
-      const writeEvent = value.writeVehicleEvent;
-      // Collect event write promises so we await them atomically with the vehicle update
-      const eventPromises: Promise<void>[] = [];
-      // Track event IDs so we can rollback on vehicle DB write failure
-      const eventIds: string[] = [];
+      // Collect event data objects — do NOT write to DB or dispatch to state eagerly
+      const pendingEvents: Array<{
+        id: string;
+        action: string;
+        field?: string;
+        previousValue?: string;
+        newValue?: string;
+        metadata?: Record<string, unknown>;
+      }> = [];
 
-      // Capture actor when mileage fields change + write vehicle events
+      // Capture actor when mileage fields change + build event data
       if (actor && existing) {
         const mileageChanged =
           vehicle.currentMileage !== existing.currentMileage ||
@@ -1376,11 +1583,8 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
             displayName: actor.snapshot.displayName,
             avatarUrl: actor.snapshot.avatarUrl,
           };
-          const eid = uuid();
-          eventIds.push(eid);
-          eventPromises.push(writeEvent({
-            id: eid,
-            vehicleId: vehicle.id,
+          pendingEvents.push({
+            id: uuid(),
             action: vehicle.currentMileageDate !== existing.currentMileageDate && vehicle.currentMileage === existing.currentMileage
               ? "mileage.date_updated"
               : "mileage.updated",
@@ -1391,7 +1595,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
               date: vehicle.currentMileageDate || existing.currentMileageDate || "",
               unit: vehicle.unitNumber,
             },
-          }));
+          });
         }
         if (oilChanged) {
           enriched.lastOilChangePerformedBy = {
@@ -1399,11 +1603,8 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
             displayName: actor.snapshot.displayName,
             avatarUrl: actor.snapshot.avatarUrl,
           };
-          const eid = uuid();
-          eventIds.push(eid);
-          eventPromises.push(writeEvent({
-            id: eid,
-            vehicleId: vehicle.id,
+          pendingEvents.push({
+            id: uuid(),
             action: "maintenance.oil_change_logged",
             field: "lastOilChange",
             previousValue: existing.lastOilChangeMileage != null
@@ -1417,53 +1618,44 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
               mileage: vehicle.lastOilChangeMileage != null ? String(vehicle.lastOilChangeMileage) : "",
               date: vehicle.lastOilChangeDate || "",
             },
-          }));
+          });
         }
 
         if (vehicle.maintenanceEnabled !== existing.maintenanceEnabled) {
-          const eid = uuid();
-          eventIds.push(eid);
-          eventPromises.push(writeEvent({
-            id: eid,
-            vehicleId: vehicle.id,
+          pendingEvents.push({
+            id: uuid(),
             action: vehicle.maintenanceEnabled ? "maintenance.enabled" : "maintenance.disabled",
             metadata: { unit: vehicle.unitNumber },
-          }));
+          });
         }
 
         if (vehicle.oilType !== existing.oilType) {
-          const eid = uuid();
-          eventIds.push(eid);
-          eventPromises.push(writeEvent({
-            id: eid,
-            vehicleId: vehicle.id,
+          pendingEvents.push({
+            id: uuid(),
             action: "maintenance.oil_type_updated",
             field: "oilType",
             previousValue: existing.oilType || undefined,
             newValue: vehicle.oilType || undefined,
             metadata: { unit: vehicle.unitNumber },
-          }));
+          });
         }
 
         if (vehicle.oilChangeInterval !== existing.oilChangeInterval) {
-          const eid = uuid();
-          eventIds.push(eid);
-          eventPromises.push(writeEvent({
-            id: eid,
-            vehicleId: vehicle.id,
+          pendingEvents.push({
+            id: uuid(),
             action: "maintenance.interval_updated",
             field: "oilChangeInterval",
             previousValue: existing.oilChangeInterval != null ? `${existing.oilChangeInterval.toLocaleString()} mi` : undefined,
             newValue: vehicle.oilChangeInterval != null ? `${vehicle.oilChangeInterval.toLocaleString()} mi` : undefined,
             metadata: { unit: vehicle.unitNumber },
-          }));
+          });
         }
       }
 
-      // Optimistic update immediately (both vehicle + events dispatched via writeEvent above)
+      // Optimistic vehicle state update (events NOT dispatched yet — only after DB confirmation)
       dispatch({ type: "UPDATE_VEHICLE", payload: enriched });
 
-      // Persist to DB atomically: vehicle + all events
+      // Persist to DB: vehicle first, then events only if vehicle succeeds
       const { id, ...patch } = vehicleToRow(enriched);
       trackMutation();
       try {
@@ -1473,160 +1665,63 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           .eq("id", vehicle.id);
         if (error) throw error;
 
-        // Only after vehicle DB write succeeds, await event DB writes
-        if (eventPromises.length > 0) {
-          await Promise.allSettled(eventPromises);
+        // Only after vehicle DB write succeeds, persist events to DB and state
+        if (pendingEvents.length > 0) {
+          const actor2 = getCurrentActor();
+          const now = new Date().toISOString();
+          const eventRows = pendingEvents.map((ev) => ({
+            id: ev.id,
+            vehicle_id: vehicle.id,
+            action: ev.action,
+            field: ev.field || null,
+            previous_value: ev.previousValue || null,
+            new_value: ev.newValue || null,
+            metadata: (ev.metadata || {}) as any,
+            actor_id: actor2?.id || null,
+            actor_snapshot: (actor2?.snapshot as any) || null,
+            created_at: now,
+          }));
+
+          const { error: eventError } = await supabase
+            .from("vehicle_events")
+            .insert(eventRows);
+
+          if (eventError) {
+            logErr("insert vehicle_events batch", eventError);
+          } else {
+            // Only dispatch events to local state after DB success
+            for (const ev of pendingEvents) {
+              dispatch({
+                type: "ADD_VEHICLE_EVENT",
+                payload: {
+                  id: ev.id,
+                  vehicleId: vehicle.id,
+                  action: ev.action,
+                  field: ev.field,
+                  previousValue: ev.previousValue,
+                  newValue: ev.newValue,
+                  metadata: ev.metadata,
+                  actorId: actor2?.id,
+                  actorSnapshot: actor2?.snapshot,
+                  createdAt: now,
+                },
+              });
+            }
+          }
         }
+
+        // Log activity INSIDE success path, before completeMutation
+        logActivity({ action: "vehicle.updated", entityType: "vehicle", entityId: vehicle.id, metadata: { unit: vehicle.unitNumber } });
       } catch (e) {
         logErr("update vehicle", e);
-        // Rollback optimistic vehicle dispatch
+        // Rollback optimistic vehicle dispatch only (events were never dispatched)
         if (existing) {
           dispatch({ type: "UPDATE_VEHICLE", payload: existing });
         }
-        // Also rollback optimistic event dispatches to prevent orphaned history flashing
-        eventIds.forEach((eid) => {
-          dispatch({ type: "DELETE_VEHICLE_EVENT", payload: eid });
-        });
         toast.error("Failed to save vehicle changes — please try again");
       } finally {
         completeMutation();
       }
-      logActivity({ action: "vehicle.updated", entityType: "vehicle", entityId: vehicle.id, metadata: { unit: vehicle.unitNumber } });
-    },
-    deleteVehicle: (id) => {
-      const vehicle = state.vehicles.find((v) => v.id === id);
-      const childCases = state.cases.filter((c) => c.vehicleId === id);
-      const paths = collectPaths(
-        vehicle?.attachments,
-        ...childCases.map((c) => c.attachments),
-      );
-      dispatch({ type: "DELETE_VEHICLE", payload: id });
-      supabase
-        .from("vehicles")
-        .delete()
-        .eq("id", id)
-        .then(({ error }) => {
-          if (error) logErr("delete vehicle", error);
-        });
-      cleanupStorage(paths);
-      logActivity({ action: "vehicle.deleted", entityType: "vehicle", entityId: id, metadata: { unit: vehicle?.unitNumber } });
-    },
-
-    addCase: (data) => {
-      const now = new Date().toISOString();
-      const c: Case = {
-        ...data,
-        id: uuid(),
-        openDate: now,
-        createdAt: now,
-        attachments: [],
-        serviceStops: [],
-        doneDate: undefined,
-      };
-      dispatch({ type: "ADD_CASE", payload: c });
-      supabase
-        .from("cases")
-        .insert(caseToRow(c))
-        .then(({ error }) => {
-          if (error) logErr("insert case", error);
-        });
-      addLog(c.id, "created", `Case ${c.caseNumber} created`);
-      logActivity({ action: "case.created", entityType: "case", entityId: c.id, metadata: { caseNumber: c.caseNumber } });
-      return c;
-    },
-    updateCase: (c) => {
-      dispatch({ type: "UPDATE_CASE", payload: c });
-      const { id, ...patch } = caseToRow(c);
-      supabase
-        .from("cases")
-        .update(patch)
-        .eq("id", c.id)
-        .then(({ error }) => {
-          if (error) logErr("update case", error);
-        });
-      logActivity({ action: "case.updated", entityType: "case", entityId: c.id, metadata: { caseNumber: c.caseNumber } });
-    },
-    patchCase: (id, updater) => {
-      const current = state.cases.find((c) => c.id === id);
-      if (!current) return;
-      const next = updater(current);
-      dispatch({ type: "UPDATE_CASE", payload: next });
-      const { id: _omit, ...patch } = caseToRow(next);
-      supabase
-        .from("cases")
-        .update(patch)
-        .eq("id", id)
-        .then(({ error }) => {
-          if (error) logErr("patch case", error);
-        });
-      logActivity({ action: "case.updated", entityType: "case", entityId: id, metadata: { caseNumber: current.caseNumber } });
-    },
-    deleteCase: (id) => {
-      const c = state.cases.find((x) => x.id === id);
-      const paths = collectPaths(c?.attachments);
-      dispatch({ type: "DELETE_CASE", payload: id });
-      supabase
-        .from("cases")
-        .delete()
-        .eq("id", id)
-        .then(({ error }) => {
-          if (error) logErr("delete case", error);
-        });
-      cleanupStorage(paths);
-      logActivity({ action: "case.deleted", entityType: "case", entityId: id, metadata: { caseNumber: c?.caseNumber } });
-    },
-    updateCaseStatus: (caseId, statusId) => {
-      const c = state.cases.find((x) => x.id === caseId);
-      const newStatus = state.statuses.find((s) => s.id === statusId);
-      if (!c || !newStatus) return;
-      const oldStatus = state.statuses.find((s) => s.id === c.statusId);
-      const updated: Case = {
-        ...c,
-        statusId,
-        doneDate: newStatus.isFinal ? new Date().toISOString() : undefined,
-      };
-      dispatch({ type: "UPDATE_CASE", payload: updated });
-      supabase
-        .from("cases")
-        .update({ status_id: statusId, done_date: updated.doneDate || null })
-        .eq("id", caseId)
-        .then(({ error }) => {
-          if (error) logErr("update case status", error);
-        });
-      addLog(
-        caseId,
-        "status_change",
-        `Status changed from "${oldStatus?.name || "Unknown"}" to "${newStatus.name}"`,
-      );
-      logActivity({ action: "case.status_changed", entityType: "case", entityId: caseId, metadata: { from: oldStatus?.name || "Unknown", to: newStatus.name } });
-    },
-
-    addAttachment: (caseId, att) => {
-      const c = state.cases.find((x) => x.id === caseId);
-      if (!c) return;
-      const attachment: Attachment = {
-        ...att,
-        id: uuid(),
-        createdAt: new Date().toISOString(),
-      };
-      const next = { ...c, attachments: [...c.attachments, attachment] };
-      dispatch({ type: "UPDATE_CASE", payload: next });
-      supabase
-        .from("cases")
-        .update({ attachments: next.attachments })
-        .eq("id", caseId)
-        .then(({ error }) => {
-          if (error) logErr("add attachment", error);
-        });
-      addLog(
-        caseId,
-        "attachment",
-        `Attachment "${att.name}" added`,
-        undefined,
-        undefined,
-        attachment.id,
-      );
-      logActivity({ action: "file.uploaded", entityType: "case", entityId: caseId, metadata: { fileName: att.name, attachmentId: attachment.id } });
     },
     addAttachmentGroup: (caseId, atts, caption) => {
       // Phase 3: attachments live in the `attachments` table only — DO NOT mutate
@@ -1688,7 +1783,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       logActivity({ action: "file.deleted", entityType: "case", entityId: caseId, metadata: { fileName: att?.name || "unknown", attachmentId } });
     },
 
-    addPayment: (data) => {
+    addPayment: async (data) => {
       // Compute savings
       let savingsAmount: number | undefined;
       if (data.originalAmount != null && data.paidAmount != null) {
@@ -1701,61 +1796,66 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date().toISOString(),
       };
       dispatch({ type: "ADD_PAYMENT", payload: payment });
-      supabase
-        .from("payments")
-        .insert({
-          id: payment.id,
-          case_id: payment.caseId,
-          amount: payment.amount,
-          method: payment.method,
-          original_amount: payment.originalAmount ?? null,
-          paid_amount: payment.paidAmount ?? null,
-          savings_amount: payment.savingsAmount ?? null,
-          savings_reason: payment.savingsReason ?? null,
-          created_at: payment.createdAt,
-        })
-        .then(({ error }) => {
-          if (error) {
-            logErr("insert payment", error);
-            toast.error("Failed to save payment — please try again");
-          }
-        });
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("payments")
+          .insert({
+            id: payment.id,
+            case_id: payment.caseId,
+            amount: payment.amount,
+            method: payment.method,
+            original_amount: payment.originalAmount ?? null,
+            paid_amount: payment.paidAmount ?? null,
+            savings_amount: payment.savingsAmount ?? null,
+            savings_reason: payment.savingsReason ?? null,
+            created_at: payment.createdAt,
+          });
+        if (error) throw error;
 
-      // Build detailed activity message
-      let activityMsg = `Payment of $${data.amount.toFixed(2)} via ${data.method} added`;
-      if (payment.originalAmount != null && payment.paidAmount != null) {
-        activityMsg += ` — Original: $${payment.originalAmount.toFixed(2)}, Paid: $${payment.paidAmount.toFixed(2)}`;
-        if (payment.savingsAmount && payment.savingsAmount > 0) {
-          activityMsg += `, Saved: $${payment.savingsAmount.toFixed(2)}`;
-          if (payment.savingsReason) activityMsg += ` (${payment.savingsReason})`;
+        // Build detailed activity message
+        let activityMsg = `Payment of $${data.amount.toFixed(2)} via ${data.method} added`;
+        if (payment.originalAmount != null && payment.paidAmount != null) {
+          activityMsg += ` — Original: $${payment.originalAmount.toFixed(2)}, Paid: $${payment.paidAmount.toFixed(2)}`;
+          if (payment.savingsAmount && payment.savingsAmount > 0) {
+            activityMsg += `, Saved: $${payment.savingsAmount.toFixed(2)}`;
+            if (payment.savingsReason) activityMsg += ` (${payment.savingsReason})`;
+          }
         }
+        addLog(data.caseId, "payment", activityMsg, {
+          paymentId: payment.id,
+          paymentAmount: payment.amount,
+          paymentMethod: payment.method,
+          originalAmount: payment.originalAmount,
+          paidAmount: payment.paidAmount,
+          savingsAmount: payment.savingsAmount,
+          savingsReason: payment.savingsReason,
+        });
+        logActivity({
+          action: "case.payment",
+          entityType: "case",
+          entityId: data.caseId,
+          metadata: {
+            amount: String(data.amount),
+            method: data.method,
+            action: "added",
+            originalAmount: data.originalAmount != null ? String(data.originalAmount) : undefined,
+            paidAmount: data.paidAmount != null ? String(data.paidAmount) : undefined,
+            savingsAmount: savingsAmount != null ? String(savingsAmount) : undefined,
+            savingsReason: data.savingsReason,
+          },
+        });
+      } catch (e) {
+        logErr("insert payment", e);
+        dispatch({ type: "DELETE_PAYMENT", payload: payment.id });
+        toast.error("Failed to save payment — please try again");
+      } finally {
+        completeMutation();
       }
-      addLog(data.caseId, "payment", activityMsg, {
-        paymentId: payment.id,
-        paymentAmount: payment.amount,
-        paymentMethod: payment.method,
-        originalAmount: payment.originalAmount,
-        paidAmount: payment.paidAmount,
-        savingsAmount: payment.savingsAmount,
-        savingsReason: payment.savingsReason,
-      });
-      logActivity({
-        action: "case.payment",
-        entityType: "case",
-        entityId: data.caseId,
-        metadata: {
-          amount: String(data.amount),
-          method: data.method,
-          action: "added",
-          originalAmount: data.originalAmount != null ? String(data.originalAmount) : undefined,
-          paidAmount: data.paidAmount != null ? String(data.paidAmount) : undefined,
-          savingsAmount: savingsAmount != null ? String(savingsAmount) : undefined,
-          savingsReason: data.savingsReason,
-        },
-      });
       return payment;
     },
-    updatePayment: (payment) => {
+    updatePayment: async (payment) => {
+      const existing = stateRef.current.payments.find((x) => x.id === payment.id);
       // Re-compute savings on update
       let savingsAmount: number | undefined;
       if (payment.originalAmount != null && payment.paidAmount != null) {
@@ -1763,76 +1863,81 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       }
       const updated: Payment = { ...payment, savingsAmount };
       dispatch({ type: "UPDATE_PAYMENT", payload: updated });
-      supabase
-        .from("payments")
-        .update({
-          amount: updated.amount,
-          method: updated.method,
-          original_amount: updated.originalAmount ?? null,
-          paid_amount: updated.paidAmount ?? null,
-          savings_amount: updated.savingsAmount ?? null,
-          savings_reason: updated.savingsReason ?? null,
-        })
-        .eq("id", payment.id)
-        .then(({ error }) => {
-          if (error) {
-            logErr("update payment", error);
-            toast.error("Failed to update payment — please try again");
-          }
-        });
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("payments")
+          .update({
+            amount: updated.amount,
+            method: updated.method,
+            original_amount: updated.originalAmount ?? null,
+            paid_amount: updated.paidAmount ?? null,
+            savings_amount: updated.savingsAmount ?? null,
+            savings_reason: updated.savingsReason ?? null,
+          })
+          .eq("id", payment.id);
+        if (error) throw error;
 
-      // Build detailed activity message
-      let activityMsg = `Payment updated to $${updated.amount.toFixed(2)} via ${updated.method}`;
-      if (updated.originalAmount != null && updated.paidAmount != null) {
-        activityMsg += ` — Original: $${updated.originalAmount.toFixed(2)}, Paid: $${updated.paidAmount.toFixed(2)}`;
-        if (updated.savingsAmount && updated.savingsAmount > 0) {
-          activityMsg += `, Saved: $${updated.savingsAmount.toFixed(2)}`;
-          if (updated.savingsReason) activityMsg += ` (${updated.savingsReason})`;
+        // Build detailed activity message
+        let activityMsg = `Payment updated to $${updated.amount.toFixed(2)} via ${updated.method}`;
+        if (updated.originalAmount != null && updated.paidAmount != null) {
+          activityMsg += ` — Original: $${updated.originalAmount.toFixed(2)}, Paid: $${updated.paidAmount.toFixed(2)}`;
+          if (updated.savingsAmount && updated.savingsAmount > 0) {
+            activityMsg += `, Saved: $${updated.savingsAmount.toFixed(2)}`;
+            if (updated.savingsReason) activityMsg += ` (${updated.savingsReason})`;
+          }
         }
+        addLog(payment.caseId, "payment", activityMsg, { paymentId: payment.id });
+        logActivity({ action: "case.payment", entityType: "case", entityId: payment.caseId, metadata: { amount: String(payment.amount), method: payment.method, action: "updated", originalAmount: updated.originalAmount != null ? String(updated.originalAmount) : undefined, paidAmount: updated.paidAmount != null ? String(updated.paidAmount) : undefined, savingsAmount: savingsAmount != null ? String(savingsAmount) : undefined, savingsReason: updated.savingsReason } });
+      } catch (e) {
+        logErr("update payment", e);
+        if (existing) dispatch({ type: "UPDATE_PAYMENT", payload: existing });
+        toast.error("Failed to update payment — please try again");
+      } finally {
+        completeMutation();
       }
-      addLog(payment.caseId, "payment", activityMsg, { paymentId: payment.id });
-      logActivity({ action: "case.payment", entityType: "case", entityId: payment.caseId, metadata: { amount: String(payment.amount), method: payment.method, action: "updated", originalAmount: updated.originalAmount != null ? String(updated.originalAmount) : undefined, paidAmount: updated.paidAmount != null ? String(updated.paidAmount) : undefined, savingsAmount: savingsAmount != null ? String(savingsAmount) : undefined, savingsReason: updated.savingsReason } });
     },
-    deletePayment: (id) => {
-      const p = state.payments.find((x) => x.id === id);
+    deletePayment: async (id) => {
+      const p = stateRef.current.payments.find((x) => x.id === id);
       dispatch({ type: "DELETE_PAYMENT", payload: id });
-      supabase
-        .from("payments")
-        .delete()
-        .eq("id", id)
-        .then(({ error }) => {
-          if (error) {
-            logErr("delete payment", error);
-            toast.error("Failed to delete payment — please try again");
-          }
-        });
-      if (p) {
-        // CRITICAL: Remove the original green payment-added activity
-        // Only the gray audit/removal entry should remain
-        const origLog = state.activityLog.find(
-          (l) => l.type === "payment" && l.metadata?.paymentId === id
-        );
-        if (origLog) {
-          dispatch({ type: "DELETE_LOG", payload: origLog.id });
-          supabase
-            .from("activity_logs")
-            .delete()
-            .eq("id", origLog.id)
-            .then(({ error }) => {
-              if (error) {
-                logErr("delete original payment log", error);
-              }
-            });
-        }
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("payments")
+          .delete()
+          .eq("id", id);
+        if (error) throw error;
 
-        const actor = getCurrentActor();
-        const actorPrefix = actor ? `${actor.snapshot.displayName} ` : '';
-        let msg = `${actorPrefix}removed payment of $${p.amount.toFixed(2)} via ${p.method}`;
-        if (p.savingsAmount && p.savingsAmount > 0) {
-          msg += ` (Saved $${p.savingsAmount.toFixed(2)} — ${p.savingsReason || "no reason given"})`;
+        if (p) {
+          // Remove the original green payment-added activity
+          // Only the gray audit/removal entry should remain
+          const origLog = stateRef.current.activityLog.find(
+            (l) => l.type === "payment" && l.metadata?.paymentId === id
+          );
+          if (origLog) {
+            dispatch({ type: "DELETE_LOG", payload: origLog.id });
+            const { error: logErr2 } = await supabase
+              .from("activity_logs")
+              .delete()
+              .eq("id", origLog.id);
+            if (logErr2) logErr("delete original payment log", logErr2);
+          }
+
+          const actor = getCurrentActor();
+          const actorPrefix = actor ? `${actor.snapshot.displayName} ` : '';
+          let msg = `${actorPrefix}removed payment of $${p.amount.toFixed(2)} via ${p.method}`;
+          if (p.savingsAmount && p.savingsAmount > 0) {
+            msg += ` (Saved $${p.savingsAmount.toFixed(2)} — ${p.savingsReason || "no reason given"})`;
+          }
+          addLog(p.caseId, "system", msg, { paymentId: p.id });
+          logActivity({ action: "case.payment", entityType: "case", entityId: p.caseId, metadata: { amount: String(p.amount), method: p.method, action: "deleted", savingsAmount: p.savingsAmount != null ? String(p.savingsAmount) : undefined, savingsReason: p.savingsReason } });
         }
-        addLog(p.caseId, "system", msg, { paymentId: p.id });
-        logActivity({ action: "case.payment", entityType: "case", entityId: p.caseId, metadata: { amount: String(p.amount), method: p.method, action: "deleted", savingsAmount: p.savingsAmount != null ? String(p.savingsAmount) : undefined, savingsReason: p.savingsReason } });
+      } catch (e) {
+        logErr("delete payment", e);
+        if (p) dispatch({ type: "ADD_PAYMENT", payload: p });
+        toast.error("Failed to delete payment — please try again");
+      } finally {
+        completeMutation();
       }
     },
 
@@ -1994,9 +2099,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           if (error) logErr("delete shift", error);
         });
     },
-    upsertInspection: (inspection) => {
+    upsertInspection: async (inspection) => {
       const actor = getCurrentActor();
-      const isNew = !state.inspections.find((i) => i.id === inspection.id);
+      const isNew = !stateRef.current.inspections.find((i) => i.id === inspection.id);
       const next: WeeklyInspection = {
         ...inspection,
         updatedAt: new Date().toISOString(),
@@ -2005,28 +2110,40 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           : inspection.createdBy,
       };
       dispatch({ type: "UPSERT_INSPECTION", payload: next });
-      supabase
-        .from("weekly_inspections")
-        .upsert(inspectionToRow(next), { onConflict: "id" })
-        .then(({ error }: any) => {
-          if (error) logErr("upsert weekly_inspection", error);
-        });
-      logActivity({ action: isNew ? "inspection.uploaded" : "inspection.renewed", entityType: "vehicle", entityId: inspection.vehicleId, metadata: { inspectionId: inspection.id, weekStart: inspection.weekStart, statusId: inspection.statusId } });
+      trackMutation();
+      try {
+        const { error }: any = await supabase
+          .from("weekly_inspections")
+          .upsert(inspectionToRow(next), { onConflict: "id" });
+        if (error) throw error;
+        logActivity({ action: isNew ? "inspection.uploaded" : "inspection.renewed", entityType: "vehicle", entityId: inspection.vehicleId, metadata: { inspectionId: inspection.id, weekStart: inspection.weekStart, statusId: inspection.statusId } });
+      } catch (e) {
+        logErr("upsert weekly_inspection", e);
+        dispatch({ type: "DELETE_INSPECTION", payload: next.id });
+      } finally {
+        completeMutation();
+      }
     },
-    deleteInspection: (id) => {
-      const insp = state.inspections.find((i) => i.id === id);
+    deleteInspection: async (id) => {
+      const insp = stateRef.current.inspections.find((i) => i.id === id);
       const paths = collectPaths(insp?.attachments);
       dispatch({ type: "DELETE_INSPECTION", payload: id });
-      supabase
-        .from("weekly_inspections")
-        .delete()
-        .eq("id", id)
-        .then(({ error }: any) => {
-          if (error) logErr("delete weekly_inspection", error);
-        });
-      cleanupStorage(paths);
-      if (insp)
-        logActivity({ action: "inspection.deleted", entityType: "vehicle", entityId: insp.vehicleId, metadata: { inspectionId: id, weekStart: insp.weekStart } });
+      trackMutation();
+      try {
+        const { error }: any = await supabase
+          .from("weekly_inspections")
+          .delete()
+          .eq("id", id);
+        if (error) throw error;
+        await cleanupStorage(paths);
+        if (insp)
+          logActivity({ action: "inspection.deleted", entityType: "vehicle", entityId: insp.vehicleId, metadata: { inspectionId: id, weekStart: insp.weekStart } });
+      } catch (e) {
+        logErr("delete weekly_inspection", e);
+        if (insp) dispatch({ type: "UPSERT_INSPECTION", payload: insp });
+      } finally {
+        completeMutation();
+      }
     },
     setInspectionStatuses: (statuses) => {
       const prev = state.inspectionStatuses;
@@ -2116,7 +2233,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         }
       })();
     },
-    addShop: (data) => {
+    addShop: async (data) => {
       const actor = getCurrentActor();
       const shop: Shop = {
         ...data,
@@ -2126,35 +2243,45 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       };
       dispatch({
         type: "LOAD_STATE",
-        payload: { shops: [...state.shops, shop] },
+        payload: { shops: [...stateRef.current.shops, shop] },
       });
-      supabase
-        .from("shops")
-        .insert({
-          id: shop.id,
-          name: shop.name,
-          logo_url: shop.logoUrl || null,
-          address: shop.address || null,
-          state: shop.state || null,
-          city: shop.city || null,
-          phone: shop.phone || null,
-          email: shop.email || null,
-          hourly_rate: shop.hourlyRate ?? null,
-          discount_notes: shop.discountNotes || null,
-          internal_notes: shop.internalNotes || null,
-          status: shop.status,
-          services: shop.services || [],
-          attachments: shop.attachments || [],
-          created_by: shop.createdBy || null,
-        })
-        .then(({ error }: any) => {
-          if (error) logErr("insert shop", error);
+      trackMutation();
+      try {
+        const { error }: any = await supabase
+          .from("shops")
+          .insert({
+            id: shop.id,
+            name: shop.name,
+            logo_url: shop.logoUrl || null,
+            address: shop.address || null,
+            state: shop.state || null,
+            city: shop.city || null,
+            phone: shop.phone || null,
+            email: shop.email || null,
+            hourly_rate: shop.hourlyRate ?? null,
+            discount_notes: shop.discountNotes || null,
+            internal_notes: shop.internalNotes || null,
+            status: shop.status,
+            services: shop.services || [],
+            attachments: shop.attachments || [],
+            created_by: shop.createdBy || null,
+          });
+        if (error) throw error;
+        logActivity({ action: "shop.created", entityType: "shop", entityId: shop.id, metadata: { name: shop.name } });
+      } catch (e) {
+        logErr("insert shop", e);
+        dispatch({
+          type: "LOAD_STATE",
+          payload: { shops: stateRef.current.shops.filter((s) => s.id !== shop.id) },
         });
-      logActivity({ action: "shop.created", entityType: "shop", entityId: shop.id, metadata: { name: shop.name } });
+      } finally {
+        completeMutation();
+      }
       return shop;
     },
-    updateShop: (shop) => {
+    updateShop: async (shop) => {
       const actor = getCurrentActor();
+      const existing = stateRef.current.shops.find((s) => s.id === shop.id);
       const updatedShop = {
         ...shop,
         updatedAt: new Date().toISOString(),
@@ -2163,50 +2290,72 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       dispatch({
         type: "LOAD_STATE",
         payload: {
-          shops: state.shops.map((s) => (s.id === shop.id ? updatedShop : s)),
+          shops: stateRef.current.shops.map((s) => (s.id === shop.id ? updatedShop : s)),
         },
       });
-      supabase
-        .from("shops")
-        .update({
-          name: updatedShop.name,
-          logo_url: updatedShop.logoUrl || null,
-          address: updatedShop.address || null,
-          state: updatedShop.state || null,
-          city: updatedShop.city || null,
-          phone: updatedShop.phone || null,
-          email: updatedShop.email || null,
-          hourly_rate: updatedShop.hourlyRate ?? null,
-          discount_notes: updatedShop.discountNotes || null,
-          internal_notes: updatedShop.internalNotes || null,
-          status: updatedShop.status,
-          services: updatedShop.services || [],
-          attachments: updatedShop.attachments || [],
-          updated_by: updatedShop.updatedBy || null,
-          updated_at: updatedShop.updatedAt,
-        })
-        .eq("id", shop.id)
-        .then(({ error }: any) => {
-          if (error) logErr("update shop", error);
-        });
-      logActivity({ action: "shop.updated", entityType: "shop", entityId: shop.id, metadata: { name: shop.name } });
+      trackMutation();
+      try {
+        const { error }: any = await supabase
+          .from("shops")
+          .update({
+            name: updatedShop.name,
+            logo_url: updatedShop.logoUrl || null,
+            address: updatedShop.address || null,
+            state: updatedShop.state || null,
+            city: updatedShop.city || null,
+            phone: updatedShop.phone || null,
+            email: updatedShop.email || null,
+            hourly_rate: updatedShop.hourlyRate ?? null,
+            discount_notes: updatedShop.discountNotes || null,
+            internal_notes: updatedShop.internalNotes || null,
+            status: updatedShop.status,
+            services: updatedShop.services || [],
+            attachments: updatedShop.attachments || [],
+            updated_by: updatedShop.updatedBy || null,
+            updated_at: updatedShop.updatedAt,
+          })
+          .eq("id", shop.id);
+        if (error) throw error;
+        logActivity({ action: "shop.updated", entityType: "shop", entityId: shop.id, metadata: { name: shop.name } });
+      } catch (e) {
+        logErr("update shop", e);
+        if (existing) {
+          dispatch({
+            type: "LOAD_STATE",
+            payload: { shops: stateRef.current.shops.map((s) => (s.id === shop.id ? existing : s)) },
+          });
+        }
+      } finally {
+        completeMutation();
+      }
     },
     deleteShop: async (id: string) => {
-      const { error } = await supabase.from("shops").delete().eq("id", id);
-
-      if (error) {
-        logErr("delete shop", error);
-        return;
-      }
-
+      const existing = stateRef.current.shops.find((s) => s.id === id);
       dispatch({
         type: "LOAD_STATE",
         payload: {
-          shops: state.shops.filter((s) => s.id !== id),
-          caseShops: state.caseShops.filter((cs) => cs.shopId !== id),
+          shops: stateRef.current.shops.filter((s) => s.id !== id),
+          caseShops: stateRef.current.caseShops.filter((cs) => cs.shopId !== id),
         },
       });
-      logActivity({ action: "shop.deleted", entityType: "shop", entityId: id });
+      trackMutation();
+      try {
+        const { error } = await supabase.from("shops").delete().eq("id", id);
+        if (error) throw error;
+        logActivity({ action: "shop.deleted", entityType: "shop", entityId: id });
+      } catch (e) {
+        logErr("delete shop", e);
+        if (existing) {
+          dispatch({
+            type: "LOAD_STATE",
+            payload: {
+              shops: [...stateRef.current.shops, existing],
+            },
+          });
+        }
+      } finally {
+        completeMutation();
+      }
     },
     addCaseShop: (caseId, shop) => {
       const cs: CaseShop = {
@@ -2346,35 +2495,39 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       logActivity({ action: "case.service_stop", entityType: "case", entityId: owningCaseId, metadata: { stopName, action: "deleted" } });
     },
     writeVehicleEvent: async ({ id: eventId, vehicleId, action, field, previousValue, newValue, metadata }) => {
-      const actor = getCurrentActor();
-      const event: VehicleEvent = {
-        id: eventId || uuid(),
-        vehicleId,
-        action,
-        field,
-        previousValue,
-        newValue,
-        metadata,
-        actorId: actor?.id,
-        actorSnapshot: actor?.snapshot,
-        createdAt: new Date().toISOString(),
-      };
-      dispatch({ type: "ADD_VEHICLE_EVENT", payload: event });
-      const { error } = await supabase
-        .from("vehicle_events")
-        .insert({
-          id: event.id,
-          vehicle_id: event.vehicleId,
-          action: event.action,
-          field: event.field || null,
-          previous_value: event.previousValue || null,
-          new_value: event.newValue || null,
-          metadata: (event.metadata || {}) as any,
-          actor_id: event.actorId || null,
-          actor_snapshot: event.actorSnapshot as any || null,
-          created_at: event.createdAt,
-        });
-      if (error) logErr("insert vehicle_event", error);
+      try {
+        const actor = getCurrentActor();
+        const event: VehicleEvent = {
+          id: eventId || uuid(),
+          vehicleId,
+          action,
+          field,
+          previousValue,
+          newValue,
+          metadata,
+          actorId: actor?.id,
+          actorSnapshot: actor?.snapshot,
+          createdAt: new Date().toISOString(),
+        };
+        dispatch({ type: "ADD_VEHICLE_EVENT", payload: event });
+        const { error } = await supabase
+          .from("vehicle_events")
+          .insert({
+            id: event.id,
+            vehicle_id: event.vehicleId,
+            action: event.action,
+            field: event.field || null,
+            previous_value: event.previousValue || null,
+            new_value: event.newValue || null,
+            metadata: (event.metadata || {}) as any,
+            actor_id: event.actorId || null,
+            actor_snapshot: event.actorSnapshot as any || null,
+            created_at: event.createdAt,
+          });
+        if (error) logErr("insert vehicle_event", error);
+      } catch (e) {
+        logErr("writeVehicleEvent threw", e);
+      }
     },
 
     deleteAttachmentEverywhere: async ({ id, url, storagePath }) => {
