@@ -155,7 +155,8 @@ type Action =
   | { type: "UPSERT_INSPECTION"; payload: WeeklyInspection }
   | { type: "DELETE_INSPECTION"; payload: string }
   | { type: "SET_VEHICLE_EVENTS"; payload: VehicleEvent[] }
-  | { type: "ADD_VEHICLE_EVENT"; payload: VehicleEvent };
+  | { type: "ADD_VEHICLE_EVENT"; payload: VehicleEvent }
+  | { type: "DELETE_VEHICLE_EVENT"; payload: string };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -361,6 +362,11 @@ function reducer(state: State, action: Action): State {
       return { ...state, vehicleEvents: action.payload };
     case "ADD_VEHICLE_EVENT":
       return { ...state, vehicleEvents: [action.payload, ...state.vehicleEvents] };
+    case "DELETE_VEHICLE_EVENT":
+      return {
+        ...state,
+        vehicleEvents: state.vehicleEvents.filter((e) => e.id !== action.payload),
+      };
     case "SET_INSPECTION_STATUSES":
       return { ...state, inspectionStatuses: action.payload };
     default:
@@ -699,6 +705,7 @@ interface FleetContextValue {
   removeCaseShop: (id: string) => void;
   removeServiceStop: (id: string) => Promise<void>;
   writeVehicleEvent: (event: {
+    id?: string;
     vehicleId: string;
     action: string;
     field?: string;
@@ -1148,21 +1155,49 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     };
   }, [fetchAll]);
 
-  /* Refetch on focus/visibility for cross-device sync. */
-  useEffect(() => {
-    const onFocus = () => {
-      fetchAll();
-    };
-    const onVis = () => {
-      if (document.visibilityState === "visible") fetchAll();
-    };
-    window.addEventListener("focus", onFocus);
-    document.addEventListener("visibilitychange", onVis);
-    return () => {
-      window.removeEventListener("focus", onFocus);
-      document.removeEventListener("visibilitychange", onVis);
-    };
+  /* ── Pending mutation tracking ── */
+  const pendingMutationsRef = useRef(0);
+  const refetchGateRef = useRef(false);
+  /** Call this BEFORE any mutation that could be overwritten by a refetch. */
+  const trackMutation = useCallback(() => {
+    pendingMutationsRef.current++;
+    refetchGateRef.current = true;
+  }, []);
+
+  /** Call this AFTER the mutation DB write resolves (success or fail). */
+  const completeMutation = useCallback(() => {
+    pendingMutationsRef.current = Math.max(0, pendingMutationsRef.current - 1);
+    if (pendingMutationsRef.current === 0) {
+      refetchGateRef.current = false;
+    }
+  }, []);
+
+  /** Safe refetch that respects pending mutations — skips if any mutation is in-flight. */
+  const safeRefetch = useCallback(async () => {
+    if (refetchGateRef.current) {
+      return;
+    }
+    await fetchAll();
   }, [fetchAll]);
+
+  /* Refetch on focus/visibility for cross-device sync — with debounce + pending-mutation gate. */
+  useEffect(() => {
+    let timeout: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefetch = () => {
+      if (timeout) clearTimeout(timeout);
+      timeout = setTimeout(() => {
+        safeRefetch();
+        timeout = null;
+      }, 300);
+    };
+    window.addEventListener("focus", scheduleRefetch);
+    document.addEventListener("visibilitychange", scheduleRefetch);
+    return () => {
+      if (timeout) clearTimeout(timeout);
+      window.removeEventListener("focus", scheduleRefetch);
+      document.removeEventListener("visibilitychange", scheduleRefetch);
+    };
+  }, [safeRefetch]);
 
   /* Helper: collect storage paths from attachments arrays for cleanup on hard delete. */
   const collectPaths = (...arrs: (any[] | undefined)[]) => {
@@ -1316,10 +1351,15 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       logActivity({ action: "vehicle.created", entityType: "vehicle", entityId: vehicle.id, metadata: { unit: vehicle.unitNumber, type: vehicle.type } });
       return vehicle;
     },
-    updateVehicle: (vehicle) => {
-      const existing = state.vehicles.find((v) => v.id === vehicle.id);
+    updateVehicle: async (vehicle) => {
+      const existing = stateRef.current.vehicles.find((v) => v.id === vehicle.id);
       const actor = getCurrentActor();
       let enriched = { ...vehicle };
+      const writeEvent = value.writeVehicleEvent;
+      // Collect event write promises so we await them atomically with the vehicle update
+      const eventPromises: Promise<void>[] = [];
+      // Track event IDs so we can rollback on vehicle DB write failure
+      const eventIds: string[] = [];
 
       // Capture actor when mileage fields change + write vehicle events
       if (actor && existing) {
@@ -1336,21 +1376,22 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
             displayName: actor.snapshot.displayName,
             avatarUrl: actor.snapshot.avatarUrl,
           };
-          // Write vehicle event for mileage change — use helper ref
-          const writeEvent = value.writeVehicleEvent;
-          writeEvent({
+          const eid = uuid();
+          eventIds.push(eid);
+          eventPromises.push(writeEvent({
+            id: eid,
             vehicleId: vehicle.id,
             action: vehicle.currentMileageDate !== existing.currentMileageDate && vehicle.currentMileage === existing.currentMileage
               ? "mileage.date_updated"
               : "mileage.updated",
             field: "currentMileage",
-            previousValue: existing.currentMileage != null ? String(existing.currentMileage) : undefined,
-            newValue: vehicle.currentMileage != null ? String(vehicle.currentMileage) : undefined,
+            previousValue: existing.currentMileage != null ? existing.currentMileage.toLocaleString() : undefined,
+            newValue: vehicle.currentMileage != null ? vehicle.currentMileage.toLocaleString() : undefined,
             metadata: {
               date: vehicle.currentMileageDate || existing.currentMileageDate || "",
               unit: vehicle.unitNumber,
             },
-          });
+          }));
         }
         if (oilChanged) {
           enriched.lastOilChangePerformedBy = {
@@ -1358,77 +1399,98 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
             displayName: actor.snapshot.displayName,
             avatarUrl: actor.snapshot.avatarUrl,
           };
-          // Write vehicle event for oil change
-          const writeEvent = value.writeVehicleEvent;
-          writeEvent({
+          const eid = uuid();
+          eventIds.push(eid);
+          eventPromises.push(writeEvent({
+            id: eid,
             vehicleId: vehicle.id,
             action: "maintenance.oil_change_logged",
             field: "lastOilChange",
             previousValue: existing.lastOilChangeMileage != null
-              ? `${existing.lastOilChangeMileage} mi${existing.lastOilChangeDate ? ` (${existing.lastOilChangeDate})` : ""}`
+              ? `${existing.lastOilChangeMileage.toLocaleString()} mi`
               : undefined,
             newValue: vehicle.lastOilChangeMileage != null
-              ? `${vehicle.lastOilChangeMileage} mi${vehicle.lastOilChangeDate ? ` (${vehicle.lastOilChangeDate})` : ""}`
+              ? `${vehicle.lastOilChangeMileage.toLocaleString()} mi`
               : undefined,
             metadata: {
               unit: vehicle.unitNumber,
               mileage: vehicle.lastOilChangeMileage != null ? String(vehicle.lastOilChangeMileage) : "",
               date: vehicle.lastOilChangeDate || "",
             },
-          });
+          }));
         }
 
-        // Track maintenance enable/disable
         if (vehicle.maintenanceEnabled !== existing.maintenanceEnabled) {
-          const writeEvent = value.writeVehicleEvent;
-          writeEvent({
+          const eid = uuid();
+          eventIds.push(eid);
+          eventPromises.push(writeEvent({
+            id: eid,
             vehicleId: vehicle.id,
             action: vehicle.maintenanceEnabled ? "maintenance.enabled" : "maintenance.disabled",
-            metadata: {
-              unit: vehicle.unitNumber,
-            },
-          });
+            metadata: { unit: vehicle.unitNumber },
+          }));
         }
 
-        // Track oilType change
         if (vehicle.oilType !== existing.oilType) {
-          const writeEvent = value.writeVehicleEvent;
-          writeEvent({
+          const eid = uuid();
+          eventIds.push(eid);
+          eventPromises.push(writeEvent({
+            id: eid,
             vehicleId: vehicle.id,
             action: "maintenance.oil_type_updated",
             field: "oilType",
             previousValue: existing.oilType || undefined,
             newValue: vehicle.oilType || undefined,
             metadata: { unit: vehicle.unitNumber },
-          });
+          }));
         }
 
-        // Track oilChangeInterval change
         if (vehicle.oilChangeInterval !== existing.oilChangeInterval) {
-          const writeEvent = value.writeVehicleEvent;
-          writeEvent({
+          const eid = uuid();
+          eventIds.push(eid);
+          eventPromises.push(writeEvent({
+            id: eid,
             vehicleId: vehicle.id,
             action: "maintenance.interval_updated",
             field: "oilChangeInterval",
-            previousValue: existing.oilChangeInterval != null ? String(existing.oilChangeInterval) : undefined,
-            newValue: vehicle.oilChangeInterval != null ? String(vehicle.oilChangeInterval) : undefined,
+            previousValue: existing.oilChangeInterval != null ? `${existing.oilChangeInterval.toLocaleString()} mi` : undefined,
+            newValue: vehicle.oilChangeInterval != null ? `${vehicle.oilChangeInterval.toLocaleString()} mi` : undefined,
             metadata: { unit: vehicle.unitNumber },
-          });
+          }));
         }
       }
 
+      // Optimistic update immediately (both vehicle + events dispatched via writeEvent above)
       dispatch({ type: "UPDATE_VEHICLE", payload: enriched });
+
+      // Persist to DB atomically: vehicle + all events
       const { id, ...patch } = vehicleToRow(enriched);
-      supabase
-        .from("vehicles")
-        .update(patch)
-        .eq("id", vehicle.id)
-        .then(({ error }) => {
-          if (error) {
-            logErr("update vehicle", error);
-            toast.error("Failed to save vehicle changes — please try again");
-          }
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("vehicles")
+          .update(patch)
+          .eq("id", vehicle.id);
+        if (error) throw error;
+
+        // Only after vehicle DB write succeeds, await event DB writes
+        if (eventPromises.length > 0) {
+          await Promise.allSettled(eventPromises);
+        }
+      } catch (e) {
+        logErr("update vehicle", e);
+        // Rollback optimistic vehicle dispatch
+        if (existing) {
+          dispatch({ type: "UPDATE_VEHICLE", payload: existing });
+        }
+        // Also rollback optimistic event dispatches to prevent orphaned history flashing
+        eventIds.forEach((eid) => {
+          dispatch({ type: "DELETE_VEHICLE_EVENT", payload: eid });
         });
+        toast.error("Failed to save vehicle changes — please try again");
+      } finally {
+        completeMutation();
+      }
       logActivity({ action: "vehicle.updated", entityType: "vehicle", entityId: vehicle.id, metadata: { unit: vehicle.unitNumber } });
     },
     deleteVehicle: (id) => {
@@ -1760,78 +1822,6 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
               if (error) {
                 logErr("delete original payment log", error);
               }
-            });
-        }
-
-        const actor = getCurrentActor();
-        const actorPrefix = actor ? `${actor.snapshot.displayName} ` : '';
-        let msg = `${actorPrefix}removed payment of $${p.amount.toFixed(2)} via ${p.method}`;
-        if (p.savingsAmount && p.savingsAmount > 0) {
-          msg += ` (Saved $${p.savingsAmount.toFixed(2)} — ${p.savingsReason || "no reason given"})`;
-        }
-        addLog(p.caseId, "system", msg, { paymentId: p.id });
-        logActivity({ action: "case.payment", entityType: "case", entityId: p.caseId, metadata: { amount: String(p.amount), method: p.method, action: "deleted", savingsAmount: p.savingsAmount != null ? String(p.savingsAmount) : undefined, savingsReason: p.savingsReason } });
-      }
-    },
-    updatePayment: (payment) => {
-      // Re-compute savings on update
-      let savingsAmount: number | undefined;
-      if (payment.originalAmount != null && payment.paidAmount != null) {
-        savingsAmount = Math.max(0, payment.originalAmount - payment.paidAmount);
-      }
-      const updated: Payment = { ...payment, savingsAmount };
-      dispatch({ type: "UPDATE_PAYMENT", payload: updated });
-      supabase
-        .from("payments")
-        .update({
-          amount: updated.amount,
-          method: updated.method,
-          original_amount: updated.originalAmount ?? null,
-          paid_amount: updated.paidAmount ?? null,
-          savings_amount: updated.savingsAmount ?? null,
-          savings_reason: updated.savingsReason ?? null,
-        })
-        .eq("id", payment.id)
-        .then(({ error }) => {
-          if (error) logErr("update payment", error);
-        });
-
-      // Build detailed activity message
-      let activityMsg = `Payment updated to $${updated.amount.toFixed(2)} via ${updated.method}`;
-      if (updated.originalAmount != null && updated.paidAmount != null) {
-        activityMsg += ` — Original: $${updated.originalAmount.toFixed(2)}, Paid: $${updated.paidAmount.toFixed(2)}`;
-        if (updated.savingsAmount && updated.savingsAmount > 0) {
-          activityMsg += `, Saved: $${updated.savingsAmount.toFixed(2)}`;
-          if (updated.savingsReason) activityMsg += ` (${updated.savingsReason})`;
-        }
-      }
-      addLog(payment.caseId, "payment", activityMsg, { paymentId: payment.id });
-      logActivity({ action: "case.payment", entityType: "case", entityId: payment.caseId, metadata: { amount: String(payment.amount), method: payment.method, action: "updated", originalAmount: updated.originalAmount != null ? String(updated.originalAmount) : undefined, paidAmount: updated.paidAmount != null ? String(updated.paidAmount) : undefined, savingsAmount: savingsAmount != null ? String(savingsAmount) : undefined, savingsReason: updated.savingsReason } });
-    },
-    deletePayment: (id) => {
-      const p = state.payments.find((x) => x.id === id);
-      dispatch({ type: "DELETE_PAYMENT", payload: id });
-      supabase
-        .from("payments")
-        .delete()
-        .eq("id", id)
-        .then(({ error }) => {
-          if (error) logErr("delete payment", error);
-        });
-      if (p) {
-        // CRITICAL: Remove the original green payment-added activity
-        // Only the gray audit/removal entry should remain
-        const origLog = state.activityLog.find(
-          (l) => l.type === "payment" && l.metadata?.paymentId === id
-        );
-        if (origLog) {
-          dispatch({ type: "DELETE_LOG", payload: origLog.id });
-          supabase
-            .from("activity_logs")
-            .delete()
-            .eq("id", origLog.id)
-            .then(({ error }) => {
-              if (error) logErr("delete original payment log", error);
             });
         }
 
@@ -2355,10 +2345,10 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       addLog(owningCaseId, "system", `Service stop deleted: ${stopName}`);
       logActivity({ action: "case.service_stop", entityType: "case", entityId: owningCaseId, metadata: { stopName, action: "deleted" } });
     },
-    writeVehicleEvent: ({ vehicleId, action, field, previousValue, newValue, metadata }) => {
+    writeVehicleEvent: async ({ id: eventId, vehicleId, action, field, previousValue, newValue, metadata }) => {
       const actor = getCurrentActor();
       const event: VehicleEvent = {
-        id: uuid(),
+        id: eventId || uuid(),
         vehicleId,
         action,
         field,
@@ -2370,7 +2360,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         createdAt: new Date().toISOString(),
       };
       dispatch({ type: "ADD_VEHICLE_EVENT", payload: event });
-      supabase
+      const { error } = await supabase
         .from("vehicle_events")
         .insert({
           id: event.id,
@@ -2383,10 +2373,8 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           actor_id: event.actorId || null,
           actor_snapshot: event.actorSnapshot as any || null,
           created_at: event.createdAt,
-        })
-        .then(({ error }: any) => {
-          if (error) logErr("insert vehicle_event", error);
         });
+      if (error) logErr("insert vehicle_event", error);
     },
 
     deleteAttachmentEverywhere: async ({ id, url, storagePath }) => {

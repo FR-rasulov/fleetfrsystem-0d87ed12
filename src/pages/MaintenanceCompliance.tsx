@@ -646,7 +646,11 @@ export default function MaintenanceCompliance() {
                   key={`${panelVehicle.id}-${panelTab}`}
                   vehicle={panelVehicle}
                   defaultTab={panelTab}
-                  onUpdate={(patch) => updateVehicle({ ...panelVehicle, ...patch })}
+                  onUpdate={(patch) => {
+                    // Read latest vehicle from state to avoid stale closure
+                    const latest = state.vehicles.find(v => v.id === panelVehicleId);
+                    if (latest) updateVehicle({ ...latest, ...patch });
+                  }}
                   onOpenLightbox={(url, type, name) => setLightbox({ url, type, name })}
                 />
               </div>
