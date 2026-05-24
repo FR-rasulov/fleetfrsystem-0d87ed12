@@ -304,13 +304,37 @@ function MetaBubble({
         )}
         {isPayment ? (
           <>
-            <div className="flex items-center gap-2 mb-0.5">
+            <div className="flex items-center gap-2 mb-1">
               <DollarSign className="h-3.5 w-3.5 text-emerald-500" />
               <span className="text-[10px] font-medium text-emerald-500/80 uppercase tracking-wider">
                 Payment
               </span>
             </div>
-            <p className="text-sm">{hl(log.message)}</p>
+            {/* PRIMARY: payment amount + method — large, high emphasis */}
+            <p className="text-sm font-semibold leading-tight text-foreground">
+              {md?.paymentAmount != null
+                ? `Payment of $${Number(md.paymentAmount).toFixed(2)} via ${md.paymentMethod || "Unknown"} added`
+                : hl(log.message)}
+            </p>
+            {/* SECONDARY: original/paid/saved breakdown — small, low emphasis */}
+            {md?.originalAmount != null && md?.paidAmount != null && (
+              <div className="mt-1.5 space-y-0.5">
+                <p className="text-[11px] text-muted-foreground/60 leading-relaxed">
+                  Original: <span className="text-muted-foreground/80">${Number(md.originalAmount).toFixed(2)}</span>
+                </p>
+                <p className="text-[11px] text-muted-foreground/60 leading-relaxed">
+                  Paid: <span className="text-muted-foreground/80">${Number(md.paidAmount).toFixed(2)}</span>
+                </p>
+                {md?.savingsAmount != null && Number(md.savingsAmount) > 0 && (
+                  <p className="text-[11px] text-emerald-400/70 leading-relaxed">
+                    Saved: <span className="text-emerald-400">${Number(md.savingsAmount).toFixed(2)}</span>
+                    {md?.savingsReason && (
+                      <span className="text-emerald-400/60"> ({String(md.savingsReason)})</span>
+                    )}
+                  </p>
+                )}
+              </div>
+            )}
           </>
         ) : md ? (
           <div className="space-y-1">

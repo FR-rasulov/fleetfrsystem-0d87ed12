@@ -21,7 +21,7 @@ import {
   computeComplianceStatus, complianceTone, defaultExpirationFor, getActiveInspection,
 } from '@/lib/compliance';
 import { getCurrentActor } from '@/lib/activity';
-import type { ComplianceInspection, Vehicle, VehicleAttachment } from '@/types';
+import type { ComplianceInspection, Vehicle, VehicleAttachment, VehicleEvent } from '@/types';
 
 interface Props {
   vehicle: Vehicle;
@@ -131,11 +131,42 @@ function CompliancePanel({
   const status = computeComplianceStatus(vehicle);
   const tone = complianceTone(status.kind);
   const [renewing, setRenewing] = useState(false);
+  const { writeVehicleEvent } = useFleet();
 
   const updateActive = (patch: Partial<ComplianceInspection>) => {
     if (!active) return;
     const next = inspections.map((i) => (i.id === active.id ? { ...i, ...patch } : i));
     onUpdate({ complianceInspections: next });
+
+    // Log vehicle events for compliance field changes
+    if (patch.performedDate && patch.performedDate !== active.performedDate) {
+      writeVehicleEvent({
+        vehicleId: vehicle.id,
+        action: 'compliance.performed_date_updated',
+        field: 'performedDate',
+        previousValue: active.performedDate ? format(new Date(active.performedDate), 'PP') : undefined,
+        newValue: format(new Date(patch.performedDate), 'PP'),
+        metadata: { unit: vehicle.unitNumber },
+      });
+    }
+    if (patch.expirationDate && patch.expirationDate !== active.expirationDate) {
+      writeVehicleEvent({
+        vehicleId: vehicle.id,
+        action: 'compliance.expiration_date_updated',
+        field: 'expirationDate',
+        previousValue: active.expirationDate ? format(new Date(active.expirationDate), 'PP') : undefined,
+        newValue: format(new Date(patch.expirationDate), 'PP'),
+        metadata: { unit: vehicle.unitNumber },
+      });
+    }
+    if ('notes' in patch && patch.notes !== active.notes) {
+      writeVehicleEvent({
+        vehicleId: vehicle.id,
+        action: 'compliance.notes_updated',
+        field: 'notes',
+        metadata: { unit: vehicle.unitNumber },
+      });
+    }
   };
 
   const renewSubmit = (data: { performedDate: string; expirationDate: string; notes?: string; attachmentIds: string[] }) => {
@@ -154,6 +185,22 @@ function CompliancePanel({
       createdBy: actor ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl } : undefined,
     });
     onUpdate({ complianceInspections: next });
+
+    // Log vehicle event for inspection renewal
+    const actorName = actor?.snapshot.displayName || 'Unknown';
+    writeVehicleEvent({
+      vehicleId: vehicle.id,
+      action: 'compliance.renewed',
+      metadata: {
+        unit: vehicle.unitNumber,
+        detail: `Performed ${format(new Date(data.performedDate), 'PP')} · Expires ${format(new Date(data.expirationDate), 'PP')}`,
+        performedDate: data.performedDate,
+        expirationDate: data.expirationDate,
+        fileCount: String(data.attachmentIds.length),
+        actor: actorName,
+      },
+    });
+
     setRenewing(false);
   };
 
@@ -285,7 +332,7 @@ function RenewInspectionDialog({
   onCancel: () => void;
   onSubmit: (d: { performedDate: string; expirationDate: string; notes?: string; attachmentIds: string[] }) => void;
 }) {
-  const { updateVehicle } = useFleet();
+  const { updateVehicle, writeVehicleEvent } = useFleet();
   const today = new Date().toISOString();
   const [performed, setPerformed] = useState(today);
   const [expires, setExpires] = useState(defaultExpirationFor(today));
@@ -321,6 +368,19 @@ function RenewInspectionDialog({
           url: u.url,
           storage_path: u.path,
           file_type: u.type,
+        });
+        // Log vehicle event for compliance file upload
+        writeVehicleEvent({
+          vehicleId: vehicle.id,
+          action: 'compliance.file_uploaded',
+          field: 'attachments',
+          newValue: u.name,
+          metadata: {
+            unit: vehicle.unitNumber,
+            fileName: u.name,
+            category: 'compliance',
+            attachmentId: id,
+          },
         });
       } catch (err) { console.error('attachment metadata insert failed', err); }
     },
@@ -424,10 +484,85 @@ interface HistoryEvent {
 }
 
 function HistoryPanel({ vehicle }: { vehicle: Vehicle }) {
+  const { state } = useFleet();
+  const vehicleEvents = useMemo(
+    () => state.vehicleEvents.filter((e) => e.vehicleId === vehicle.id).sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()),
+    [state.vehicleEvents, vehicle.id]
+  );
+
+  const actionMeta: Record<string, { icon: React.ReactNode; label: (e: VehicleEvent) => string; detail?: (e: VehicleEvent) => string | undefined }> = {
+    'mileage.updated': {
+      icon: <Wrench className="h-3.5 w-3.5 text-sky-500" />,
+      label: () => 'Mileage updated',
+      detail: (e) => [e.previousValue ? `${e.previousValue} mi` : '', e.newValue ? `${e.newValue} mi` : ''].filter(Boolean).join(' → ') || undefined,
+    },
+    'mileage.date_updated': {
+      icon: <Wrench className="h-3.5 w-3.5 text-sky-500" />,
+      label: () => 'Mileage date updated',
+      detail: (e) => [e.previousValue, e.newValue].filter(Boolean).join(' → ') || undefined,
+    },
+    'maintenance.oil_change_logged': {
+      icon: <Wrench className="h-3.5 w-3.5 text-amber-500" />,
+      label: () => 'Oil change logged',
+      detail: (e) => [e.previousValue, e.newValue].filter(Boolean).join(' → ') || undefined,
+    },
+    'maintenance.oil_type_updated': {
+      icon: <Wrench className="h-3.5 w-3.5 text-amber-500" />,
+      label: () => 'Oil type changed',
+      detail: (e) => [e.previousValue, e.newValue].filter(Boolean).join(' → ') || undefined,
+    },
+    'maintenance.interval_updated': {
+      icon: <Wrench className="h-3.5 w-3.5 text-amber-500" />,
+      label: () => 'Oil change interval changed',
+      detail: (e) => [e.previousValue ? `${e.previousValue} mi` : '', e.newValue ? `${e.newValue} mi` : ''].filter(Boolean).join(' → ') || undefined,
+    },
+    'maintenance.enabled': {
+      icon: <Wrench className="h-3.5 w-3.5 text-emerald-500" />,
+      label: () => 'Maintenance tracking enabled',
+    },
+    'maintenance.disabled': {
+      icon: <Wrench className="h-3.5 w-3.5 text-muted-foreground" />,
+      label: () => 'Maintenance tracking disabled',
+    },
+    'compliance.performed_date_updated': {
+      icon: <ShieldCheck className="h-3.5 w-3.5 text-primary" />,
+      label: () => 'Inspection performed date updated',
+      detail: (e) => [e.previousValue, e.newValue].filter(Boolean).join(' → '),
+    },
+    'compliance.expiration_date_updated': {
+      icon: <ShieldCheck className="h-3.5 w-3.5 text-primary" />,
+      label: () => 'Inspection expiration date updated',
+      detail: (e) => [e.previousValue, e.newValue].filter(Boolean).join(' → '),
+    },
+    'compliance.renewed': {
+      icon: <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />,
+      label: () => 'Inspection renewed',
+      detail: (e) => e.metadata?.detail ? String(e.metadata.detail) : undefined,
+    },
+    'compliance.notes_updated': {
+      icon: <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" />,
+      label: () => 'Inspection notes updated',
+    },
+    'compliance.file_uploaded': {
+      icon: <Paperclip className="h-3.5 w-3.5 text-primary" />,
+      label: (e) => `Compliance file uploaded: ${e.metadata?.fileName || e.newValue || ''}`,
+      detail: (e) => e.metadata?.fileName ? String(e.metadata.fileName) : undefined,
+    },
+    'compliance.file_removed': {
+      icon: <Paperclip className="h-3.5 w-3.5 text-muted-foreground" />,
+      label: (e) => `Compliance file removed: ${e.metadata?.fileName || e.newValue || ''}`,
+    },
+    'compliance.status_changed': {
+      icon: <AlertTriangle className="h-3.5 w-3.5 text-amber-500" />,
+      label: (e) => `Compliance status: ${e.newValue || 'changed'}`,
+      detail: (e) => [e.previousValue ? `Was: ${e.previousValue}` : '', e.newValue ? `Now: ${e.newValue}` : ''].filter(Boolean).join(', ') || undefined,
+    },
+  };
+
   const events = useMemo<HistoryEvent[]>(() => {
     const out: HistoryEvent[] = [];
 
-    // Vehicle creation event
+    // Vehicle creation event (from vehicle data)
     if (vehicle.createdBy && vehicle.createdAt) {
       out.push({
         ts: new Date(vehicle.createdAt).getTime(),
@@ -438,28 +573,47 @@ function HistoryPanel({ vehicle }: { vehicle: Vehicle }) {
       });
     }
 
-    (vehicle.complianceInspections || []).forEach((i) => {
+    // Vehicle events from DB (authoritative audit trail)
+    vehicleEvents.forEach((ev) => {
+      const meta = actionMeta[ev.action];
+      const actorName = ev.actorSnapshot?.displayName;
       out.push({
-        ts: new Date(i.createdAt || i.performedDate).getTime(),
-        icon: <ShieldCheck className="h-3.5 w-3.5 text-primary" />,
-        title: i.archived ? 'Inspection archived (renewed)' : 'Inspection recorded',
-        detail: `Performed ${format(new Date(i.performedDate), 'PP')} · Expires ${format(new Date(i.expirationDate), 'PP')}`,
-        actor: i.createdBy?.displayName,
+        ts: new Date(ev.createdAt).getTime(),
+        icon: meta?.icon || <LayoutDashboard className="h-3.5 w-3.5 text-muted-foreground" />,
+        title: meta?.label(ev) || ev.action.replace(/\./g, ' ').replace(/_/g, ' '),
+        detail: meta?.detail ? meta.detail(ev) : [ev.field, ev.newValue ? `${ev.newValue}` : '', ev.previousValue ? `(was: ${ev.previousValue})` : ''].filter(Boolean).join(' ') || undefined,
+        actor: actorName,
       });
     });
 
-    if (vehicle.lastOilChangeDate) {
+    // Compliance inspection history (from vehicle data)
+    (vehicle.complianceInspections || []).forEach((i) => {
+      // Skip if already covered by vehicle_events
+      const hasEvent = vehicleEvents.some(
+        (ev) => ev.action === 'compliance.renewed' && ev.createdAt === (i.createdAt || i.performedDate)
+      );
+      if (!hasEvent) {
+        out.push({
+          ts: new Date(i.createdAt || i.performedDate).getTime(),
+          icon: <ShieldCheck className="h-3.5 w-3.5 text-primary" />,
+          title: i.archived ? 'Inspection archived (renewed)' : 'Inspection recorded',
+          detail: `Performed ${format(new Date(i.performedDate), 'PP')} · Expires ${format(new Date(i.expirationDate), 'PP')}`,
+          actor: i.createdBy?.displayName,
+        });
+      }
+    });
+
+    // Plus derived events from vehicle fields (backward compat)
+    if (vehicle.lastOilChangeDate && !vehicleEvents.some((ev) => ev.action === 'maintenance.oil_change_logged')) {
       out.push({
         ts: new Date(vehicle.lastOilChangeDate).getTime(),
         icon: <Wrench className="h-3.5 w-3.5 text-amber-500" />,
         title: 'Oil change logged',
-        detail: vehicle.lastOilChangeMileage
-          ? `performed at ${vehicle.lastOilChangeMileage.toLocaleString()} mi`
-          : undefined,
+        detail: vehicle.lastOilChangeMileage ? `performed at ${vehicle.lastOilChangeMileage.toLocaleString()} mi` : undefined,
         actor: vehicle.lastOilChangePerformedBy?.displayName,
       });
     }
-    if (vehicle.currentMileageDate) {
+    if (vehicle.currentMileageDate && !vehicleEvents.some((ev) => ev.action === 'mileage.updated' || ev.action === 'mileage.date_updated')) {
       out.push({
         ts: new Date(vehicle.currentMileageDate).getTime(),
         icon: <Wrench className="h-3.5 w-3.5 text-muted-foreground" />,
@@ -490,7 +644,7 @@ function HistoryPanel({ vehicle }: { vehicle: Vehicle }) {
     }
 
     return out.sort((a, b) => b.ts - a.ts).slice(0, 50);
-  }, [vehicle]);
+  }, [vehicle, vehicleEvents]);
 
   if (!events.length) {
     return <p className="text-xs text-muted-foreground text-center py-6">No activity yet.</p>;

@@ -402,6 +402,27 @@ export interface CaseShop {
   createdAt: string;
 }
 
+/**
+ * Vehicle event — comprehensive audit trail for maintenance/compliance changes.
+ * Stored in the vehicle_events table.
+ */
+export interface VehicleEvent {
+  id: string;
+  vehicleId: string;
+  action: string;
+  field?: string;
+  previousValue?: string;
+  newValue?: string;
+  metadata?: Record<string, unknown>;
+  actorId?: string;
+  actorSnapshot?: {
+    displayName: string;
+    avatarUrl: string | null;
+    email: string;
+  };
+  createdAt: string;
+}
+
 export const DEFAULT_SHOP_SERVICES = [
   'Tires', 'Brakes', 'Engine Diagnostics', 'Oil Change', 'Welding',
   'Trailer Repair', 'Tow Service', 'Electrical', 'DOT Inspection', 'Mobile Repair',
