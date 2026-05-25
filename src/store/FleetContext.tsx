@@ -454,6 +454,7 @@ const companyFromRow = (r: any): Company => ({
   supportedPaymentMethods: r.supported_payment_methods || [],
   attachments: r.attachments || [],
   logoUrl: r.logo_url || undefined,
+  logoStoragePath: r.logo_storage_path || undefined,
   contacts: r.contacts || [],
   createdAt: r.created_at,
 });
@@ -469,6 +470,7 @@ const companyToRow = (c: Partial<Company>) => ({
   supported_payment_methods: c.supportedPaymentMethods || [],
   attachments: c.attachments || [],
   logo_url: c.logoUrl || null,
+  logo_storage_path: c.logoStoragePath || null,
   contacts: c.contacts || [],
   ...(c.createdAt ? { created_at: c.createdAt } : {}),
 });
@@ -902,7 +904,12 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
   const stateRef = useRef(state);
   stateRef.current = state;
 
-  const fetchAll = useCallback(async () => {      const [
+  const fetchAll = useCallback(async (skipGate = false) => {
+      // Skip if a mutation is in-flight (unless explicitly called from initial load)
+      if (!skipGate && refetchGateRef.current) {
+        return;
+      }
+      const [
       comps,
       ags,
       vehs,
@@ -994,13 +1001,19 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     if (csRes.error) logErr("load case_shops", csRes.error);
     if (veRes.error) logErr("load vehicle_events", veRes.error);
 
-    if (comps.error) logErr("load companies", comps.error);
+    // Guard: if any critical query failed, skip dispatching to avoid clearing data
+    const criticalError = comps.error || pays.error || logs.error;
+    if (criticalError) {
+      logErr("load companies", comps.error);
+      logErr("load payments", pays.error);
+      logErr("load activity_logs", logs.error);
+      return; // Don't overwrite state with partial/empty data
+    }
+    // Log non-critical errors but proceed
     if (ags.error) logErr("load agents", ags.error);
     if (vehs.error) logErr("load vehicles", vehs.error);
     if (cs.error) logErr("load cases", cs.error);
     if (sts.error) logErr("load service_stops", sts.error);
-    if (pays.error) logErr("load payments", pays.error);
-    if (logs.error) logErr("load activity_logs", logs.error);
     if (wstats.error) logErr("load workflow_statuses", wstats.error);
     if (istats.error) logErr("load inspection_statuses", istats.error);
     if (shifts.error) logErr("load shifts", shifts.error);
@@ -1143,7 +1156,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       try {
         await maybeMigrateLegacy();
         await maybeMigrateLegacyConfig();
-        if (!cancelled) await fetchAll();
+        if (!cancelled) await fetchAll(true /* skipGate */);
       } catch (e) {
         logErr("initial load", e);
       } finally {
@@ -1180,7 +1193,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     await fetchAll();
   }, [fetchAll]);
 
-  /* Refetch on focus/visibility for cross-device sync — with debounce + pending-mutation gate. */
+  /* Refetch on focus/visibility for cross-device sync — with debounce. */
   useEffect(() => {
     let timeout: ReturnType<typeof setTimeout> | null = null;
     const scheduleRefetch = () => {
@@ -2101,7 +2114,8 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     },
     upsertInspection: async (inspection) => {
       const actor = getCurrentActor();
-      const isNew = !stateRef.current.inspections.find((i) => i.id === inspection.id);
+      const existingInsp = stateRef.current.inspections.find((i) => i.id === inspection.id);
+      const isNew = !existingInsp;
       const next: WeeklyInspection = {
         ...inspection,
         updatedAt: new Date().toISOString(),
@@ -2119,7 +2133,12 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         logActivity({ action: isNew ? "inspection.uploaded" : "inspection.renewed", entityType: "vehicle", entityId: inspection.vehicleId, metadata: { inspectionId: inspection.id, weekStart: inspection.weekStart, statusId: inspection.statusId } });
       } catch (e) {
         logErr("upsert weekly_inspection", e);
-        dispatch({ type: "DELETE_INSPECTION", payload: next.id });
+        // Rollback: for updates restore original, for new inspections remove
+        if (existingInsp) {
+          dispatch({ type: "UPSERT_INSPECTION", payload: existingInsp });
+        } else {
+          dispatch({ type: "DELETE_INSPECTION", payload: next.id });
+        }
       } finally {
         completeMutation();
       }
@@ -2455,9 +2474,10 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       }
     },
     removeServiceStop: async (id: string) => {
+      const existingCases = stateRef.current.cases;
       let owningCaseId: string | null = null;
       let stopName = "";
-      const nextCases = state.cases.map((c) => {
+      const nextCases = existingCases.map((c) => {
         const found = (c.serviceStops || []).find((s) => s.id === id);
         if (found) {
           owningCaseId = c.id;
@@ -2471,28 +2491,38 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       });
       if (!owningCaseId) return;
       const owning = nextCases.find((c) => c.id === owningCaseId)!;
+      const existingCase = existingCases.find((c) => c.id === owningCaseId)!;
       dispatch({ type: "UPDATE_CASE", payload: owning });
-      const { error } = await supabase
-        .from("service_stops")
-        .delete()
-        .eq("id", id);
-      if (error) logErr("delete service stop", error);
-      // Remove the original "Service stop added" activity bubble (matched by refId)
-      const orig = state.activityLog.find(
-        (l) => l.caseId === owningCaseId && l.metadata?.refId === id,
-      );
-      if (orig) {
-        dispatch({ type: "DELETE_LOG", payload: orig.id });
-        supabase
-          .from("activity_logs")
+      trackMutation();
+      try {
+        const { error } = await supabase
+          .from("service_stops")
           .delete()
-          .eq("id", orig.id)
-          .then(({ error: e }) => {
-            if (e) logErr("delete service-stop log", e);
-          });
+          .eq("id", id);
+        if (error) throw error;
+        // Remove the original "Service stop added" activity bubble (matched by refId)
+        const orig = state.activityLog.find(
+          (l) => l.caseId === owningCaseId && l.metadata?.refId === id,
+        );
+        if (orig) {
+          dispatch({ type: "DELETE_LOG", payload: orig.id });
+          supabase
+            .from("activity_logs")
+            .delete()
+            .eq("id", orig.id)
+            .then(({ error: e }) => {
+              if (e) logErr("delete service-stop log", e);
+            });
+        }
+        addLog(owningCaseId, "system", `Service stop deleted: ${stopName}`);
+        logActivity({ action: "case.service_stop", entityType: "case", entityId: owningCaseId, metadata: { stopName, action: "deleted" } });
+      } catch (e) {
+        logErr("delete service stop", e);
+        // Rollback: restore the original case with its service stops
+        dispatch({ type: "UPDATE_CASE", payload: existingCase });
+      } finally {
+        completeMutation();
       }
-      addLog(owningCaseId, "system", `Service stop deleted: ${stopName}`);
-      logActivity({ action: "case.service_stop", entityType: "case", entityId: owningCaseId, metadata: { stopName, action: "deleted" } });
     },
     writeVehicleEvent: async ({ id: eventId, vehicleId, action, field, previousValue, newValue, metadata }) => {
       try {

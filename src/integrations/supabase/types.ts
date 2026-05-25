@@ -310,6 +310,7 @@ export type Database = {
           description: string | null
           dot: string | null
           id: string
+          logo_storage_path: string | null
           logo_url: string | null
           mc: string | null
           name: string
@@ -325,6 +326,7 @@ export type Database = {
           description?: string | null
           dot?: string | null
           id?: string
+          logo_storage_path?: string | null
           logo_url?: string | null
           mc?: string | null
           name: string
@@ -340,6 +342,7 @@ export type Database = {
           description?: string | null
           dot?: string | null
           id?: string
+          logo_storage_path?: string | null
           logo_url?: string | null
           mc?: string | null
           name?: string
@@ -398,6 +401,10 @@ export type Database = {
           created_at: string
           id: string
           method: string
+          original_amount: number | null
+          paid_amount: number | null
+          savings_amount: number | null
+          savings_reason: string | null
         }
         Insert: {
           amount?: number
@@ -405,6 +412,10 @@ export type Database = {
           created_at?: string
           id?: string
           method?: string
+          original_amount?: number | null
+          paid_amount?: number | null
+          savings_amount?: number | null
+          savings_reason?: string | null
         }
         Update: {
           amount?: number
@@ -412,6 +423,10 @@ export type Database = {
           created_at?: string
           id?: string
           method?: string
+          original_amount?: number | null
+          paid_amount?: number | null
+          savings_amount?: number | null
+          savings_reason?: string | null
         }
         Relationships: [
           {
@@ -579,6 +594,7 @@ export type Database = {
           attachments: Json
           city: string | null
           created_at: string
+          created_by: Json | null
           discount_notes: string | null
           email: string | null
           hourly_rate: number | null
@@ -591,12 +607,14 @@ export type Database = {
           state: string | null
           status: string
           updated_at: string
+          updated_by: Json | null
         }
         Insert: {
           address?: string | null
           attachments?: Json
           city?: string | null
           created_at?: string
+          created_by?: Json | null
           discount_notes?: string | null
           email?: string | null
           hourly_rate?: number | null
@@ -609,12 +627,14 @@ export type Database = {
           state?: string | null
           status?: string
           updated_at?: string
+          updated_by?: Json | null
         }
         Update: {
           address?: string | null
           attachments?: Json
           city?: string | null
           created_at?: string
+          created_by?: Json | null
           discount_notes?: string | null
           email?: string | null
           hourly_rate?: number | null
@@ -627,6 +647,7 @@ export type Database = {
           state?: string | null
           status?: string
           updated_at?: string
+          updated_by?: Json | null
         }
         Relationships: []
       }
@@ -637,12 +658,15 @@ export type Database = {
           company_id: string
           compliance_inspections: Json
           created_at: string
+          created_by: Json | null
           current_mileage: number | null
           current_mileage_date: string | null
+          current_mileage_updated_by: Json | null
           domicile_address: string | null
           id: string
           last_oil_change_date: string | null
           last_oil_change_mileage: number | null
+          last_oil_change_performed_by: Json | null
           lease_provider: string | null
           linked_truck_id: string | null
           maintenance_enabled: boolean | null
@@ -656,6 +680,7 @@ export type Database = {
           status: string | null
           type: string
           unit_number: string
+          updated_at: string | null
           vin: string | null
           year: number | null
         }
@@ -665,12 +690,15 @@ export type Database = {
           company_id: string
           compliance_inspections?: Json
           created_at?: string
+          created_by?: Json | null
           current_mileage?: number | null
           current_mileage_date?: string | null
+          current_mileage_updated_by?: Json | null
           domicile_address?: string | null
           id?: string
           last_oil_change_date?: string | null
           last_oil_change_mileage?: number | null
+          last_oil_change_performed_by?: Json | null
           lease_provider?: string | null
           linked_truck_id?: string | null
           maintenance_enabled?: boolean | null
@@ -684,6 +712,7 @@ export type Database = {
           status?: string | null
           type: string
           unit_number?: string
+          updated_at?: string | null
           vin?: string | null
           year?: number | null
         }
@@ -693,12 +722,15 @@ export type Database = {
           company_id?: string
           compliance_inspections?: Json
           created_at?: string
+          created_by?: Json | null
           current_mileage?: number | null
           current_mileage_date?: string | null
+          current_mileage_updated_by?: Json | null
           domicile_address?: string | null
           id?: string
           last_oil_change_date?: string | null
           last_oil_change_mileage?: number | null
+          last_oil_change_performed_by?: Json | null
           lease_provider?: string | null
           linked_truck_id?: string | null
           maintenance_enabled?: boolean | null
@@ -712,6 +744,7 @@ export type Database = {
           status?: string | null
           type?: string
           unit_number?: string
+          updated_at?: string | null
           vin?: string | null
           year?: number | null
         }
@@ -730,6 +763,7 @@ export type Database = {
           attachments: Json
           completed_at: string | null
           created_at: string
+          created_by: Json | null
           id: string
           notes: string | null
           status_id: string
@@ -741,6 +775,7 @@ export type Database = {
           attachments?: Json
           completed_at?: string | null
           created_at?: string
+          created_by?: Json | null
           id?: string
           notes?: string | null
           status_id: string
@@ -752,6 +787,7 @@ export type Database = {
           attachments?: Json
           completed_at?: string | null
           created_at?: string
+          created_by?: Json | null
           id?: string
           notes?: string | null
           status_id?: string
@@ -762,6 +798,53 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "weekly_inspections_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      vehicle_events: {
+        Row: {
+          id: string
+          vehicle_id: string
+          action: string
+          field: string | null
+          previous_value: string | null
+          new_value: string | null
+          metadata: Json
+          actor_id: string | null
+          actor_snapshot: Json | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          vehicle_id: string
+          action: string
+          field?: string | null
+          previous_value?: string | null
+          new_value?: string | null
+          metadata?: Json
+          actor_id?: string | null
+          actor_snapshot?: Json | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          vehicle_id?: string
+          action?: string
+          field?: string | null
+          previous_value?: string | null
+          new_value?: string | null
+          metadata?: Json
+          actor_id?: string | null
+          actor_snapshot?: Json | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicle_events_vehicle_id_fkey"
             columns: ["vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
