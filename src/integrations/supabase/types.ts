@@ -651,6 +651,53 @@ export type Database = {
         }
         Relationships: []
       }
+      vehicle_events: {
+        Row: {
+          action: string
+          actor_id: string | null
+          actor_snapshot: Json | null
+          created_at: string
+          field: string | null
+          id: string
+          metadata: Json | null
+          new_value: string | null
+          previous_value: string | null
+          vehicle_id: string
+        }
+        Insert: {
+          action: string
+          actor_id?: string | null
+          actor_snapshot?: Json | null
+          created_at?: string
+          field?: string | null
+          id?: string
+          metadata?: Json | null
+          new_value?: string | null
+          previous_value?: string | null
+          vehicle_id: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          actor_snapshot?: Json | null
+          created_at?: string
+          field?: string | null
+          id?: string
+          metadata?: Json | null
+          new_value?: string | null
+          previous_value?: string | null
+          vehicle_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vehicle_events_vehicle_id_fkey"
+            columns: ["vehicle_id"]
+            isOneToOne: false
+            referencedRelation: "vehicles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       vehicles: {
         Row: {
           assigned_driver: string | null
@@ -798,53 +845,6 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "weekly_inspections_vehicle_id_fkey"
-            columns: ["vehicle_id"]
-            isOneToOne: false
-            referencedRelation: "vehicles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      vehicle_events: {
-        Row: {
-          id: string
-          vehicle_id: string
-          action: string
-          field: string | null
-          previous_value: string | null
-          new_value: string | null
-          metadata: Json
-          actor_id: string | null
-          actor_snapshot: Json | null
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          vehicle_id: string
-          action: string
-          field?: string | null
-          previous_value?: string | null
-          new_value?: string | null
-          metadata?: Json
-          actor_id?: string | null
-          actor_snapshot?: Json | null
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          vehicle_id?: string
-          action?: string
-          field?: string | null
-          previous_value?: string | null
-          new_value?: string | null
-          metadata?: Json
-          actor_id?: string | null
-          actor_snapshot?: Json | null
-          created_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "vehicle_events_vehicle_id_fkey"
             columns: ["vehicle_id"]
             isOneToOne: false
             referencedRelation: "vehicles"
