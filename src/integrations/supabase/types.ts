@@ -352,6 +352,36 @@ export type Database = {
         }
         Relationships: []
       }
+      in_app_notifications: {
+        Row: {
+          created_at: string
+          id: string
+          is_read: boolean
+          message: string
+          title: string
+          type: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message?: string
+          title: string
+          type?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          is_read?: boolean
+          message?: string
+          title?: string
+          type?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       inspection_statuses: {
         Row: {
           color: string
@@ -393,6 +423,138 @@ export type Database = {
           name?: string
         }
         Relationships: []
+      }
+      owner_accounts: {
+        Row: {
+          created_at: string
+          id: string
+          password_hash: string
+          updated_at: string
+          username: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          password_hash: string
+          updated_at?: string
+          username: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          password_hash?: string
+          updated_at?: string
+          username?: string
+        }
+        Relationships: []
+      }
+      owner_announcement_recipients: {
+        Row: {
+          announcement_id: string
+          created_at: string
+          excluded: boolean
+          id: string
+          is_read: boolean
+          read_at: string | null
+          recipient_user_id: string
+        }
+        Insert: {
+          announcement_id: string
+          created_at?: string
+          excluded?: boolean
+          id?: string
+          is_read?: boolean
+          read_at?: string | null
+          recipient_user_id: string
+        }
+        Update: {
+          announcement_id?: string
+          created_at?: string
+          excluded?: boolean
+          id?: string
+          is_read?: boolean
+          read_at?: string | null
+          recipient_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owner_announcement_recipients_announcement_id_fkey"
+            columns: ["announcement_id"]
+            isOneToOne: false
+            referencedRelation: "owner_announcements"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      owner_announcements: {
+        Row: {
+          created_at: string
+          id: string
+          message: string
+          owner_id: string | null
+          send_to_all: boolean
+          title: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          message: string
+          owner_id?: string | null
+          send_to_all?: boolean
+          title: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string
+          owner_id?: string | null
+          send_to_all?: boolean
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owner_announcements_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "owner_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      owner_sessions: {
+        Row: {
+          created_at: string
+          expires_at: string
+          id: string
+          owner_id: string
+          revoked_at: string | null
+          token_hash: string
+        }
+        Insert: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          owner_id: string
+          revoked_at?: string | null
+          token_hash: string
+        }
+        Update: {
+          created_at?: string
+          expires_at?: string
+          id?: string
+          owner_id?: string
+          revoked_at?: string | null
+          token_hash?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "owner_sessions_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: false
+            referencedRelation: "owner_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       payments: {
         Row: {
@@ -651,6 +813,66 @@ export type Database = {
         }
         Relationships: []
       }
+      user_activity_logs: {
+        Row: {
+          activity_type: string
+          created_at: string
+          entity_id: string | null
+          entity_type: string | null
+          id: string
+          message: string | null
+          metadata: Json
+          user_id: string | null
+          user_name: string | null
+        }
+        Insert: {
+          activity_type: string
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+          message?: string | null
+          metadata?: Json
+          user_id?: string | null
+          user_name?: string | null
+        }
+        Update: {
+          activity_type?: string
+          created_at?: string
+          entity_id?: string | null
+          entity_type?: string | null
+          id?: string
+          message?: string | null
+          metadata?: Json
+          user_id?: string | null
+          user_name?: string | null
+        }
+        Relationships: []
+      }
+      user_last_seen: {
+        Row: {
+          id: string
+          last_seen_at: string
+          online_status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          last_seen_at?: string
+          online_status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          last_seen_at?: string
+          online_status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       vehicle_events: {
         Row: {
           action: string
@@ -884,7 +1106,31 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      owner_change_password: {
+        Args: { p_new_password: string; p_token: string }
+        Returns: undefined
+      }
+      owner_create_announcement: {
+        Args: {
+          p_excluded_ids: string[]
+          p_message: string
+          p_recipient_ids: string[]
+          p_send_to_all: boolean
+          p_title: string
+          p_token: string
+        }
+        Returns: string
+      }
+      owner_login: {
+        Args: { p_password: string; p_username: string }
+        Returns: {
+          expires_at: string
+          owner_id: string
+          token: string
+        }[]
+      }
+      owner_logout: { Args: { p_token: string }; Returns: undefined }
+      owner_verify_session: { Args: { p_token: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
