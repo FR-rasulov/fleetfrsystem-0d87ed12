@@ -156,7 +156,8 @@ type Action =
   | { type: "DELETE_INSPECTION"; payload: string }
   | { type: "SET_VEHICLE_EVENTS"; payload: VehicleEvent[] }
   | { type: "ADD_VEHICLE_EVENT"; payload: VehicleEvent }
-  | { type: "DELETE_VEHICLE_EVENT"; payload: string };
+  | { type: "DELETE_VEHICLE_EVENT"; payload: string }
+  | { type: "SET_INSPECTION_STATUSES"; payload: InspectionStatus[] };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
