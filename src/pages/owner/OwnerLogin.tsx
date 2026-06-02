@@ -1,0 +1,138 @@
+import { useState } from "react";
+import { useNavigate, Navigate } from "react-router-dom";
+import { motion } from "framer-motion";
+import { Shield, Loader2, Eye, EyeOff, KeyRound } from "lucide-react";
+import { useOwnerAuth } from "@/hooks/useOwnerAuth";
+
+export default function OwnerLogin() {
+  const { login, isAuthenticated, loading: authLoading } = useOwnerAuth();
+  const navigate = useNavigate();
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  // If already authenticated, redirect to dashboard
+  if (authLoading) return null;
+  if (isAuthenticated) {
+    return <Navigate to="/owner/dashboard" replace />;
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError("");
+    if (!username.trim() || !password) {
+      setError("Please enter username and password");
+      return;
+    }
+    setBusy(true);
+    const result = await login(username.trim(), password);
+    setBusy(false);
+
+    if (result.error) {
+      setError(result.error);
+    } else {
+      navigate("/owner/dashboard", { replace: true });
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0a0a0b] flex items-center justify-center px-4">
+      {/* Subtle grid background */}
+      <div className="fixed inset-0 bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:64px_64px] pointer-events-none" />
+
+      <motion.div
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3, ease: "easeOut" }}
+        className="w-full max-w-sm relative"
+      >
+        {/* Logo / Header */}
+        <div className="flex flex-col items-center mb-8">
+          <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border border-emerald-500/20 flex items-center justify-center mb-4">
+            <Shield className="h-7 w-7 text-emerald-400" />
+          </div>
+          <h1 className="text-xl font-semibold text-white/90 tracking-tight">Owner Portal</h1>
+          <p className="text-sm text-white/40 mt-1.5">FleetOps administrative access</p>
+        </div>
+
+        {/* Login Card */}
+        <div className="rounded-2xl border border-white/[0.06] bg-white/[0.03] backdrop-blur-xl p-6 shadow-2xl shadow-black/40">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="owner-username" className="text-[11px] uppercase tracking-wider font-medium text-white/40">
+                Username
+              </label>
+              <div className="relative">
+                <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white/20" />
+                <input
+                  id="owner-username"
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder="Enter username"
+                  autoComplete="username"
+                  autoFocus
+                  className="w-full h-10 bg-white/[0.04] border border-white/[0.08] rounded-lg pl-10 pr-3 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-emerald-500/30 focus:bg-white/[0.06] transition-all"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="owner-password" className="text-[11px] uppercase tracking-wider font-medium text-white/40">
+                Password
+              </label>
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-white/20 hover:text-white/40 transition-colors"
+                  tabIndex={-1}
+                >
+                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+                <input
+                  id="owner-password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  autoComplete="current-password"
+                  className="w-full h-10 bg-white/[0.04] border border-white/[0.08] rounded-lg pl-3 pr-10 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-emerald-500/30 focus:bg-white/[0.06] transition-all"
+                />
+              </div>
+            </div>
+
+            {error && (
+              <motion.p
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                className="text-xs text-red-400/80 bg-red-500/5 border border-red-500/10 rounded-lg px-3 py-2"
+              >
+                {error}
+              </motion.p>
+            )}
+
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full h-10 rounded-lg bg-gradient-to-br from-emerald-600 to-emerald-700 text-white text-sm font-medium hover:from-emerald-500 hover:to-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all duration-200 shadow-lg shadow-emerald-900/20 flex items-center justify-center"
+            >
+              {busy ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                "Sign in"
+              )}
+            </button>
+          </form>
+        </div>
+
+        {/* Footer */}
+        <p className="text-center text-[11px] text-white/20 mt-6">
+          Authorized personnel only &middot; FleetOps Owner Portal
+        </p>
+      </motion.div>
+    </div>
+  );
+}

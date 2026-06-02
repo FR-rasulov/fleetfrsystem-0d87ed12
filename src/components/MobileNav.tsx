@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, FolderOpen, Building2, Settings,
   Menu, X, Truck, BarChart3, Gauge, Container, Wrench,
-  Image as ImageIcon, ShieldCheck,
+  Image as ImageIcon, ShieldCheck, Inbox,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -18,6 +18,7 @@ const navItems = [
   { to: '/reports', icon: BarChart3, label: 'Reports' },
   { to: '/control-panel', icon: Gauge, label: 'Control Panel' },
   { to: '/settings', icon: Settings, label: 'Settings' },
+  { to: '/inbox', icon: Inbox, label: 'Inbox' },
 ];
 
 export function MobileNav() {

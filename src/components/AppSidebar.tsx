@@ -1,5 +1,6 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FolderOpen, Building2, Settings, Sun, Moon, Truck, BarChart3, Gauge, Container, Image as ImageIcon, Wrench, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, FolderOpen, Building2, Settings, Sun, Moon, Truck, BarChart3, Gauge, Container, Image as ImageIcon, Wrench, ShieldCheck, Inbox, Bell } from 'lucide-react';
+import { useNotificationContext } from '@/hooks/useNotificationContext';
 import { useTheme } from '@/hooks/useTheme';
 import { cn } from '@/lib/utils';
 
@@ -14,11 +15,14 @@ const navItems = [
   { to: '/reports', icon: BarChart3, label: 'Reports' },
   { to: '/control-panel', icon: Gauge, label: 'Control Panel' },
   { to: '/settings', icon: Settings, label: 'Settings' },
+  { to: '/inbox', icon: Inbox, label: 'Inbox' },
 ];
 
 export function AppSidebar() {
   const { theme, toggle } = useTheme();
   const location = useLocation();
+  const { unreadAnnouncements, unreadNotifications } = useNotificationContext();
+  const totalUnread = unreadAnnouncements + unreadNotifications;
 
   return (
     <aside className="hidden md:flex flex-col w-[220px] min-h-screen border-r border-border bg-sidebar">
@@ -43,6 +47,11 @@ export function AppSidebar() {
             >
               <item.icon className="h-4 w-4" />
               {item.label}
+              {item.to === '/inbox' && totalUnread > 0 && (
+                <span className="ml-auto h-5 min-w-[20px] px-1.5 rounded-full bg-primary text-[9px] font-bold text-primary-foreground flex items-center justify-center tabular-nums">
+                  {totalUnread > 9 ? '9+' : totalUnread}
+                </span>
+              )}
             </NavLink>
           );
         })}

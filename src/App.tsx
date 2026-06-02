@@ -3,7 +3,7 @@ import { motion } from "framer-motion";
 import AppLoader from "./components/system/AppLoader";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
 
 import { Toaster as Sonner } from "@/components/ui/sonner";
 import { Toaster } from "@/components/ui/toaster";
@@ -30,7 +30,14 @@ import ControlPanel from "@/pages/ControlPanel";
 import NotFound from "@/pages/NotFound";
 import AuthPage from "@/pages/Auth";
 import ResetPassword from "@/pages/ResetPassword";
+import Inbox from "@/pages/Inbox";
+import OwnerLogin from "@/pages/owner/OwnerLogin";
+import OwnerDashboard from "@/pages/owner/OwnerDashboard";
+import OwnerAnnouncements from "@/pages/owner/OwnerAnnouncements";
+import OwnerUsers from "@/pages/owner/OwnerUsers";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
+import { OwnerAuthProvider, useOwnerAuth } from "@/hooks/useOwnerAuth";
+import { NotificationProvider } from "@/hooks/useNotificationContext";
 import { AuthGate } from "@/components/auth/AuthGate";
 
 const queryClient = new QueryClient();
@@ -67,6 +74,7 @@ function ProtectedApp() {
         <Route path="/reports" element={<Reports />} />
         <Route path="/control-panel" element={<ControlPanel />} />
         <Route path="/settings" element={<SettingsPage />} />
+        <Route path="/inbox" element={<Inbox />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
     </AppLayout>
@@ -89,6 +97,16 @@ function AppContent() {
 
           <BrowserRouter>
             <Routes>
+              {/* Owner Portal (isolated, separate from worker) */}
+              <Route path="/owner" element={<OwnerAuthProvider><Outlet /></OwnerAuthProvider>}>
+                <Route index element={<Navigate to="/owner/login" replace />} />
+                <Route path="login" element={<OwnerLogin />} />
+                <Route path="dashboard" element={<OwnerDashboard />} />
+                <Route path="announcements" element={<OwnerAnnouncements />} />
+                <Route path="users" element={<OwnerUsers />} />
+              </Route>
+
+              {/* Worker routes */}
               <Route path="/auth" element={<AuthPage />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route
@@ -96,7 +114,9 @@ function AppContent() {
                 element={
                   <AuthGate>
                     <FleetProvider>
-                      <ProtectedApp />
+                      <NotificationProvider>
+                        <ProtectedApp />
+                      </NotificationProvider>
                     </FleetProvider>
                   </AuthGate>
                 }

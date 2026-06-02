@@ -3,6 +3,7 @@ import { AppSidebar } from '@/components/AppSidebar';
 import { MobileNav } from '@/components/MobileNav';
 import { ProfileMenu } from '@/components/profile/ProfileMenu';
 import { OnboardingModal } from '@/components/auth/OnboardingModal';
+import { NotificationBell } from '@/components/NotificationBell';
 
 export function AppLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -16,7 +17,10 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
             <span className="font-semibold text-sm tracking-tight">FleetOps</span>
           </div>
           <div className="hidden md:block flex-1" />
-          <ProfileMenu />
+          <div className="flex items-center gap-2">
+            <NotificationBell />
+            <ProfileMenu />
+          </div>
         </header>
         <main className="flex-1 p-3 sm:p-4 md:p-6 lg:p-8 overflow-auto">
           {children}
