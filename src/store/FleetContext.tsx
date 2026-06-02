@@ -1838,12 +1838,12 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         }
         addLog(data.caseId, "payment", activityMsg, {
           paymentId: payment.id,
-          paymentAmount: payment.amount,
+          paymentAmount: String(payment.amount),
           paymentMethod: payment.method,
-          originalAmount: payment.originalAmount,
-          paidAmount: payment.paidAmount,
-          savingsAmount: payment.savingsAmount,
-          savingsReason: payment.savingsReason,
+          originalAmount: payment.originalAmount != null ? String(payment.originalAmount) : "",
+          paidAmount: payment.paidAmount != null ? String(payment.paidAmount) : "",
+          savingsAmount: payment.savingsAmount != null ? String(payment.savingsAmount) : "",
+          savingsReason: payment.savingsReason ?? "",
         });
         logActivity({
           action: "case.payment",
