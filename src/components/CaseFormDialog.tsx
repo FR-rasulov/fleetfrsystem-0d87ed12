@@ -56,11 +56,11 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
     setCompanyId(v); setVehicleId(''); setDriverName('');
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!companyId || !vehicleId || !driverName || !category || !issueDescription || !defaultStatus || !caseNumber.trim()) return;
 
-    const created = addCase({
+    const created = await addCase({
       caseNumber: caseNumber.trim(), companyId, vehicleId, driverName,
       category, issueDescription, statusId: defaultStatus.id,
       agentId: agentId || undefined, address: address || undefined,

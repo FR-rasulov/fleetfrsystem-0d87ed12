@@ -156,7 +156,8 @@ type Action =
   | { type: "DELETE_INSPECTION"; payload: string }
   | { type: "SET_VEHICLE_EVENTS"; payload: VehicleEvent[] }
   | { type: "ADD_VEHICLE_EVENT"; payload: VehicleEvent }
-  | { type: "DELETE_VEHICLE_EVENT"; payload: string };
+  | { type: "DELETE_VEHICLE_EVENT"; payload: string }
+  | { type: "SET_INSPECTION_STATUSES"; payload: InspectionStatus[] };
 
 function reducer(state: State, action: Action): State {
   switch (action.type) {
@@ -638,12 +639,12 @@ interface FleetContextValue {
   dropdowns: DynamicDropdowns;
   loading: boolean;
   refetch: () => Promise<void>;
-  addCompany: (data: Omit<Company, "id" | "createdAt">) => Company;
+  addCompany: (data: Omit<Company, "id" | "createdAt">) => Promise<Company>;
   updateCompany: (company: Company) => void;
   deleteCompany: (id: string) => void;
   addAgent: (name: string) => Agent;
   deleteAgent: (id: string) => void;
-  addVehicle: (data: Omit<Vehicle, "id">) => Vehicle;
+  addVehicle: (data: Omit<Vehicle, "id">) => Promise<Vehicle>;
   updateVehicle: (vehicle: Vehicle) => void;
   deleteVehicle: (id: string) => void;
   addCase: (
@@ -656,7 +657,7 @@ interface FleetContextValue {
       | "doneDate"
       | "serviceStops"
     >,
-  ) => Case;
+  ) => Promise<Case>;
   updateCase: (c: Case) => void;
   patchCase: (id: string, updater: (c: Case) => Case) => void;
   deleteCase: (id: string) => void;
@@ -671,7 +672,7 @@ interface FleetContextValue {
     caption?: string,
   ) => ActivityLogEntry | null;
   deleteAttachment: (caseId: string, attachmentId: string) => void;
-  addPayment: (data: Omit<Payment, "id" | "createdAt">) => Payment;
+  addPayment: (data: Omit<Payment, "id" | "createdAt">) => Promise<Payment>;
   updatePayment: (payment: Payment) => void;
   deletePayment: (id: string) => void;
   addNote: (caseId: string, message: string, replyToId?: string) => void;
@@ -699,7 +700,7 @@ interface FleetContextValue {
     url?: string;
     storagePath?: string | null;
   }) => Promise<void>;
-  addShop: (data: Omit<Shop, "id" | "createdAt">) => Shop;
+  addShop: (data: Omit<Shop, "id" | "createdAt">) => Promise<Shop>;
   updateShop: (shop: Shop) => void;
   deleteShop: (id: string) => Promise<void>;
   addCaseShop: (caseId: string, shop: Shop) => void;
@@ -1837,12 +1838,12 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         }
         addLog(data.caseId, "payment", activityMsg, {
           paymentId: payment.id,
-          paymentAmount: payment.amount,
+          paymentAmount: String(payment.amount),
           paymentMethod: payment.method,
-          originalAmount: payment.originalAmount,
-          paidAmount: payment.paidAmount,
-          savingsAmount: payment.savingsAmount,
-          savingsReason: payment.savingsReason,
+          originalAmount: payment.originalAmount != null ? String(payment.originalAmount) : "",
+          paidAmount: payment.paidAmount != null ? String(payment.paidAmount) : "",
+          savingsAmount: payment.savingsAmount != null ? String(payment.savingsAmount) : "",
+          savingsReason: payment.savingsReason ?? "",
         });
         logActivity({
           action: "case.payment",
