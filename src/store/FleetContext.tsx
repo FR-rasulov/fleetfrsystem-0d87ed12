@@ -700,7 +700,7 @@ interface FleetContextValue {
     url?: string;
     storagePath?: string | null;
   }) => Promise<void>;
-  addShop: (data: Omit<Shop, "id" | "createdAt">) => Shop;
+  addShop: (data: Omit<Shop, "id" | "createdAt">) => Promise<Shop>;
   updateShop: (shop: Shop) => void;
   deleteShop: (id: string) => Promise<void>;
   addCaseShop: (caseId: string, shop: Shop) => void;
