@@ -639,12 +639,12 @@ interface FleetContextValue {
   dropdowns: DynamicDropdowns;
   loading: boolean;
   refetch: () => Promise<void>;
-  addCompany: (data: Omit<Company, "id" | "createdAt">) => Company;
+  addCompany: (data: Omit<Company, "id" | "createdAt">) => Promise<Company>;
   updateCompany: (company: Company) => void;
   deleteCompany: (id: string) => void;
   addAgent: (name: string) => Agent;
   deleteAgent: (id: string) => void;
-  addVehicle: (data: Omit<Vehicle, "id">) => Vehicle;
+  addVehicle: (data: Omit<Vehicle, "id">) => Promise<Vehicle>;
   updateVehicle: (vehicle: Vehicle) => void;
   deleteVehicle: (id: string) => void;
   addCase: (
@@ -657,7 +657,7 @@ interface FleetContextValue {
       | "doneDate"
       | "serviceStops"
     >,
-  ) => Case;
+  ) => Promise<Case>;
   updateCase: (c: Case) => void;
   patchCase: (id: string, updater: (c: Case) => Case) => void;
   deleteCase: (id: string) => void;
@@ -672,7 +672,7 @@ interface FleetContextValue {
     caption?: string,
   ) => ActivityLogEntry | null;
   deleteAttachment: (caseId: string, attachmentId: string) => void;
-  addPayment: (data: Omit<Payment, "id" | "createdAt">) => Payment;
+  addPayment: (data: Omit<Payment, "id" | "createdAt">) => Promise<Payment>;
   updatePayment: (payment: Payment) => void;
   deletePayment: (id: string) => void;
   addNote: (caseId: string, message: string, replyToId?: string) => void;
