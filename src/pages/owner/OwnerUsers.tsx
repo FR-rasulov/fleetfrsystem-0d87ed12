@@ -62,7 +62,7 @@ export default function OwnerUsers() {
       const [profilesRes, lastSeenRes, activityCounts] = await Promise.all([
         supabase.from("profiles").select("id, email, display_name, avatar_url, created_at").order("created_at", { ascending: false }),
         supabase.from("user_last_seen").select("*"),
-        supabase.from("user_activity_logs").select("user_id, created_at, activity_type", { count: "exact", head: false }).limit(2000),
+        supabase.from("activity_events").select("actor_id, created_at, action", { count: "exact", head: false }).limit(2000),
       ]);
 
       if (profilesRes.error) throw new Error(profilesRes.error.message);
@@ -72,17 +72,17 @@ export default function OwnerUsers() {
       const lastSeenMap = new Map<string, any>();
       (lastSeenRes.data || []).forEach((u: any) => lastSeenMap.set(u.user_id, u));
 
-      // Count activity per user
+      // Count activity per user from activity_events
       const activityMap = new Map<string, { count: number; last: string; lastType: string }>();
       (activityCounts.data || []).forEach((a: any) => {
-        if (!a.user_id) return;
-        const existing = activityMap.get(a.user_id) || { count: 0, last: a.created_at, lastType: a.activity_type };
+        if (!a.actor_id) return;
+        const existing = activityMap.get(a.actor_id) || { count: 0, last: a.created_at, lastType: a.action };
         existing.count++;
         if (a.created_at > existing.last) {
           existing.last = a.created_at;
-          existing.lastType = a.activity_type;
+          existing.lastType = a.action;
         }
-        activityMap.set(a.user_id, existing);
+        activityMap.set(a.actor_id, existing);
       });
 
       const mapped: ProfileWithActivity[] = (profilesRes.data || []).map((p: any) => {
@@ -115,9 +115,9 @@ export default function OwnerUsers() {
     try {
       const [activityRes, announcementsRes] = await Promise.all([
         supabase
-          .from("user_activity_logs")
+          .from("activity_events")
           .select("*")
-          .eq("user_id", userId)
+          .eq("actor_id", userId)
           .order("created_at", { ascending: false })
           .limit(20),
         supabase
@@ -131,7 +131,15 @@ export default function OwnerUsers() {
       if (activityRes.error) throw activityRes.error;
       if (announcementsRes.error) throw announcementsRes.error;
 
-      setUserActivity(activityRes.data || []);
+      setUserActivity(
+        (activityRes.data || []).map((e: any) => ({
+          id: e.id,
+          activity_type: e.action,
+          created_at: e.created_at,
+          entity_type: e.entity_type,
+          entity_id: e.entity_id,
+        }))
+      );
       setUserAnnouncements(announcementsRes.data || []);
     } catch (err: any) {
       console.error("Failed to load user detail:", err);
@@ -446,7 +454,7 @@ export default function OwnerUsers() {
                             <Activity className="h-3 w-3 text-white/20 mt-0.5 shrink-0" />
                             <div className="min-w-0">
                               <p className="text-[11px] text-white/50 truncate">
-                                {a.activity_type?.replace(/\./g, " ") || "Unknown action"}
+                                {a.activity_type?.replace(/\./g, " ") || a.action?.replace(/\./g, " ") || "Unknown action"}
                               </p>
                               <span className="text-[9px] text-white/20">
                                 <RelativeTime date={a.created_at} />

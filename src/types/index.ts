@@ -374,6 +374,7 @@ export interface Shop {
   status: ShopStatus;
   services: string[];
   attachments?: ShopAttachment[];
+  isPinned?: boolean;
   createdAt: string;
   updatedAt?: string;
   /** Actor attribution for creation */

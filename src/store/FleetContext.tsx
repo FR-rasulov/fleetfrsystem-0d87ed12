@@ -703,6 +703,7 @@ interface FleetContextValue {
   addShop: (data: Omit<Shop, "id" | "createdAt">) => Promise<Shop>;
   updateShop: (shop: Shop) => void;
   deleteShop: (id: string) => Promise<void>;
+  toggleShopPin: (id: string) => Promise<void>;
   addCaseShop: (caseId: string, shop: Shop) => void;
   updateCaseShopNote: (id: string, note: string) => void;
   removeCaseShop: (id: string) => void;
@@ -1116,6 +1117,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
                 status: (r.status || "Active") as any,
                 services: r.services || [],
                 attachments: r.attachments || [],
+                isPinned: r.is_pinned || false,
                 createdAt: r.created_at,
                 updatedAt: r.updated_at,
                 createdBy: r.created_by || undefined,
@@ -2284,6 +2286,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
             status: shop.status,
             services: shop.services || [],
             attachments: shop.attachments || [],
+                is_pinned: false,
             created_by: shop.createdBy || null,
           });
         if (error) throw error;
@@ -2333,6 +2336,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
             attachments: updatedShop.attachments || [],
             updated_by: updatedShop.updatedBy || null,
             updated_at: updatedShop.updatedAt,
+                is_pinned: updatedShop.isPinned || false,
           })
           .eq("id", shop.id);
         if (error) throw error;
@@ -2373,6 +2377,40 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
             },
           });
         }
+      } finally {
+        completeMutation();
+      }
+    },
+    toggleShopPin: async (id: string) => {
+      const shop = stateRef.current.shops.find((s) => s.id === id);
+      if (!shop) return;
+      const next = { ...shop, isPinned: !shop.isPinned };
+      dispatch({
+        type: "LOAD_STATE",
+        payload: {
+          shops: stateRef.current.shops.map((s) =>
+            s.id === id ? next : s
+          ),
+        },
+      });
+      trackMutation();
+      try {
+        const { error }: any = await supabase
+          .from("shops")
+          .update({ is_pinned: !!next.isPinned })
+          .eq("id", id);
+        if (error) throw error;
+        logActivity({ action: shop.isPinned ? "shop.unpinned" : "shop.pinned", entityType: "shop", entityId: id, metadata: { name: shop.name } });
+      } catch (e) {
+        logErr("toggle shop pin", e);
+        dispatch({
+          type: "LOAD_STATE",
+          payload: {
+            shops: stateRef.current.shops.map((s) =>
+              s.id === id ? shop : s
+            ),
+          },
+        });
       } finally {
         completeMutation();
       }

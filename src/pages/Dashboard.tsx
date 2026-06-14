@@ -2,7 +2,7 @@ import { useFleet } from '@/store/FleetContext';
 import { FolderOpen, Building2, Truck, AlertCircle, BarChart3, Wrench, Briefcase, ChevronRight, Flame, DollarSign, ShieldCheck, PiggyBank, CreditCard } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { StatusBadge } from '@/components/StatusBadge';
-import { format, subDays, startOfMonth } from 'date-fns';
+import { format, startOfMonth } from 'date-fns';
 import { useMemo, useState } from 'react';
 import { computeMaintenance, remainingTone } from '@/components/MaintenancePanel';
 import { computeComplianceStatus } from '@/lib/compliance';
@@ -13,9 +13,12 @@ export default function Dashboard() {
   const { state } = useFleet();
   const navigate = useNavigate();
   const [companyFilter, setCompanyFilter] = useState<string>('all');
-  const [dashboardTimeframe, setDashboardTimeframe] = useState('current-view');
-  // dashboardTimeframe is reserved for future analytics expansion — currently informational only
-  // Default 'current-view' keeps the placeholder "Current View" visible until user interacts
+  const [dashboardPeriod, setDashboardPeriod] = useState<'this-month' | 'all-time'>('this-month');
+
+  const now = new Date();
+  const monthStart = startOfMonth(now);
+  const monthLabel = format(now, 'MMMM yyyy');
+  const periodBadge = dashboardPeriod === 'this-month' ? monthLabel : 'All Time';
 
   // Company filter
   const filteredCases = useMemo(() => {
@@ -23,37 +26,43 @@ export default function Dashboard() {
     return state.cases.filter(c => c.companyId === companyFilter);
   }, [state.cases, companyFilter]);
 
+  // Period filter (on top of company filter)
+  const periodFilteredCases = useMemo(() => {
+    if (dashboardPeriod === 'all-time') return filteredCases;
+    return filteredCases.filter(c => new Date(c.createdAt) >= monthStart);
+  }, [filteredCases, dashboardPeriod, monthStart]);
+
   const filteredVehicleIds = useMemo(() => {
     if (companyFilter === 'all') return new Set(state.vehicles.map(v => v.id));
     return new Set(state.vehicles.filter(v => v.companyId === companyFilter).map(v => v.id));
   }, [state.vehicles, companyFilter]);
 
-  const totalCases = filteredCases.length;
-  const openCases = filteredCases.filter(c => {
+  const totalCases = periodFilteredCases.length;
+  const openCases = periodFilteredCases.filter(c => {
     const s = state.statuses.find(st => st.id === c.statusId);
     return s && !s.isFinal;
   }).length;
   const totalCompanies = state.companies.length;
   const totalVehicles = filteredVehicleIds.size;
 
-  // Financial: current month, based on filtered cases
-  const now = new Date();
-  const monthStart = startOfMonth(now);
-  const filteredCaseIds = useMemo(() => new Set(filteredCases.map(c => c.id)), [filteredCases]);
-  const monthPayments = useMemo(() => {
+  // Period-filtered financials
+  const periodFilteredCaseIds = useMemo(() => new Set(periodFilteredCases.map(c => c.id)), [periodFilteredCases]);
+
+  const periodPayments = useMemo(() => {
     return state.payments.filter(p => {
-      if (!filteredCaseIds.has(p.caseId)) return false;
+      if (!periodFilteredCaseIds.has(p.caseId)) return false;
+      if (dashboardPeriod === 'all-time') return true;
       return new Date(p.createdAt) >= monthStart;
     });
-  }, [state.payments, filteredCaseIds, monthStart]);
+  }, [state.payments, periodFilteredCaseIds, dashboardPeriod, monthStart]);
 
-  const totalPaidThisMonth = useMemo(() =>
-    monthPayments.reduce((sum, p) => sum + (p.paidAmount ?? p.amount), 0),
-  [monthPayments]);
+  const totalPaid = useMemo(() =>
+    periodPayments.reduce((sum, p) => sum + (p.paidAmount ?? p.amount), 0),
+  [periodPayments]);
 
-  const totalSavedThisMonth = useMemo(() =>
-    monthPayments.reduce((sum, p) => sum + (p.savingsAmount ?? 0), 0),
-  [monthPayments]);
+  const totalSaved = useMemo(() =>
+    periodPayments.reduce((sum, p) => sum + (p.savingsAmount ?? 0), 0),
+  [periodPayments]);
 
   const recentCases = useMemo(() =>
     [...filteredCases]
@@ -128,11 +137,11 @@ export default function Dashboard() {
     return out;
   }, [state.vehicles, filteredVehicleIds]);
 
-  // Analytics — last 30 days, completed cases only
+  // Analytics — period-filtered, completed cases only
   const analytics = useMemo(() => {
     const finalIds = new Set(state.statuses.filter(s => s.isFinal).map(s => s.id));
-    const cutoff = subDays(new Date(), 30);
-    const completed = filteredCases.filter(c => {
+    const cutoff = dashboardPeriod === 'all-time' ? new Date(0) : monthStart;
+    const completed = periodFilteredCases.filter(c => {
       if (!finalIds.has(c.statusId)) return false;
       const d = c.doneDate ? new Date(c.doneDate) : new Date(c.createdAt);
       return d >= cutoff;
@@ -153,13 +162,13 @@ export default function Dashboard() {
       mostExpensive: costRanked[0] || null,
       completedCount: completed.length,
     };
-  }, [filteredCases, state.statuses, state.payments]);
+  }, [periodFilteredCases, state.statuses, state.payments, dashboardPeriod, monthStart]);
 
   const stats = [
-    { label: 'Open Cases', value: openCases, icon: AlertCircle, accent: 'text-primary', timeframe: 'Current' },
-    { label: 'Total Cases', value: totalCases, icon: FolderOpen, accent: 'text-muted-foreground', timeframe: 'All Time' },
-    { label: 'Companies', value: totalCompanies, icon: Building2, accent: 'text-emerald-500', timeframe: 'All Time' },
-    { label: 'Vehicles', value: totalVehicles, icon: Truck, accent: 'text-muted-foreground', timeframe: 'Current' },
+    { label: 'Open Cases', value: openCases, icon: AlertCircle, accent: 'text-primary' },
+    { label: 'Total Cases', value: totalCases, icon: FolderOpen, accent: 'text-muted-foreground' },
+    { label: 'Companies', value: totalCompanies, icon: Building2, accent: 'text-emerald-500' },
+    { label: 'Vehicles', value: totalVehicles, icon: Truck, accent: 'text-muted-foreground' },
   ];
 
   const onRefresh = async () => { await new Promise(r => setTimeout(r, 350)); };
@@ -171,20 +180,31 @@ export default function Dashboard() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
           <p className="text-sm text-muted-foreground mt-1">Fleet operations overview</p>
-          <p className="text-[11px] text-muted-foreground/50 mt-0.5">Metrics may represent different reporting periods.</p>
         </div>
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
-          {/* Informational timeframe selector — reserved for future analytics expansion */}
-          <Select value={dashboardTimeframe} onValueChange={setDashboardTimeframe}>
-            <SelectTrigger className="h-9 w-full sm:w-[150px] text-sm">
-              <SelectValue placeholder="Current View" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all-time">All Time</SelectItem>
-              <SelectItem value="this-month">This Month</SelectItem>
-              <SelectItem value="last-30-days">Last 30 Days</SelectItem>
-            </SelectContent>
-          </Select>
+          {/* Reporting period segmented control */}
+          <div className="flex bg-muted/50 rounded-md p-0.5 border border-border">
+            <button
+              onClick={() => setDashboardPeriod('this-month')}
+              className={`px-3 py-1.5 text-xs font-medium rounded transition-all ${
+                dashboardPeriod === 'this-month'
+                  ? 'bg-background text-foreground shadow-sm border border-border'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              This Month
+            </button>
+            <button
+              onClick={() => setDashboardPeriod('all-time')}
+              className={`px-3 py-1.5 text-xs font-medium rounded transition-all ${
+                dashboardPeriod === 'all-time'
+                  ? 'bg-background text-foreground shadow-sm border border-border'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              All Time
+            </button>
+          </div>
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-muted-foreground shrink-0 hidden sm:block" />
             <Select value={companyFilter} onValueChange={setCompanyFilter}>
@@ -205,7 +225,7 @@ export default function Dashboard() {
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-xs font-medium text-muted-foreground">{s.label}</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">{s.timeframe}</span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">{periodBadge}</span>
               </div>
               <s.icon className={`h-4 w-4 ${s.accent} shrink-0`} />
             </div>
@@ -219,37 +239,37 @@ export default function Dashboard() {
         <div className="surface-1 rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Total Paid This Month</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">This Month</span>
+              <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Total Paid</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">{periodBadge}</span>
             </div>
             <CreditCard className="h-4 w-4 text-emerald-500" />
           </div>
           <p className="text-2xl font-semibold tabular-nums">
-            ${totalPaidThisMonth.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            ${totalPaid.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {monthPayments.length} payment{monthPayments.length === 1 ? '' : 's'}
+            {periodPayments.length} payment{periodPayments.length === 1 ? '' : 's'}
           </p>
         </div>
         <div className="surface-1 rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Total Saved This Month</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">This Month</span>
+              <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Total Saved</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">{periodBadge}</span>
             </div>
             <PiggyBank className="h-4 w-4 text-emerald-500" />
           </div>
           <p className="text-2xl font-semibold tabular-nums">
-            {totalSavedThisMonth > 0 ? (
-              <span className="text-emerald-500">${totalSavedThisMonth.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            {totalSaved > 0 ? (
+              <span className="text-emerald-500">${totalSaved.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
             ) : (
               <span className="text-muted-foreground">$0.00</span>
             )}
           </p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {totalSavedThisMonth > 0
-              ? `Saved across ${monthPayments.filter(p => (p.savingsAmount ?? 0) > 0).length} payments`
-              : 'No savings recorded this month'}
+            {totalSaved > 0
+              ? `Saved across ${periodPayments.filter(p => (p.savingsAmount ?? 0) > 0).length} payments`
+              : dashboardPeriod === 'this-month' ? 'No savings recorded this month' : 'No savings recorded'}
           </p>
         </div>
       </div>
@@ -260,7 +280,7 @@ export default function Dashboard() {
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Most Common Issue</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">Last 30 Days</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">{periodBadge}</span>
             </div>
             <Flame className="h-4 w-4 text-amber-500" />
           </div>
@@ -277,7 +297,7 @@ export default function Dashboard() {
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
               <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Most Expensive Category</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">Last 30 Days</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">{periodBadge}</span>
             </div>
             <DollarSign className="h-4 w-4 text-emerald-500" />
           </div>

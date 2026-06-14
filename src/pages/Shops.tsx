@@ -13,13 +13,14 @@ import {
   DollarSign,
   Building2,
   FileText,
+  Pin,
+  PinOff,
 } from "lucide-react";
 
 import { useFleet } from "@/store/FleetContext";
 
 import type { Shop } from "@/types";
 
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -72,7 +73,7 @@ const openShopFile = (a: any) => {
 };
 
 export default function Shops() {
-  const { shops, addShop, updateShop, deleteShop, dropdowns, state } = useFleet();
+  const { shops, addShop, updateShop, deleteShop, toggleShopPin, dropdowns, state } = useFleet();
   const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; startIndex: number } | null>(null);
 
   const [query, setQuery] = useState("");
@@ -102,8 +103,18 @@ export default function Shops() {
 
   const [deleteTarget, setDeleteTarget] = useState<Shop | null>(null);
 
+  const sorted = useMemo(() => {
+    return [...shops].sort((a, b) => {
+      // Pinned first, then by created_at DESC within each group
+      const aPinned = a.isPinned ? 1 : 0;
+      const bPinned = b.isPinned ? 1 : 0;
+      if (aPinned !== bPinned) return bPinned - aPinned;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    });
+  }, [shops]);
+
   const filtered = useMemo(() => {
-    return shops.filter((shop) => {
+    return sorted.filter((shop) => {
       const searchBlob = [
         shop.name,
         shop.city,
@@ -134,7 +145,7 @@ export default function Shops() {
 
       return matchesSearch && matchesState && matchesStatus && matchesService;
     });
-  }, [shops, query, selectedState, selectedStatus, selectedService]);
+  }, [sorted, query, selectedState, selectedStatus, selectedService]);
 
   // State-filtered average hourly rate — responds to the state dropdown
   const stateFilteredRate = useMemo(() => {
@@ -341,6 +352,17 @@ export default function Shops() {
                     <td className="px-3 py-2.5">
                       <div className="flex items-center justify-end gap-0.5">
                         <button
+                          onClick={(e) => { e.stopPropagation(); toggleShopPin(shop.id); }}
+                          className={`p-1 transition-opacity ${
+                            shop.isPinned
+                              ? "text-primary/70 hover:text-primary"
+                              : "text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100"
+                          }`}
+                          title={shop.isPinned ? "Unpin shop" : "Pin shop"}
+                        >
+                          {shop.isPinned ? <Pin className="h-3.5 w-3.5 fill-primary/70" /> : <PinOff className="h-3.5 w-3.5" />}
+                        </button>
+                        <button
                           onClick={(e) => { e.stopPropagation(); setEditingShop(shop); setModalOpen(true); }}
                           className="text-muted-foreground hover:text-foreground p-1 opacity-0 group-hover:opacity-100 transition-opacity"
                           title="Edit"
@@ -386,261 +408,177 @@ export default function Shops() {
       "
           >
             {/* HEADER */}
-
-            <div className="border-b border-border px-7 py-6">
-              <div className="flex flex-col sm:flex-row items-start justify-between gap-4">
-                <div className="min-w-0 w-full sm:w-auto">
-                  <h2 className="truncate text-xl sm:text-[32px] font-semibold tracking-tight text-foreground">
-                    {selectedShop.name}
-                  </h2>
-
-                  <p className="mt-1 text-[15px] text-muted-foreground">
-                    {selectedShop.city}, {selectedShop.state}
-                  </p>
-
-                  {/* Attribution */}
-                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-muted-foreground/60">
-                    {selectedShop.createdBy && (
-                      <span>
-                        Created by <span className="text-muted-foreground/80 font-medium">{selectedShop.createdBy.displayName}</span>
-                        {selectedShop.createdAt && (
-                          <> • {format(new Date(selectedShop.createdAt), 'MMM d, yyyy')}</>
-                        )}
-                      </span>
-                    )}
-                    {selectedShop.updatedBy && (
-                      <span>
-                        Edited by <span className="text-muted-foreground/80 font-medium">{selectedShop.updatedBy.displayName}</span>
-                        {selectedShop.updatedAt && (
-                          <> • {format(new Date(selectedShop.updatedAt), 'MMM d, yyyy h:mm a')}</>
-                        )}
-                      </span>
-                    )}
+            <div className="border-b border-border px-5 py-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <h2 className="truncate text-lg sm:text-xl font-semibold tracking-tight text-foreground">
+                      {selectedShop.name}
+                    </h2>
+                    <span className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full border font-medium ${
+                      selectedShop.status === "Active"
+                        ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                        : selectedShop.status === "Preferred"
+                          ? "bg-blue-500/10 text-blue-500 border-blue-500/20"
+                          : selectedShop.status === "Blocked"
+                            ? "bg-red-500/10 text-red-500 border-red-500/20"
+                            : "bg-muted text-muted-foreground border-border"
+                    }`}>{selectedShop.status}</span>
                   </div>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    {selectedShop.city}{selectedShop.city && selectedShop.state ? ', ' : ''}{selectedShop.state || ''}
+                  </p>
+                  {/* Attribution */}
+                  {(selectedShop.createdBy || selectedShop.updatedBy) && (
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-muted-foreground/50">
+                      {selectedShop.createdBy && (
+                        <span>
+                          Created by <span className="text-muted-foreground/70 font-medium">{selectedShop.createdBy.displayName}</span>
+                          {selectedShop.createdAt && <> • {format(new Date(selectedShop.createdAt), 'MMM d, yyyy')}</>}
+                        </span>
+                      )}
+                      {selectedShop.updatedBy && (
+                        <span>
+                          Edited by <span className="text-muted-foreground/70 font-medium">{selectedShop.updatedBy.displayName}</span>
+                          {selectedShop.updatedAt && <> • {format(new Date(selectedShop.updatedAt), 'MMM d, yyyy')}</>}
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
-
-                <div className="flex items-center gap-1.5 sm:gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="
-                            h-9 sm:h-10
-                            rounded-xl
-                            border
-                            border-red-500/20
-                            bg-red-500/10
-                            px-2 sm:px-4
-                            text-[11px] sm:text-[12px]
-                            font-medium
-                            text-red-400
-                            transition-all
-                            hover:border-red-500/40
-                            hover:bg-red-500/20
-                          "
-                    onClick={() => {
-                      setDeleteTarget(selectedShop);
-                      setSelectedShop(null);
-                    }}
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    onClick={() => { setEditingShop(selectedShop); setSelectedShop(null); setModalOpen(true); }}
+                    className="inline-flex items-center justify-center h-8 px-2.5 rounded-md border border-border text-xs font-medium text-foreground hover:bg-accent transition-colors"
+                    title="Edit"
                   >
-                    <Trash2 className="mr-2 h-4 w-4" />
+                    <Pencil className="h-3.5 w-3.5 mr-1" />
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => { setDeleteTarget(selectedShop); setSelectedShop(null); }}
+                    className="inline-flex items-center justify-center h-8 px-2.5 rounded-md border border-red-500/20 text-xs font-medium text-red-400 hover:bg-red-500/10 transition-colors"
+                    title="Delete"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 mr-1" />
                     Delete
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="
-                            h-9 sm:h-10
-                            rounded-xl
-                            border-primary/20
-                            bg-primary/10
-                            px-2 sm:px-4
-                            text-[11px] sm:text-[12px]
-                            font-semibold
-                            text-primary
-                            transition-all
-                            hover:border-primary/40
-                            hover:bg-primary/20
-                          "
-                    onClick={() => {
-                      setEditingShop(selectedShop);
-                      setSelectedShop(null);
-                      setModalOpen(true);
-                    }}
-                  >
-                    <Pencil className="mr-2 h-4 w-4" />
-                    Edit Shop
-                  </Button>
-
-                  <Button
-                    variant="ghost"
-                    size="sm"
+                  </button>
+                  <button
                     onClick={() => setSelectedShop(null)}
-                    className="
-                            h-9 sm:h-10
-                            rounded-xl
-                            border
-                            border-border
-                            bg-background/40
-                            px-2 sm:px-4
-                            text-[11px] sm:text-[12px]
-                            font-medium
-                            text-muted-foreground
-                            transition-all
-                            hover:border-primary/20
-                            hover:bg-primary/10
-                            hover:text-foreground
-                          "
+                    className="inline-flex items-center justify-center h-8 w-8 rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+                    title="Close"
                   >
-                    Close
-                  </Button>
+                    <span className="text-lg leading-none">✕</span>
+                  </button>
                 </div>
               </div>
             </div>
 
             {/* CONTENT */}
-
-            <div className="grid gap-4 sm:gap-5 p-4 sm:p-6 2xl:grid-cols-2">
-              {/* STATUS */}
-
-              <Card className="rounded-lg border-border bg-card p-4 sm:p-5 xl:col-span-2">
-                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="p-4 sm:p-5 space-y-3">
+              {/* OVERVIEW — Status + Rate side by side */}
+              <div className="surface-1 border border-border rounded-lg p-4">
+                <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                      Status
-                    </p>
-
-                    <p className="mt-2 text-[13px] text-muted-foreground">
-                      Manage operational relationship and availability.
-                    </p>
+                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-2">Status</p>
+                    <Select
+                      value={selectedShop.status}
+                      onValueChange={(value) => {
+                        const updated: Shop = { ...selectedShop, status: value as Shop["status"] };
+                        updateShop(updated);
+                        setSelectedShop(updated);
+                      }}
+                    >
+                      <SelectTrigger className="h-9 w-full text-xs"><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="Active">Active</SelectItem>
+                        <SelectItem value="Inactive">Inactive</SelectItem>
+                        <SelectItem value="Preferred">Preferred</SelectItem>
+                        <SelectItem value="Blocked">Blocked</SelectItem>
+                      </SelectContent>
+                    </Select>
                   </div>
-
-                  <Select
-                    value={selectedShop.status}
-                    onValueChange={(value) => {
-                      const updated: Shop = {
-                        ...selectedShop,
-                        status: value as Shop["status"],
-                      };
-
-                      updateShop(updated);
-                      setSelectedShop(updated);
-                    }}
-                  >
-                    <SelectTrigger className="h-10 w-full sm:w-[180px] rounded-xl text-[12px]">
-                      <SelectValue />
-                    </SelectTrigger>
-
-                    <SelectContent>
-                      <SelectItem value="Active">Active</SelectItem>
-                      <SelectItem value="Inactive">Inactive</SelectItem>
-                      <SelectItem value="Preferred">Preferred</SelectItem>
-                      <SelectItem value="Blocked">Blocked</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </Card>
-
-              {/* CONTACT */}
-
-              <Card className="rounded-lg border-border bg-card p-5">
-                <p className="mb-5 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                  Contact
-                </p>
-
-                <div className="space-y-5">
                   <div>
-                    <p className="mb-1 text-[11px] text-muted-foreground">
-                      Phone
-                    </p>                      <p className="text-[14px] font-medium text-foreground">
-                      {selectedShop.phone || "No phone"}
-                    </p>
-                  </div>
-
-                  <div>
-                    <p className="mb-1 text-[11px] text-muted-foreground">
-                      Email
-                    </p>                      <p className="break-all text-[13px] text-foreground">
-                      {selectedShop.email || "No email"}
-                    </p>
+                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-1">Hourly Rate</p>
+                    <p className="text-xl sm:text-2xl font-semibold tabular-nums">${selectedShop.hourlyRate || 0}<span className="text-sm font-normal text-muted-foreground">/hr</span></p>
                   </div>
                 </div>
-              </Card>
+              </div>
 
-              {/* RATE */}
-
-              <Card className="rounded-lg border-border bg-card p-5">
-                <p className="mb-3 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                  Hourly Rate
-                </p>
-
-                <h2 className="text-[25px] font-semibold text-foreground">
-                  ${selectedShop.hourlyRate || 0}/hr
-                </h2>
-              </Card>
-
-              {/* LOCATION */}
-
-              <Card className="rounded-lg border-border bg-card p-5 xl:col-span-2">
-                <p className="mb-5 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                  Location
-                </p>
-
-                <div className="grid gap-5 md:grid-cols-2">
-                  <div>
-                    <p className="mb-1 text-[11px] text-muted-foreground">
-                      Address
-                    </p>                      <p className="text-[16px] font-semibold leading-7 text-foreground">
-                      {selectedShop.address || "No address"}
-                    </p>
+              {/* CONTACT & LOCATION */}
+              <div className="surface-1 border border-border rounded-lg p-4">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-3">Contact &amp; Location</p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2.5">
+                    <div>
+                      <p className="text-[11px] text-muted-foreground mb-0.5">Phone</p>
+                      <p className="text-sm font-medium">{selectedShop.phone || "—"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-muted-foreground mb-0.5">Email</p>
+                      <p className="text-sm text-muted-foreground break-all">{selectedShop.email || "—"}</p>
+                    </div>
                   </div>
-
-                  <div>
-                    <p className="mb-1 text-[11px] text-muted-foreground">
-                      City / State
-                    </p>                      <p className="text-[16px] font-semibold text-foreground">
-                      {selectedShop.city}, {selectedShop.state}
-                    </p>
+                  <div className="space-y-2.5">
+                    <div>
+                      <p className="text-[11px] text-muted-foreground mb-0.5">Address</p>
+                      <p className="text-sm font-medium">{selectedShop.address || "—"}</p>
+                    </div>
+                    <div>
+                      <p className="text-[11px] text-muted-foreground mb-0.5">City / State</p>
+                      <p className="text-sm font-medium">{selectedShop.city || "—"}, {selectedShop.state || "—"}</p>
+                    </div>
                   </div>
                 </div>
-              </Card>
+              </div>
 
               {/* SERVICES */}
-
-              <Card className="rounded-lg border-border bg-card p-5 xl:col-span-2">
-                <p className="mb-5 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                  Services
-                </p>
-
+              <div className="surface-1 border border-border rounded-lg p-4">
+                <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-3">Services</p>
                 <div className="flex flex-wrap gap-1.5">
                   {(selectedShop.services || []).length ? (
                     selectedShop.services.map((service) => (
-                      <span
-                        key={service}
-                        className="text-[11px] px-2.5 py-1 rounded-md border border-primary/20 bg-primary/10 text-primary font-medium"
-                      >
-                        {service}
-                      </span>
+                      <span key={service} className="text-[11px] px-2.5 py-1 rounded-md border border-primary/20 bg-primary/10 text-primary font-medium">{service}</span>
                     ))
                   ) : (
-                    <p className="text-[11px] text-muted-foreground">
-                      No services
-                    </p>
+                    <p className="text-xs text-muted-foreground">No services listed</p>
                   )}
                 </div>
-              </Card>
+              </div>
+
+              {/* NOTES — merged internal + discount with single empty state */}
+              <div className="surface-1 border border-border rounded-lg p-4">
+                {selectedShop.internalNotes || selectedShop.discountNotes ? (
+                  <div className="space-y-3">
+                    {selectedShop.internalNotes && (
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-2">Internal Notes</p>
+                        <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/80">{selectedShop.internalNotes}</p>
+                      </div>
+                    )}
+                    {selectedShop.internalNotes && selectedShop.discountNotes && (
+                      <div className="border-t border-border/50" />
+                    )}
+                    {selectedShop.discountNotes && (
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-2">Discount Notes</p>
+                        <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/80">{selectedShop.discountNotes}</p>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">No notes recorded.</p>
+                )}
+              </div>
 
               {/* ATTACHMENTS */}
-
-              <Card className="rounded-lg border-border bg-card p-5 xl:col-span-2">
-                <div className="mb-5 flex items-center justify-between">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                    Attachments
-                  </p>
-
-                  <div className="rounded-full bg-primary/10 px-2 py-1 text-[10px] text-primary">
+              <div className="surface-1 border border-border rounded-lg p-4">
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Attachments</p>
+                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
                     {selectedShop.attachments?.length || 0}
-                  </div>
+                  </span>
                 </div>
-
                 {(() => {
                   const atts = (selectedShop.attachments || []).filter((a: any) => a?.url);
                   const media = atts.filter((a: any) => {
@@ -654,10 +592,10 @@ export default function Shops() {
                     name: m.name,
                   }));
                   if (atts.length === 0) {
-                    return <p className="text-[11px] text-muted-foreground">No attachments uploaded.</p>;
+                    return <p className="text-xs text-muted-foreground">No attachments uploaded.</p>;
                   }
                   return (
-                    <div className="space-y-4">
+                    <div className="space-y-3">
                       {media.length > 0 && (
                         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                           {media.map((m: any, idx: number) => (
@@ -665,7 +603,7 @@ export default function Shops() {
                               key={m.id}
                               type="button"
                               onClick={() => setLightbox({ items: lightboxItems, startIndex: idx })}
-                              className="group relative aspect-square cursor-pointer overflow-hidden rounded-xl border border-border bg-background/40 transition-all hover:border-primary/40"
+                              className="group relative aspect-square cursor-pointer overflow-hidden rounded-lg border border-border bg-background/40 transition-all hover:border-primary/40"
                             >
                               {attachmentKind(m) === 'video' ? (
                                 <video src={m.url} className="h-full w-full object-cover" muted />
@@ -677,19 +615,19 @@ export default function Shops() {
                         </div>
                       )}
                       {files.length > 0 && (
-                        <div className="space-y-2">
+                        <div className="space-y-1.5">
                           {files.map((f: any) => (
                             <button
                               key={f.id}
                               type="button"
                               onClick={() => openShopFile(f)}
-                              className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-background/40 px-3 py-2.5 text-left transition-all hover:border-primary/30 hover:bg-primary/[0.05]"
+                              className="flex w-full cursor-pointer items-center gap-3 rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-left transition-all hover:border-primary/30 hover:bg-primary/[0.05]"
                             >
-                              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10">
-                                <FileText className="h-4 w-4 text-primary" />
+                              <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10">
+                                <FileText className="h-3.5 w-3.5 text-primary" />
                               </div>
                               <div className="min-w-0 flex-1">
-                                <p className="truncate text-[12px] font-medium text-foreground">{f.name}</p>
+                                <p className="truncate text-xs font-medium text-foreground">{f.name}</p>
                                 <p className="text-[10px] text-muted-foreground">Click to open</p>
                               </div>
                             </button>
@@ -699,57 +637,33 @@ export default function Shops() {
                     </div>
                   );
                 })()}
-              </Card>
+              </div>
 
-              {/* USAGE ANALYTICS */}
-              <Card className="rounded-lg border-border bg-card p-5 xl:col-span-2">
-                <div className="mb-4 flex items-center justify-between">
+              {/* USAGE */}
+              <div className="surface-1 border border-border rounded-lg p-4">
+                <div className="flex items-center justify-between mb-3">
                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Usage</p>
-                  <div className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-medium text-primary">
+                  <span className="text-[10px] px-2 py-0.5 rounded-full border border-primary/20 bg-primary/10 text-primary font-medium">
                     {selectedShopUsage} {selectedShopUsage === 1 ? 'case' : 'cases'}
-                  </div>
+                  </span>
                 </div>
                 {selectedShopCases.length === 0 ? (
-                  <p className="text-[11px] text-muted-foreground">No cases linked yet.</p>
+                  <p className="text-xs text-muted-foreground">No cases linked yet.</p>
                 ) : (
-                  <div className="max-h-56 space-y-1.5 overflow-y-auto">
+                  <div className="max-h-56 space-y-1 overflow-y-auto">
                     {selectedShopCases.slice(0, 25).map((c) => (
                       <a
                         key={c.id}
                         href={`/cases/${c.id}`}
-                        className="flex items-center justify-between rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-[12px] transition-colors hover:border-primary/30 hover:bg-primary/[0.05]"
+                        className="flex items-center justify-between rounded-md border border-border/50 bg-background/40 px-3 py-1.5 text-xs transition-colors hover:border-primary/30 hover:bg-primary/[0.05]"
                       >
                         <span className="font-medium text-foreground">#{c.caseNumber}</span>
-                        <span className="truncate text-[11px] text-muted-foreground">{c.driverName || c.category || '—'}</span>
+                        <span className="truncate text-[11px] text-muted-foreground ml-2">{c.driverName || c.category || '—'}</span>
                       </a>
                     ))}
                   </div>
                 )}
-              </Card>
-
-              {/* INTERNAL NOTES */}
-
-              <Card className="rounded-lg border-border bg-card p-5">
-                <p className="mb-3 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                  Internal Notes
-                </p>
-
-                <p className="whitespace-pre-wrap text-[14px] leading-7 text-foreground/80">
-                  {selectedShop.internalNotes || "No internal notes."}
-                </p>
-              </Card>
-
-              {/* DISCOUNT NOTES */}
-
-              <Card className="rounded-lg border-border bg-card p-5">
-                <p className="mb-3 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
-                  Discount Notes
-                </p>
-
-                <p className="whitespace-pre-wrap text-[14px] leading-7 text-foreground/80">
-                  {selectedShop.discountNotes || "No discount notes."}
-                </p>
-              </Card>
+              </div>
             </div>
           </div>
         </div>

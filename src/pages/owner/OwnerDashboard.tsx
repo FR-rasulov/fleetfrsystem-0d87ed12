@@ -116,7 +116,7 @@ export default function OwnerDashboard() {
       ] = await Promise.all([
         safeQuery(supabase.from("profiles").select("id, email, display_name, created_at").order("created_at", { ascending: false }), "profiles"),
         safeQuery(supabase.from("user_last_seen").select("*"), "user_last_seen"),
-        safeQuery(supabase.from("user_activity_logs").select("*").order("created_at", { ascending: false }).limit(100), "activity_logs"),
+        safeQuery(supabase.from("activity_events").select("*").order("created_at", { ascending: false }).limit(100), "activity_events"),
         safeQuery(supabase.from("cases").select("id, category, open_date, done_date"), "cases"),
         safeQuery(supabase.from("vehicles").select("id"), "vehicles"),
         safeQuery(supabase.from("companies").select("id"), "companies"),
@@ -126,7 +126,17 @@ export default function OwnerDashboard() {
 
       const profilesData = profilesRes.data || [];
       const lastSeenData = lastSeenRes.data || [];
-      const activityData = activityRes.data || [];
+      const activityData = (activityRes.data || []).map((e: any) => ({
+        id: e.id,
+        user_id: e.actor_id,
+        user_name: e.actor_snapshot?.displayName || null,
+        activity_type: e.action,
+        entity_type: e.entity_type,
+        entity_id: e.entity_id,
+        message: e.action?.replace(/\./g, " ") + (e.entity_type ? ` ${e.entity_type}` : ""),
+        metadata: e.metadata || {},
+        created_at: e.created_at,
+      }));
       const casesData = casesRes.data || [];
       const vehiclesData = vehiclesRes.data || [];
       const companiesData = companiesRes.data || [];
