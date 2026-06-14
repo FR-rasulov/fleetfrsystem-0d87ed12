@@ -17,6 +17,7 @@ export default function Cases() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [companyFilter, setCompanyFilter] = useState('all');
   const [showCreate, setShowCreate] = useState(false);
 
   // Live status counts (only shown when count > 0)
@@ -49,9 +50,19 @@ export default function Cases() {
     return m;
   }, [state.payments]);
 
+  // Unique companies that have cases, sorted alphabetically
+  const companyOptions = useMemo(() => {
+    const companyIdsWithCases = new Set(state.cases.map(c => c.companyId));
+    return state.companies
+      .filter(c => companyIdsWithCases.has(c.id))
+      .map(c => ({ id: c.id, name: c.name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [state.cases, state.companies]);
+
   const filtered = state.cases
     .filter(c => {
       if (statusFilter !== 'all' && c.statusId !== statusFilter) return false;
+      if (companyFilter !== 'all' && c.companyId !== companyFilter) return false;
       if (search) {
         const q = search.toLowerCase().trim();
         const qNorm = q.replace(/^\$/, '');
@@ -152,6 +163,17 @@ export default function Cases() {
             <SelectItem value="all">All statuses</SelectItem>
             {state.statuses.map(s => (
               <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={companyFilter} onValueChange={setCompanyFilter}>
+          <SelectTrigger className="w-full sm:w-[180px]">
+            <SelectValue placeholder="All Companies" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Companies</SelectItem>
+            {companyOptions.map(co => (
+              <SelectItem key={co.id} value={co.id}>{co.name}</SelectItem>
             ))}
           </SelectContent>
         </Select>

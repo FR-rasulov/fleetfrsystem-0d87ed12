@@ -13,6 +13,9 @@ export default function Dashboard() {
   const { state } = useFleet();
   const navigate = useNavigate();
   const [companyFilter, setCompanyFilter] = useState<string>('all');
+  const [dashboardTimeframe, setDashboardTimeframe] = useState('current-view');
+  // dashboardTimeframe is reserved for future analytics expansion — currently informational only
+  // Default 'current-view' keeps the placeholder "Current View" visible until user interacts
 
   // Company filter
   const filteredCases = useMemo(() => {
@@ -153,10 +156,10 @@ export default function Dashboard() {
   }, [filteredCases, state.statuses, state.payments]);
 
   const stats = [
-    { label: 'Open Cases', value: openCases, icon: AlertCircle, accent: 'text-primary' },
-    { label: 'Total Cases', value: totalCases, icon: FolderOpen, accent: 'text-muted-foreground' },
-    { label: 'Companies', value: totalCompanies, icon: Building2, accent: 'text-emerald-500' },
-    { label: 'Vehicles', value: totalVehicles, icon: Truck, accent: 'text-muted-foreground' },
+    { label: 'Open Cases', value: openCases, icon: AlertCircle, accent: 'text-primary', timeframe: 'Current' },
+    { label: 'Total Cases', value: totalCases, icon: FolderOpen, accent: 'text-muted-foreground', timeframe: 'All Time' },
+    { label: 'Companies', value: totalCompanies, icon: Building2, accent: 'text-emerald-500', timeframe: 'All Time' },
+    { label: 'Vehicles', value: totalVehicles, icon: Truck, accent: 'text-muted-foreground', timeframe: 'Current' },
   ];
 
   const onRefresh = async () => { await new Promise(r => setTimeout(r, 350)); };
@@ -168,16 +171,30 @@ export default function Dashboard() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
           <p className="text-sm text-muted-foreground mt-1">Fleet operations overview</p>
+          <p className="text-[11px] text-muted-foreground/50 mt-0.5">Metrics may represent different reporting periods.</p>
         </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto">
-          <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
-          <Select value={companyFilter} onValueChange={setCompanyFilter}>
-            <SelectTrigger className="h-9 w-full sm:w-[200px] text-sm"><SelectValue /></SelectTrigger>
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+          {/* Informational timeframe selector — reserved for future analytics expansion */}
+          <Select value={dashboardTimeframe} onValueChange={setDashboardTimeframe}>
+            <SelectTrigger className="h-9 w-full sm:w-[150px] text-sm">
+              <SelectValue placeholder="Current View" />
+            </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All Companies</SelectItem>
-              {state.companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+              <SelectItem value="all-time">All Time</SelectItem>
+              <SelectItem value="this-month">This Month</SelectItem>
+              <SelectItem value="last-30-days">Last 30 Days</SelectItem>
             </SelectContent>
           </Select>
+          <div className="flex items-center gap-2">
+            <Building2 className="h-4 w-4 text-muted-foreground shrink-0 hidden sm:block" />
+            <Select value={companyFilter} onValueChange={setCompanyFilter}>
+              <SelectTrigger className="h-9 w-full sm:w-[200px] text-sm"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Companies</SelectItem>
+                {state.companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -186,8 +203,11 @@ export default function Dashboard() {
         {stats.map(s => (
           <div key={s.label} className="surface-1 rounded-lg border border-border p-4">
             <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-medium text-muted-foreground">{s.label}</span>
-              <s.icon className={`h-4 w-4 ${s.accent}`} />
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="text-xs font-medium text-muted-foreground">{s.label}</span>
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">{s.timeframe}</span>
+              </div>
+              <s.icon className={`h-4 w-4 ${s.accent} shrink-0`} />
             </div>
             <p className="text-2xl font-semibold tabular-nums">{s.value}</p>
           </div>
@@ -198,7 +218,10 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
         <div className="surface-1 rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Total Paid This Month</span>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Total Paid This Month</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">This Month</span>
+            </div>
             <CreditCard className="h-4 w-4 text-emerald-500" />
           </div>
           <p className="text-2xl font-semibold tabular-nums">
@@ -210,7 +233,10 @@ export default function Dashboard() {
         </div>
         <div className="surface-1 rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Total Saved This Month</span>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Total Saved This Month</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">This Month</span>
+            </div>
             <PiggyBank className="h-4 w-4 text-emerald-500" />
           </div>
           <p className="text-2xl font-semibold tabular-nums">
@@ -232,7 +258,10 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
         <div className="surface-1 rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Most Common Issue · 30d</span>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Most Common Issue</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">Last 30 Days</span>
+            </div>
             <Flame className="h-4 w-4 text-amber-500" />
           </div>
           {analytics.mostCommon ? (
@@ -246,7 +275,10 @@ export default function Dashboard() {
         </div>
         <div className="surface-1 rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Most Expensive Category · 30d</span>
+            <div className="flex items-center gap-2">
+              <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Most Expensive Category</span>
+              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">Last 30 Days</span>
+            </div>
             <DollarSign className="h-4 w-4 text-emerald-500" />
           </div>
           {analytics.mostExpensive && analytics.mostExpensive[1] > 0 ? (

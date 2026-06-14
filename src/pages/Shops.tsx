@@ -6,14 +6,12 @@ import {
   Search,
   Pencil,
   Trash2,
-  MapPin,
   Phone,
   Mail,
   Wrench,
   Activity,
   DollarSign,
   Building2,
-  Paperclip,
   FileText,
 } from "lucide-react";
 
@@ -24,6 +22,7 @@ import type { Shop } from "@/types";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 
 import {
   AlertDialog,
@@ -137,9 +136,16 @@ export default function Shops() {
     });
   }, [shops, query, selectedState, selectedStatus, selectedService]);
 
-  const totalHourly = shops.reduce((acc, s) => acc + (s.hourlyRate || 0), 0);
-
-  const avgRate = shops.length ? Math.round(totalHourly / shops.length) : 0;
+  // State-filtered average hourly rate — responds to the state dropdown
+  const stateFilteredRate = useMemo(() => {
+    const stateShops = selectedState === 'all'
+      ? shops
+      : shops.filter(s => s.state === selectedState);
+    const total = stateShops.reduce((acc, s) => acc + (s.hourlyRate || 0), 0);
+    const count = stateShops.filter(s => s.hourlyRate != null).length;
+    const avg = count > 0 ? Math.round(total / count) : 0;
+    return { avg, count, state: selectedState };
+  }, [shops, selectedState]);
 
   const totalServices = new Set(shops.flatMap((s) => s.services || [])).size;
 
@@ -165,342 +171,189 @@ export default function Shops() {
 
   return (
     <>
-      <div className="space-y-4">
-        {/* HEADER */}
+    <div className="max-w-[1400px] mx-auto animate-fade-in">
+      {/* HEADER */}
 
-        <div className="flex items-start justify-between">
-          <div className="space-y-1">
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Repair Shops
-            </h1>
-
-            <p className="text-[11px] text-muted-foreground">
-              Manage repair vendors, pricing, contacts, and service operations.
-            </p>
-          </div>
-
-          <Button
-            className="h-9 rounded-xl px-5 shadow-lg shadow-primary/10"
-            onClick={() => {
-              setEditingShop(null);
-              setModalOpen(true);
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            Add Shop
-          </Button>
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-0 mb-5">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Repair Shops</h1>
+          <p className="text-sm text-muted-foreground mt-1">Manage repair vendors, pricing, contacts, and service operations.</p>
         </div>
+        <Button size="sm" onClick={() => { setEditingShop(null); setModalOpen(true); }}>
+          <Plus className="h-4 w-4 mr-1" />
+          Add Shop
+        </Button>
+      </div>
 
-        {/* STATS */}
+      {/* STATS */}
 
-        <div className="grid gap-4 md:grid-cols-4">
-          <StatsCard
-            icon={Building2}
-            label="Total Shops"
-            value={shops.length}
-          />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+        <SummaryCard icon={Building2} label="Total Shops" value={shops.length} />
+        <SummaryCard icon={Activity} label="Active Shops" value={activeShops} />
+        <SummaryCard icon={DollarSign} label="Avg Hourly Rate" value={`$${stateFilteredRate.avg}`} description={stateFilteredRate.state === 'all' ? 'Across all shops' : `Based on ${stateFilteredRate.count} shop${stateFilteredRate.count === 1 ? '' : 's'} in ${stateFilteredRate.state}`} />
+        <SummaryCard icon={Wrench} label="Total Services" value={totalServices} />
+      </div>
 
-          <StatsCard icon={Activity} label="Active Shops" value={activeShops} />
+      {/* FILTERS */}
 
-          <StatsCard
-            icon={DollarSign}
-            label="Avg Hourly Rate"
-            value={`$${avgRate}`}
-          />
-
-          <StatsCard
-            icon={Wrench}
-            label="Total Services"
-            value={totalServices}
+      <div className="flex flex-col sm:flex-row gap-2 mb-4">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            placeholder="Search shops, contacts, services, notes…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            className="pl-9 h-9"
           />
         </div>
+        <Select value={selectedState} onValueChange={setSelectedState}>
+          <SelectTrigger className="w-full sm:w-[130px] h-9"><SelectValue placeholder="State" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All States</SelectItem>
+            {[...new Set(shops.map((s) => s.state).filter(Boolean))].map((state) => (
+              <SelectItem key={state} value={state}>{state}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select value={selectedStatus} onValueChange={setSelectedStatus}>
+          <SelectTrigger className="w-full sm:w-[130px] h-9"><SelectValue placeholder="Status" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Status</SelectItem>
+            <SelectItem value="Active">Active</SelectItem>
+            <SelectItem value="Inactive">Inactive</SelectItem>
+            <SelectItem value="Preferred">Preferred</SelectItem>
+            <SelectItem value="Blocked">Blocked</SelectItem>
+          </SelectContent>
+        </Select>
+        <Select value={selectedService} onValueChange={setSelectedService}>
+          <SelectTrigger className="w-full sm:w-[160px] h-9"><SelectValue placeholder="Service" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Services</SelectItem>
+            {dropdowns.shopServices.map((service) => (
+              <SelectItem key={service} value={service}>{service}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
-        {/* FILTERS */}
+      {/* TABLE */}
 
-        <Card className="rounded-2xl border-border bg-card p-3 backdrop-blur-xl">            <div className="flex flex-wrap gap-2 sm:gap-3">
-            <div className="relative min-w-[260px] flex-1">
-              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-
-              <Input
-                placeholder="Search shops, contacts, services, notes..."
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                className="h-10 rounded-xl border-border bg-background/40 pl-9"
-              />
-            </div>
-
-            <Select value={selectedState} onValueChange={setSelectedState}>
-              <SelectTrigger className="h-10 w-[150px] rounded-xl bg-background/40">
-                <SelectValue placeholder="State" />
-              </SelectTrigger>
-
-              <SelectContent>
-                <SelectItem value="all">All States</SelectItem>
-
-                {[...new Set(shops.map((s) => s.state).filter(Boolean))].map(
-                  (state) => (
-                    <SelectItem key={state} value={state}>
-                      {state}
-                    </SelectItem>
-                  ),
-                )}
-              </SelectContent>
-            </Select>
-
-            <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-              <SelectTrigger className="h-10 w-[150px] rounded-xl bg-background/40">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="Active">Active</SelectItem>
-                <SelectItem value="Inactive">Inactive</SelectItem>
-                <SelectItem value="Preferred">Preferred</SelectItem>
-                <SelectItem value="Blocked">Blocked</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={selectedService} onValueChange={setSelectedService}>
-              <SelectTrigger className="h-10 w-[180px] rounded-xl bg-background/40">
-                <SelectValue placeholder="Service" />
-              </SelectTrigger>
-
-              <SelectContent>
-                <SelectItem value="all">All Services</SelectItem>
-
-                {dropdowns.shopServices.map((service) => (
-                  <SelectItem key={service} value={service}>
-                    {service}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+      <div className="surface-1 rounded-lg border border-border overflow-hidden">
+        {filtered.length === 0 ? (
+          <div className="p-12 text-center">
+            <Building2 className="h-8 w-8 text-muted-foreground/40 mx-auto mb-3" />
+            <p className="text-sm text-muted-foreground">No shops match your filters.</p>
           </div>
-        </Card>
-
-        {/* TABLE */}
-
-        <Card className="overflow-hidden rounded-2xl border border-border bg-card backdrop-blur-xl">
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="border-b border-border bg-muted/20">
-                <tr>
-                  {[
-                    "SHOP",
-                    "LOCATION",
-                    "CONTACT",
-                    "SERVICES",
-                    "ATTACH",
-                    "NOTES",
-                    "RATE",
-                    "STATUS",
-                    "",
-                  ].map((item) => (
-                    <th
-                      key={item}
-                      className="px-6 py-4 text-left text-[11px] font-medium tracking-[0.12em] text-muted-foreground"
-                    >
-                      {item}
-                    </th>
-                  ))}
+        ) : (
+          <div className="overflow-x-auto -mx-3 sm:mx-0">
+            <table className="min-w-[800px] sm:min-w-0 w-full">
+              <thead>
+                <tr className="border-b border-border bg-muted/30">
+                  <Th>Shop</Th>
+                  <Th>Location</Th>
+                  <Th>Contact</Th>
+                  <Th>Services</Th>
+                  <Th>Notes</Th>
+                  <Th>Rate</Th>
+                  <Th>Status</Th>
+                  <Th className="text-right">Actions</Th>
                 </tr>
               </thead>
-
-              <tbody>
+              <tbody className="divide-y divide-border">
                 {filtered.map((shop) => (
                   <tr
                     key={shop.id}
                     onClick={() => setSelectedShop(shop)}
-                    className={`
-                      cursor-pointer
-                      border-b
-                      border-border/40
-                      transition-colors
-                      hover:bg-accent/30
-
-                      ${selectedShop?.id === shop.id ? "bg-primary/[0.04]" : ""}
-                    `}
+                    className={`group hover:bg-accent/30 transition-colors cursor-pointer ${selectedShop?.id === shop.id ? "bg-primary/[0.04]" : ""}`}
                   >
                     {/* SHOP */}
-
-                    <td className="px-6 py-5">
-                      <div className="space-y-1">
-                        <p className="whitespace-nowrap text-[13px] font-medium text-foreground">
-                          {shop.name}
-                        </p>
-
-                        <div className="flex items-center gap-2">
-                          <div
-                            className={`
-                              h-2 w-2 rounded-full
-
-                              ${
-                                shop.status === "Active"
-                                  ? "bg-emerald-400"
-                                  : shop.status === "Preferred"
-                                    ? "bg-blue-400"
-                                    : shop.status === "Blocked"
-                                      ? "bg-red-400"
-                                      : "bg-zinc-500"
-                              }
-                            `}
-                          />
-
-                          <span className="text-[11px] text-muted-foreground">
-                            {shop.status}
-                          </span>
-                        </div>
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-semibold whitespace-nowrap">{shop.name}</span>
                       </div>
                     </td>
 
                     {/* LOCATION */}
-
-                    <td className="min-w-[160px] px-6 py-5">
-                      <div className="flex gap-3">
-                        <MapPin className="mt-0.5 h-4 w-4 text-muted-foreground" />
-
-                        <div className="space-y-1">
-                          <p className="text-[12px] text-foreground">
-                            {shop.city || "—"}, {shop.state || "—"}
-                          </p>
-
-                          <p className="max-w-[240px] truncate text-[11px] text-muted-foreground">
-                            {shop.address || "No address"}
-                          </p>
-                        </div>
+                    <td className="px-3 py-2.5 text-sm text-muted-foreground">
+                      <div className="flex flex-col">
+                        <span>{shop.city || "—"}, {shop.state || "—"}</span>
+                        {shop.address && <span className="text-xs text-muted-foreground/70 truncate max-w-[200px]">{shop.address}</span>}
                       </div>
                     </td>
 
-                    {/* CONTACT */}
-
-                    <td className="px-6 py-5">
-                      <div className="space-y-2">
-                        <div className="flex items-center gap-2 text-[12px]">
-                          <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-
-                          <span>{shop.phone || "No phone"}</span>
-                        </div>
-
-                        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                          <Mail className="h-3.5 w-3.5" />
-
-                          <span>{shop.email || "No email"}</span>
-                        </div>
+                    {/* CONTACT — compact single-line */}
+                    <td className="px-3 py-2.5 text-xs text-muted-foreground">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="flex items-center gap-1.5">
+                          <Phone className="h-3 w-3 shrink-0" />
+                          <span>{shop.phone || "—"}</span>
+                        </span>
+                        <span className="flex items-center gap-1.5">
+                          <Mail className="h-3 w-3 shrink-0" />
+                          <span className="truncate max-w-[160px]">{shop.email || "—"}</span>
+                        </span>
                       </div>
                     </td>
 
-                    {/* SERVICES */}
-
-                    <td className="px-6 py-5">
-                      <div className="flex max-w-[240px] flex-wrap gap-2">
+                    {/* SERVICES — compact badges */}
+                    <td className="px-3 py-2.5">
+                      <div className="flex flex-wrap gap-1">
                         {(shop.services || []).slice(0, 2).map((service) => (
-                          <div
-                            key={service}
-                            className="rounded-lg border border-primary/10 bg-primary/10 px-2 py-0.5 text-[10px] text-primary"
-                          >
-                            {service}
-                          </div>
+                          <span key={service} className="text-[10px] px-1.5 py-0.5 rounded border border-primary/10 bg-primary/10 text-primary whitespace-nowrap">{service}</span>
                         ))}
-
                         {(shop.services || []).length > 2 && (
-                          <div className="rounded-lg bg-muted px-2 py-0.5 text-[10px] text-muted-foreground">
-                            +{(shop.services || []).length - 2}
-                          </div>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">+{(shop.services || []).length - 2}</span>
+                        )}
+                        {(shop.services || []).length === 0 && (
+                          <span className="text-xs text-muted-foreground">—</span>
                         )}
                       </div>
                     </td>
 
-                    {/* ATTACHMENTS */}
-
-                    <td className="px-6 py-5">
-                      {shop.attachments?.length ? (
-                        <div className="inline-flex items-center gap-2 rounded-full border border-primary/10 bg-primary/10 px-2.5 py-1 text-[10px] text-primary">
-                          <Paperclip className="h-3 w-3" />
-
-                          {shop.attachments.length}
-                        </div>
-                      ) : (
-                        <span className="text-[11px] text-muted-foreground">
-                          —
-                        </span>
-                      )}
-                    </td>
-
-                    {/* NOTES */}
-
-                    <td className="max-w-[220px] px-6 py-5">
-                      <p className="line-clamp-2 text-[11px] leading-relaxed text-muted-foreground">
-                        {shop.internalNotes || shop.discountNotes || "No notes"}
+                    {/* NOTES — single-line truncate */}
+                    <td className="px-3 py-2.5">
+                      <p className="text-xs text-muted-foreground truncate max-w-[200px]">
+                        {shop.internalNotes || shop.discountNotes || "—"}
                       </p>
                     </td>
 
                     {/* RATE */}
-
-                    <td className="px-6 py-5">
-                      <p className="text-[13px] font-semibold text-foreground">
-                        ${shop.hourlyRate || 0}/hr
-                      </p>
+                    <td className="px-3 py-2.5 text-sm font-semibold tabular-nums">
+                      ${shop.hourlyRate || 0}/hr
                     </td>
 
                     {/* STATUS */}
-
-                    <td className="px-6 py-5">
-                      <div
-                        className={`
-                          inline-flex
-                          rounded-full
-                          border
-                          px-2
-                          py-0.5
-                          text-[10px]
-                          font-medium
-
-                          ${
-                            shop.status === "Active"
-                              ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
-                              : shop.status === "Preferred"
-                                ? "border-blue-500/20 bg-blue-500/10 text-blue-400"
-                                : shop.status === "Blocked"
-                                  ? "border-red-500/20 bg-red-500/10 text-red-400"
-                                  : "border-zinc-500/20 bg-zinc-500/10 text-zinc-400"
-                          }
-                        `}
-                      >
+                    <td className="px-3 py-2.5">
+                      <span className={`text-[11px] px-2 py-0.5 rounded-full border font-medium ${
+                        shop.status === "Active"
+                          ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                          : shop.status === "Preferred"
+                            ? "bg-blue-500/10 text-blue-500 border-blue-500/20"
+                            : shop.status === "Blocked"
+                              ? "bg-red-500/10 text-red-500 border-red-500/20"
+                              : "bg-muted text-muted-foreground border-border"
+                      }`}>
                         {shop.status}
-                      </div>
+                      </span>
                     </td>
 
                     {/* ACTIONS */}
-
-                    <td className="px-6 py-5">
-                      <div className="flex justify-end gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 rounded-xl hover:bg-white/5"
-                          onClick={(e) => {
-                            e.stopPropagation();
-
-                            setEditingShop(shop);
-                            setModalOpen(true);
-                          }}
+                    <td className="px-3 py-2.5">
+                      <div className="flex items-center justify-end gap-0.5">
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setEditingShop(shop); setModalOpen(true); }}
+                          className="text-muted-foreground hover:text-foreground p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                          title="Edit"
                         >
-                          <Pencil className="h-4 w-4" />
-                        </Button>
-
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-8 w-8 rounded-xl text-red-400 hover:bg-red-500/10"
-                          onClick={(e) => {
-                            e.stopPropagation();
-
-                            setDeleteTarget(shop);
-                          }}
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          onClick={(e) => { e.stopPropagation(); setDeleteTarget(shop); }}
+                          className="text-muted-foreground hover:text-destructive p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                          title="Delete"
                         >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
                       </div>
                     </td>
                   </tr>
@@ -508,7 +361,8 @@ export default function Shops() {
               </tbody>
             </table>
           </div>
-        </Card>
+        )}
+      </div>
       </div>
 
       {/* RIGHT PANEL */}
@@ -647,10 +501,10 @@ export default function Shops() {
             <div className="grid gap-4 sm:gap-5 p-4 sm:p-6 2xl:grid-cols-2">
               {/* STATUS */}
 
-              <Card className="rounded-2xl border-border bg-card p-4 sm:p-5 xl:col-span-2">
+              <Card className="rounded-lg border-border bg-card p-4 sm:p-5 xl:col-span-2">
                 <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div>
-                    <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
                       Status
                     </p>
 
@@ -687,8 +541,8 @@ export default function Shops() {
 
               {/* CONTACT */}
 
-              <Card className="rounded-2xl border-border bg-card p-5">
-                <p className="mb-5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+              <Card className="rounded-lg border-border bg-card p-5">
+                <p className="mb-5 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
                   Contact
                 </p>
 
@@ -713,8 +567,8 @@ export default function Shops() {
 
               {/* RATE */}
 
-              <Card className="rounded-2xl border-border bg-card p-5">
-                <p className="mb-3 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+              <Card className="rounded-lg border-border bg-card p-5">
+                <p className="mb-3 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
                   Hourly Rate
                 </p>
 
@@ -725,8 +579,8 @@ export default function Shops() {
 
               {/* LOCATION */}
 
-              <Card className="rounded-2xl border-border bg-card p-5 xl:col-span-2">
-                <p className="mb-5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+              <Card className="rounded-lg border-border bg-card p-5 xl:col-span-2">
+                <p className="mb-5 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
                   Location
                 </p>
 
@@ -751,33 +605,20 @@ export default function Shops() {
 
               {/* SERVICES */}
 
-              <Card className="rounded-2xl border-border bg-card p-5 xl:col-span-2">
-                <p className="mb-5 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+              <Card className="rounded-lg border-border bg-card p-5 xl:col-span-2">
+                <p className="mb-5 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
                   Services
                 </p>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap gap-1.5">
                   {(selectedShop.services || []).length ? (
                     selectedShop.services.map((service) => (
-                      <div
+                      <span
                         key={service}
-                        className="
-                            rounded-2xl
-                            border
-                            border-primary/20
-                            bg-gradient-to-b
-                            from-primary/20
-                            to-primary/5
-                            px-4
-                            py-2
-                            text-[11px]
-                            font-medium
-                            text-primary
-                            shadow-[0_0_20px_rgba(37,99,235,0.08)]
-                          "
+                        className="text-[11px] px-2.5 py-1 rounded-md border border-primary/20 bg-primary/10 text-primary font-medium"
                       >
                         {service}
-                      </div>
+                      </span>
                     ))
                   ) : (
                     <p className="text-[11px] text-muted-foreground">
@@ -789,9 +630,9 @@ export default function Shops() {
 
               {/* ATTACHMENTS */}
 
-              <Card className="rounded-2xl border-border bg-card p-5 xl:col-span-2">
+              <Card className="rounded-lg border-border bg-card p-5 xl:col-span-2">
                 <div className="mb-5 flex items-center justify-between">
-                  <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
                     Attachments
                   </p>
 
@@ -861,9 +702,9 @@ export default function Shops() {
               </Card>
 
               {/* USAGE ANALYTICS */}
-              <Card className="rounded-2xl border-border bg-card p-5 xl:col-span-2">
+              <Card className="rounded-lg border-border bg-card p-5 xl:col-span-2">
                 <div className="mb-4 flex items-center justify-between">
-                  <p className="text-[11px] uppercase tracking-[0.14em] text-muted-foreground">Usage</p>
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Usage</p>
                   <div className="rounded-full border border-primary/20 bg-primary/10 px-2.5 py-1 text-[10px] font-medium text-primary">
                     {selectedShopUsage} {selectedShopUsage === 1 ? 'case' : 'cases'}
                   </div>
@@ -888,8 +729,8 @@ export default function Shops() {
 
               {/* INTERNAL NOTES */}
 
-              <Card className="rounded-2xl border-border bg-card p-5">
-                <p className="mb-3 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+              <Card className="rounded-lg border-border bg-card p-5">
+                <p className="mb-3 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
                   Internal Notes
                 </p>
 
@@ -900,8 +741,8 @@ export default function Shops() {
 
               {/* DISCOUNT NOTES */}
 
-              <Card className="rounded-2xl border-border bg-card p-5">
-                <p className="mb-3 text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+              <Card className="rounded-lg border-border bg-card p-5">
+                <p className="mb-3 text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
                   Discount Notes
                 </p>
 
@@ -994,26 +835,29 @@ export default function Shops() {
   );
 }
 
-function StatsCard({ icon: Icon, label, value }: any) {
+function SummaryCard({ icon: Icon, label, value, description }: { icon: any; label: string; value: string | number; description?: string }) {
   return (
-    <Card className="relative overflow-hidden rounded-2xl border-border bg-card p-3 backdrop-blur-xl transition-colors duration-200 hover:border-primary/20 hover:bg-accent/50">
-      <div className="absolute right-0 top-0 h-20 w-20 bg-primary/5 blur-3xl" />
-
-      <div className="relative flex items-start justify-between">
-        <div className="space-y-2">
-          <p className="text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
-            {label}
-          </p>
-
-          <h2 className="text-[24px] font-semibold tracking-tight text-foreground">
-            {value}
-          </h2>
+    <div className="surface-1 border border-border rounded-lg px-4 py-3 hover:border-primary/30 transition-colors">
+      <div className="flex items-center justify-between">
+        <div>
+          <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{label}</div>
+          <div className="text-2xl font-semibold leading-tight mt-0.5">{value}</div>
+          {description && (
+            <p className="text-[10px] text-muted-foreground/60 mt-0.5">{description}</p>
+          )}
         </div>
-
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-primary/10 bg-primary/10">
-          <Icon className="h-5 w-5 text-primary" />
+        <div className="h-8 w-8 rounded-md bg-primary/10 text-primary flex items-center justify-center">
+          <Icon className="h-4 w-4" />
         </div>
       </div>
-    </Card>
+    </div>
+  );
+}
+
+function Th({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <th className={cn('text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-3 py-2.5', className)}>
+      {children}
+    </th>
   );
 }
