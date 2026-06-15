@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, ReactNode } from "react
 import { Session, User } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import { setCurrentActor } from "@/lib/activity";
+import { useUserActivityHeartbeat } from "@/hooks/useUserActivityHeartbeat";
 
 export interface Profile {
   id: string;
@@ -31,6 +32,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+
+  // Periodically update user_last_seen so Owner Portal shows real-time activity
+  useUserActivityHeartbeat(user?.id ?? null);
 
   const loadProfile = async (uid: string) => {
     const { data } = await supabase

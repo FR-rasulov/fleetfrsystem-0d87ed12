@@ -18,6 +18,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { RelativeTime } from "@/components/common/RelativeTime";
 import { OwnerLayout } from "@/components/owner/OwnerLayout";
 import { useOwnerAuth } from "@/hooks/useOwnerAuth";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 
 interface ProfileWithActivity {
@@ -94,7 +95,7 @@ export default function OwnerUsers() {
           display_name: p.display_name || "Unknown",
           avatar_url: p.avatar_url,
           created_at: p.created_at,
-          lastSeen: ls?.last_seen_at || null,
+          lastSeen: ls?.last_seen_at || act?.last || null,
           onlineStatus: ls?.online_status || "offline",
           activityCount: act?.count || 0,
           lastActivity: act?.last || null,
@@ -312,16 +313,17 @@ export default function OwnerUsers() {
                           loadUserDetail(user.id);
                         }}
                         className={cn(
-                          "w-full flex items-center gap-3 px-4 md:px-5 py-3 text-left hover:bg-white/[0.02] transition-colors",
+                          "w-full flex items-center gap-4 px-4 md:px-5 py-3 text-left hover:bg-white/[0.02] transition-colors",
                           selectedUser?.id === user.id && "bg-white/[0.03]"
                         )}
                       >
                         <div className="relative shrink-0">
-                          <div className="h-8 w-8 rounded-full bg-gradient-to-br from-blue-500/20 to-emerald-600/10 border border-white/[0.08] flex items-center justify-center">
-                            <span className="text-[11px] font-semibold text-white/60">
+                          <Avatar className="h-8 w-8">
+                            {user.avatar_url && <AvatarImage src={user.avatar_url} alt={user.display_name} className="object-cover" />}
+                            <AvatarFallback className="bg-gradient-to-br from-blue-500/20 to-emerald-600/10 border border-white/[0.08] text-[11px] font-semibold text-white/60">
                               {user.display_name.charAt(0).toUpperCase()}
-                            </span>
-                          </div>
+                            </AvatarFallback>
+                          </Avatar>
                           <span
                             className={cn(
                               "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0a0a0b]",
@@ -385,11 +387,12 @@ export default function OwnerUsers() {
 
                   {/* User profile card */}
                   <div className="flex items-center gap-3 mb-5">
-                    <div className="h-12 w-12 rounded-full bg-gradient-to-br from-blue-500/20 to-emerald-600/10 border border-white/[0.08] flex items-center justify-center shrink-0">
-                      <span className="text-sm font-semibold text-white/70">
+                    <Avatar className="h-12 w-12 shrink-0">
+                      {selectedUser.avatar_url && <AvatarImage src={selectedUser.avatar_url} alt={selectedUser.display_name} className="object-cover" />}
+                      <AvatarFallback className="bg-gradient-to-br from-blue-500/20 to-emerald-600/10 border border-white/[0.08] text-sm font-semibold text-white/70">
                         {selectedUser.display_name.charAt(0).toUpperCase()}
-                      </span>
-                    </div>
+                      </AvatarFallback>
+                    </Avatar>
                     <div className="min-w-0">
                       <h2 className="text-sm font-semibold text-white/80 truncate">{selectedUser.display_name}</h2>
                       <p className="text-[11px] text-white/40 truncate">{selectedUser.email}</p>

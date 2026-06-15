@@ -19,11 +19,15 @@ import {
   Timer,
   Hash,
   DollarSign,
+  ExternalLink,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { RelativeTime } from "@/components/common/RelativeTime";
 import { OwnerLayout } from "@/components/owner/OwnerLayout";
 import { useOwnerAuth } from "@/hooks/useOwnerAuth";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 
 interface UserLastSeen {
   user_id: string;
@@ -84,9 +88,11 @@ export default function OwnerDashboard() {
   const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
   const [lastSeenMap, setLastSeenMap] = useState<Map<string, UserLastSeen>>(new Map());
   const [activityLog, setActivityLog] = useState<UserActivityLog[]>([]);
+  const [lastActivityMap, setLastActivityMap] = useState<Map<string, string>>(new Map());
   const [stats, setStats] = useState<DashboardStats>(defaultStats);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showAllActivity, setShowAllActivity] = useState(false);
 
   useEffect(() => {
     if (!isAuthenticated) return;
@@ -153,6 +159,15 @@ export default function OwnerDashboard() {
       (lastSeenData as UserLastSeen[]).forEach((u) => map.set(u.user_id, u));
       setLastSeenMap(map);
       setActivityLog(activityData as UserActivityLog[]);
+
+      // Build fallback last activity map from activity_events
+      const lastActMap = new Map<string, string>();
+      (activityData as UserActivityLog[]).forEach((a) => {
+        if (a.user_id && (!lastActMap.has(a.user_id) || a.created_at > lastActMap.get(a.user_id)!)) {
+          lastActMap.set(a.user_id, a.created_at);
+        }
+      });
+      setLastActivityMap(lastActMap);
 
       // Compute stats
       const now = Date.now();
@@ -308,17 +323,44 @@ export default function OwnerDashboard() {
                   </div>
                   <span className="text-[10px] text-white/20 uppercase tracking-wider">{activityLog.length} events</span>
                 </div>
-                <div className="divide-y divide-white/[0.04] max-h-[500px] overflow-y-auto">
+                <div className="divide-y divide-white/[0.04]">
                   {activityLog.length === 0 ? (
                     <div className="p-8 text-center">
                       <Activity className="h-6 w-6 text-white/10 mx-auto mb-2" />
                       <p className="text-xs text-white/20">No activity recorded yet</p>
                     </div>
                   ) : (
-                    activityLog.map((log) => <ActivityFeedItem key={log.id} log={log} />)
+                    <>
+                      {activityLog.slice(0, 10).map((log) => <ActivityFeedItem key={log.id} log={log} />)}
+                      {activityLog.length > 10 && (
+                        <button
+                          onClick={() => setShowAllActivity(true)}
+                          className="w-full flex items-center justify-center gap-2 px-5 py-3 text-xs text-emerald-400/60 hover:text-emerald-400 hover:bg-white/[0.02] transition-all"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                          View All Activity ({activityLog.length} total)
+                        </button>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
+
+              {/* Full Activity Modal */}
+              <Dialog open={showAllActivity} onOpenChange={setShowAllActivity}>
+                <DialogContent className="max-w-3xl max-h-[80vh] flex flex-col bg-[#0d0d0e] border border-white/[0.08]">
+                  <DialogHeader>
+                    <DialogTitle className="text-white/80 text-base flex items-center gap-2">
+                      <Activity className="h-4 w-4 text-emerald-400" />
+                      Full Activity Log
+                      <span className="text-[11px] font-normal text-white/30 ml-1">({activityLog.length} events)</span>
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div className="flex-1 overflow-y-auto divide-y divide-white/[0.04] -mx-6 -mb-6 px-6">
+                    {activityLog.map((log) => <ActivityFeedItem key={log.id} log={log} />)}
+                  </div>
+                </DialogContent>
+              </Dialog>
             </div>
 
             {/* Analytics Section */}
@@ -409,12 +451,24 @@ export default function OwnerDashboard() {
                     {profiles.map((p) => {
                       const ls = lastSeenMap.get(p.id);
                       const status = ls?.online_status || "offline";
+                      const lastSeen = ls?.last_seen_at || lastActivityMap.get(p.id) || null;
                       return (
                         <tr key={p.id} className="hover:bg-white/[0.02] transition-colors">
                           <td className="px-5 py-3">
                             <div className="flex items-center gap-3">
-                              <div className="h-7 w-7 rounded-full bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border border-emerald-500/20 flex items-center justify-center">
-                                <span className="text-[10px] font-semibold text-emerald-400/70">{p.display_name?.charAt(0)?.toUpperCase() || "?"}</span>
+                              <div className="relative shrink-0">
+                                <Avatar className="h-7 w-7">
+                                  {p.avatar_url && <AvatarImage src={p.avatar_url} alt={p.display_name || "User"} className="object-cover" />}
+                                  <AvatarFallback className="bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border border-emerald-500/20 text-[10px] font-semibold text-emerald-400/70">
+                                    {p.display_name?.charAt(0)?.toUpperCase() || "?"}
+                                  </AvatarFallback>
+                                </Avatar>
+                                <span
+                                  className={cn(
+                                    "absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-[#0a0a0b]",
+                                    status === "online" ? "bg-emerald-500" : "bg-white/20"
+                                  )}
+                                />
                               </div>
                               <div>
                                 <p className="text-sm font-medium text-white/70">{p.display_name || "Unknown"}</p>
@@ -423,8 +477,8 @@ export default function OwnerDashboard() {
                             </div>
                           </td>
                           <td className="px-5 py-3">
-                            {ls?.last_seen_at ? (
-                              <span className="text-xs text-white/40"><RelativeTime date={ls.last_seen_at} /></span>
+                            {lastSeen ? (
+                              <span className="text-xs text-white/40"><RelativeTime date={lastSeen} /></span>
                             ) : (
                               <span className="text-xs text-white/20">Never</span>
                             )}
