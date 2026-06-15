@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useCallback } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { useNavigate } from 'react-router-dom';
-import { Plus, Search, FolderOpen } from 'lucide-react';
+import { Plus, Search, FolderOpen, FileDown } from 'lucide-react';
 import { StatusBadge } from '@/components/StatusBadge';
 import { VinDisplay } from '@/components/VinDisplay';
 import { formatModelYear } from '@/lib/vehicleFormat';
@@ -11,6 +11,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CaseFormDialog } from '@/components/CaseFormDialog';
 import { cn } from '@/lib/utils';
+import { exportCasesToExcel, buildExportRows } from '@/lib/caseExport';
+import { toast } from 'sonner';
 
 export default function Cases() {
   const { state } = useFleet();
@@ -19,6 +21,7 @@ export default function Cases() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [companyFilter, setCompanyFilter] = useState('all');
   const [showCreate, setShowCreate] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   // Live status counts (only shown when count > 0)
   const statusCounts = useMemo(() => {
@@ -88,6 +91,51 @@ export default function Cases() {
       return true;
     })
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  // Determine active filter state for export filename
+  const activeFilters = useMemo(() => {
+    const company = state.companies.find(co => co.id === companyFilter);
+    const status = state.statuses.find(s => s.id === statusFilter);
+    return {
+      companyFilter,
+      companyName: companyFilter !== 'all' ? company?.name : undefined,
+      statusFilter,
+      statusName: statusFilter !== 'all' ? status?.name : undefined,
+      search,
+    };
+  }, [companyFilter, statusFilter, search, state.companies, state.statuses]);
+
+  const handleExport = useCallback(() => {
+    if (filtered.length === 0) {
+      toast.error('No cases available to export.');
+      return;
+    }
+
+    setExporting(true);
+
+    // Use a small timeout to allow the UI to show the loading state
+    setTimeout(() => {
+      try {
+        const exportRows = buildExportRows(
+          filtered,
+          state.companies,
+          state.vehicles,
+          state.statuses,
+          paymentsByCase,
+          savingsByCase,
+        );
+        exportCasesToExcel(exportRows, activeFilters);
+        toast.success(
+          `Exported ${exportRows.length} case${exportRows.length === 1 ? '' : 's'} to Excel`,
+        );
+      } catch (err) {
+        console.error('Export failed:', err);
+        toast.error('Failed to export cases. Please try again.');
+      } finally {
+        setExporting(false);
+      }
+    }, 100);
+  }, [filtered, state.companies, state.vehicles, state.statuses, paymentsByCase, savingsByCase, activeFilters]);
 
   return (
     <div className="max-w-6xl mx-auto animate-fade-in">
@@ -177,6 +225,17 @@ export default function Cases() {
             ))}
           </SelectContent>
         </Select>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleExport}
+          disabled={exporting || filtered.length === 0}
+          className="shrink-0 gap-1.5"
+          title={filtered.length === 0 ? 'No cases available to export' : 'Export cases to Excel'}
+        >
+          <FileDown className="h-4 w-4" />
+          {exporting ? 'Exporting…' : 'Export'}
+        </Button>
       </div>
 
       <div className="surface-1 rounded-lg border border-border overflow-hidden">

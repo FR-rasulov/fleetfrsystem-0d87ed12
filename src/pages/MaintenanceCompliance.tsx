@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useCallback } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   ShieldCheck, Wrench, Search, ArrowUp, ArrowDown, AlertTriangle, X,
-  ChevronsUpDown, RefreshCw, Upload, ExternalLink, FilterX,
+  ChevronsUpDown, RefreshCw, Upload, ExternalLink, FilterX, FileDown,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,8 @@ import { VehicleAccordionTabs } from '@/components/vehicle/VehicleAccordionTabs'
 import { Lightbox } from '@/components/Lightbox';
 import type { Vehicle } from '@/types';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
+import { exportFleetToExcel, buildFleetExportRows, categoryLabelFn } from '@/lib/fleetExport';
 
 type PmKind = 'valid' | 'warning' | 'critical' | 'overdue' | 'disabled';
 type SortKey = 'unit' | 'company' | 'driver' | 'mileage' | 'pmRemaining' | 'compExp' | 'daysRemaining';
@@ -82,6 +84,7 @@ export default function MaintenanceCompliance() {
   const initialBucket = (params.get('status') as StatusBucket | null) || null;
   const initialPm = params.get('pm') || 'all';
   const initialComp = params.get('compliance') || 'all';
+  const initialCategory = params.get('category') || 'all';
 
   const [tab, setTab] = useState<'Truck' | 'Trailer'>('Truck');
   const [searchInput, setSearchInput] = useState('');
@@ -90,9 +93,13 @@ export default function MaintenanceCompliance() {
   const [driver, setDriver] = useState<string>('all');
   const [pmFilter, setPmFilter] = useState<string>(initialPm);
   const [compFilter, setCompFilter] = useState<string>(initialComp);
+  const [recordCategory, setRecordCategory] = useState<string>(
+    ['all', 'maintenance', 'compliance'].includes(initialCategory) ? initialCategory : 'all'
+  );
   const [dueWindow, setDueWindow] = useState<string>('all');
   const [bucket, setBucket] = useState<StatusBucket | null>(initialBucket);
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir } | null>({ key: 'daysRemaining', dir: 'asc' });
+  const [exporting, setExporting] = useState(false);
 
   // ---- Slide panel state ----
   const [panelVehicleId, setPanelVehicleId] = useState<string | null>(null);
@@ -143,6 +150,13 @@ export default function MaintenanceCompliance() {
       if (driver !== 'all' && r.v.assignedDriver !== driver) return false;
       if (pmFilter !== 'all' && r.pmKind !== pmFilter) return false;
       if (compFilter !== 'all' && r.comp.kind !== compFilter) return false;
+      // Record Category filter
+      if (recordCategory !== 'all') {
+        const hasPM = r.v.maintenanceEnabled === true && r.pmKind !== 'disabled';
+        const hasComp = r.comp.active !== null;
+        if (recordCategory === 'maintenance' && !hasPM) return false;
+        if (recordCategory === 'compliance' && !hasComp) return false;
+      }
       if (dueWindow !== 'all') {
         const d = r.comp.daysRemaining;
         if (dueWindow === 'expired') {
@@ -159,7 +173,7 @@ export default function MaintenanceCompliance() {
       }
       return true;
     });
-  }, [rows, search, bucket, companyId, driver, pmFilter, compFilter, dueWindow]);
+  }, [rows, search, bucket, companyId, driver, pmFilter, compFilter, recordCategory, dueWindow]);
 
   const sorted = useMemo(() => {
     if (!sort) return filtered;
@@ -195,15 +209,49 @@ export default function MaintenanceCompliance() {
     });
   };
 
+  // Build filter state for export filename generation
+  const fleetExportFilters = useMemo(() => ({
+    tab,
+    companyName: companyId !== 'all' ? companyMap.get(companyId) : undefined,
+    driver: driver !== 'all' ? driver : undefined,
+    pmFilter,
+    compFilter,
+    categoryFilter: recordCategory,
+    bucketLabel: bucket || undefined,
+  }), [tab, companyId, companyMap, driver, pmFilter, compFilter, recordCategory, bucket]);
+
+  const handleExport = useCallback(() => {
+    if (sorted.length === 0) {
+      toast.error('No records available to export.');
+      return;
+    }
+    setExporting(true);
+    setTimeout(() => {
+      try {
+        const exportRows = buildFleetExportRows(sorted);
+        exportFleetToExcel(exportRows, fleetExportFilters);
+        toast.success(
+          `Exported ${exportRows.length} record${exportRows.length === 1 ? '' : 's'} to Excel`,
+        );
+      } catch (err) {
+        console.error('Fleet export failed:', err);
+        toast.error('Failed to export records. Please try again.');
+      } finally {
+        setExporting(false);
+      }
+    }, 100);
+  }, [sorted, fleetExportFilters]);
+
   // Sync key filters into URL (shareable + dashboard deep-links)
   useEffect(() => {
     const next = new URLSearchParams(params);
     if (bucket) { next.set('status', bucket); } else { next.delete('status'); }
     if (pmFilter !== 'all') { next.set('pm', pmFilter); } else { next.delete('pm'); }
     if (compFilter !== 'all') { next.set('compliance', compFilter); } else { next.delete('compliance'); }
+    if (recordCategory !== 'all') { next.set('category', recordCategory); } else { next.delete('category'); }
     setParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bucket, pmFilter, compFilter]);
+  }, [bucket, pmFilter, compFilter, recordCategory]);
 
   const applyQuickFilter = (b: StatusBucket) => {
     setPmFilter('all'); setCompFilter('all'); setDueWindow('all');
@@ -212,7 +260,7 @@ export default function MaintenanceCompliance() {
 
   const clearAll = () => {
     setSearchInput(''); setCompanyId('all'); setDriver('all');
-    setPmFilter('all'); setCompFilter('all'); setDueWindow('all');
+    setPmFilter('all'); setCompFilter('all'); setRecordCategory('all'); setDueWindow('all');
     setBucket(null); setSort({ key: 'daysRemaining', dir: 'asc' });
   };
 
@@ -249,6 +297,7 @@ export default function MaintenanceCompliance() {
   if (search.trim()) chips.push({ key: 's', label: `Search: ${search.trim()}`, clear: () => setSearchInput('') });
   if (companyId !== 'all') chips.push({ key: 'c', label: `Company: ${companyMap.get(companyId) || companyId}`, clear: () => setCompanyId('all') });
   if (driver !== 'all') chips.push({ key: 'd', label: `Driver: ${driver}`, clear: () => setDriver('all') });
+  if (recordCategory !== 'all') chips.push({ key: 'rc', label: `Category: ${categoryLabelFn(recordCategory)}`, clear: () => setRecordCategory('all') });
   if (pmFilter !== 'all') chips.push({ key: 'p', label: `PM: ${pmLabel(pmFilter as PmKind)}`, clear: () => setPmFilter('all') });
   if (compFilter !== 'all') chips.push({ key: 'cf', label: `Compliance: ${compLabel(compFilter as ComplianceKind)}`, clear: () => setCompFilter('all') });
   if (dueWindow !== 'all') chips.push({ key: 'w', label: `Window: ${dueWindow === 'expired' ? 'Expired' : dueWindow + 'd'}`, clear: () => setDueWindow('all') });
@@ -315,8 +364,8 @@ export default function MaintenanceCompliance() {
 
         {/* Filters */}
         <div className="space-y-2">
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-7 gap-2">
-            <div className="relative col-span-2 md:col-span-3 lg:col-span-2">
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2">
+            <div className="relative col-span-2 md:col-span-2 lg:col-span-2">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
                 placeholder="Search unit, VIN, driver, company, notes…"
@@ -337,6 +386,14 @@ export default function MaintenanceCompliance() {
               <SelectContent>
                 <SelectItem value="all">All drivers</SelectItem>
                 {drivers.map((d) => (<SelectItem key={d} value={d}>{d}</SelectItem>))}
+              </SelectContent>
+            </Select>
+            <Select value={recordCategory} onValueChange={setRecordCategory}>
+              <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Category" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Records</SelectItem>
+                <SelectItem value="maintenance">Maintenance Only</SelectItem>
+                <SelectItem value="compliance">Compliance Only</SelectItem>
               </SelectContent>
             </Select>
             <Select value={pmFilter} onValueChange={setPmFilter}>
@@ -371,6 +428,17 @@ export default function MaintenanceCompliance() {
                 <SelectItem value="expired">Expired only</SelectItem>
               </SelectContent>
             </Select>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExport}
+              disabled={exporting || sorted.length === 0}
+              className="h-8 shrink-0 gap-1.5 text-xs"
+              title={sorted.length === 0 ? 'No records available to export' : 'Export to Excel'}
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              {exporting ? 'Exporting…' : 'Export'}
+            </Button>
           </div>
           {/* Mobile filter overflow: scrollable row */}
           <div className="flex md:hidden gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
@@ -386,6 +454,14 @@ export default function MaintenanceCompliance() {
               <SelectContent>
                 <SelectItem value="all">All drivers</SelectItem>
                 {drivers.map((d) => (<SelectItem key={d} value={d}>{d}</SelectItem>))}
+              </SelectContent>
+            </Select>
+            <Select value={recordCategory} onValueChange={setRecordCategory}>
+              <SelectTrigger className="h-8 text-xs w-[130px] shrink-0"><SelectValue placeholder="Category" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Records</SelectItem>
+                <SelectItem value="maintenance">Maintenance Only</SelectItem>
+                <SelectItem value="compliance">Compliance Only</SelectItem>
               </SelectContent>
             </Select>
             <Select value={pmFilter} onValueChange={setPmFilter}>
@@ -420,6 +496,17 @@ export default function MaintenanceCompliance() {
                 <SelectItem value="expired">Expired only</SelectItem>
               </SelectContent>
             </Select>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExport}
+              disabled={exporting || sorted.length === 0}
+              className="h-8 shrink-0 gap-1.5 text-xs"
+              title={sorted.length === 0 ? 'No records available to export' : 'Export to Excel'}
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              {exporting ? 'Exporting…' : 'Export'}
+            </Button>
           </div>
 
           {(chips.length > 0 || sort?.key !== 'daysRemaining' || sort?.dir !== 'asc') && (
