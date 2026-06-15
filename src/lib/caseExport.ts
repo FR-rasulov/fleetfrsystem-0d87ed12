@@ -1,4 +1,5 @@
-import * as XLSX from "xlsx";
+import type { ReportConfig } from "./exportReport";
+import { buildReportWorkbook, downloadWorkbook } from "./exportReport";
 import { format } from "date-fns";
 
 interface ExportCaseRow {
@@ -54,36 +55,42 @@ function buildFilename(filters: FilterState): string {
   return `${parts.join("_")}.xlsx`;
 }
 
-/**
- * Auto-size column widths based on the data in the sheet.
- * Returns an array of { wch } objects for `!cols`.
- */
-function autoColWidths(data: (string | number)[][]): XLSX.ColInfo[] {
-  return data[0].map((_, colIdx) => {
-    let maxLen = String(data[0][colIdx] || "").length;
-    for (let r = 1; r < data.length; r++) {
-      const cellLen = String(data[r][colIdx] ?? "").length;
-      if (cellLen > maxLen) maxLen = cellLen;
-    }
-    // Cap width to avoid super wide columns, min 10
-    const width = Math.min(Math.max(maxLen + 3, 10), 50);
-    return { wch: width };
-  });
-}
+// ── Status color definitions for Cases ──
+// Cases don't have PM/compliance, but the status column can still be color-coded.
+// We provide per-status colors via the caller.
 
 /**
- * Export the currently filtered cases to a formatted .xlsx file.
+ * Export the currently filtered cases to a professionally formatted .xlsx report.
  * Triggers a browser file download.
  */
-export function exportCasesToExcel(
+export async function exportCasesToExcel(
   filteredCases: ExportCaseRow[],
   filters: FilterState,
-): void {
+  statusCounts: { name: string; count: number }[],
+  totalPaid: number,
+  totalSaved: number,
+): Promise<void> {
   if (filteredCases.length === 0) {
     return;
   }
 
-  // ── 1. Build header row ──
+  // Build filter list for the report header
+  const reportFilters: { label: string; value: string }[] = [];
+  if (filters.companyName) reportFilters.push({ label: "Company Filter", value: filters.companyName });
+  if (filters.statusName) reportFilters.push({ label: "Status Filter", value: filters.statusName });
+  if (filters.search) reportFilters.push({ label: "Search", value: filters.search });
+
+  // Build summary metrics
+  const summary: { label: string; value: string | number }[] = [
+    { label: "Total Records", value: filteredCases.length },
+  ];
+  for (const sc of statusCounts) {
+    summary.push({ label: sc.name, value: sc.count });
+  }
+  summary.push({ label: "Total Paid", value: totalPaid });
+  summary.push({ label: "Total Saved", value: totalSaved });
+
+  // Headers
   const headers = [
     "Case #",
     "Vehicle Unit #",
@@ -102,8 +109,8 @@ export function exportCasesToExcel(
     "Date Created",
   ];
 
-  // ── 2. Build data rows ──
-  const rows: (string | number)[][] = [headers];
+  // Build data rows
+  const rows: (string | number | null | undefined)[][] = [];
 
   for (const c of filteredCases) {
     rows.push([
@@ -125,39 +132,59 @@ export function exportCasesToExcel(
     ]);
   }
 
-  // ── 3. Create workbook and worksheet ──
-  const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(rows);
+  const filename = buildFilename(filters);
 
-  // ── 4. Auto-size columns ──
-  ws["!cols"] = autoColWidths(rows);
+  const config: ReportConfig = {
+    title: "Cases Report",
+    sheetName: "Cases",
+    filename,
+    filters: reportFilters,
+    summary,
+    headers,
+    rows,
+    statusColumnIndexes: [11], // Status column is index 11 (0-based)
+    currencyColumnIndexes: [12, 13], // Paid Amount, Saved Amount
+  };
 
-  // ── 5. Apply number formatting to currency columns ──
-  // Paid Amount is column 12 (0-indexed), Saved Amount is column 13
-  const currencyCols = [12, 13]; // Paid Amount, Saved Amount
-  for (let r = 1; r < rows.length; r++) {
-    for (const colIdx of currencyCols) {
-      const cellRef = XLSX.utils.encode_cell({ r, c: colIdx });
-      const cell = ws[cellRef];
-      if (cell && typeof cell.v === "number") {
-        cell.z = '$#,##0.00';
-        cell.t = 'n'; // ensure type is numeric
-      }
-    }
+  try {
+    const wb = await buildReportWorkbook(config);
+    await downloadWorkbook(wb, filename);
+  } catch (err) {
+    console.warn("Styled Excel export failed, falling back to basic export:", err);
+    // Fallback to basic XLSX export
+    await fallbackExport(rows, headers, filename);
   }
+}
 
-  // ── 6. Pin the header row (freeze panes) ──
+/**
+ * Basic XLSX fallback if the styled export fails.
+ */
+async function fallbackExport(
+  rows: (string | number | null | undefined)[][],
+  headers: string[],
+  filename: string,
+): Promise<void> {
+  const XLSX = await import("xlsx");
+  const allRows: (string | number | null | undefined)[][] = [headers, ...rows];
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.aoa_to_sheet(allRows);
+
+  ws["!cols"] = headers.map((h, idx) => {
+    let maxLen = h.length;
+    for (const row of rows) {
+      const len = String(row[idx] ?? "").length;
+      if (len > maxLen) maxLen = len;
+    }
+    return { wch: Math.min(Math.max(maxLen + 3, 10), 50) };
+  });
+
   ws["!freeze"] = { x: 0, y: 1 };
-
-  // ── 7. Assemble workbook ──
   XLSX.utils.book_append_sheet(wb, ws, "Cases");
 
-  // ── 8. Generate filename and trigger download (xlsx preferred, csv fallback) ──
-  const filename = buildFilename(filters);
   try {
     XLSX.writeFile(wb, filename, { bookType: "xlsx", type: "binary" });
-  } catch (err) {
-    console.warn("XLSX write failed, falling back to CSV:", err);
+  } catch (err2) {
+    console.warn("XLSX fallback failed, using CSV:", err2);
     const csvFilename = filename.replace(/\.xlsx$/, ".csv");
     XLSX.writeFile(wb, csvFilename, { bookType: "csv", type: "binary" });
   }

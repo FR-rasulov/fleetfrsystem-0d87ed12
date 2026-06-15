@@ -220,26 +220,27 @@ export default function MaintenanceCompliance() {
     bucketLabel: bucket || undefined,
   }), [tab, companyId, companyMap, driver, pmFilter, compFilter, recordCategory, bucket]);
 
-  const handleExport = useCallback(() => {
+  const handleExport = useCallback(async () => {
     if (sorted.length === 0) {
       toast.error('No records available to export.');
       return;
     }
     setExporting(true);
-    setTimeout(() => {
-      try {
-        const exportRows = buildFleetExportRows(sorted);
-        exportFleetToExcel(exportRows, fleetExportFilters);
-        toast.success(
-          `Exported ${exportRows.length} record${exportRows.length === 1 ? '' : 's'} to Excel`,
-        );
-      } catch (err) {
-        console.error('Fleet export failed:', err);
-        toast.error('Failed to export records. Please try again.');
-      } finally {
-        setExporting(false);
-      }
-    }, 100);
+
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    try {
+      const exportRows = buildFleetExportRows(sorted);
+      await exportFleetToExcel(exportRows, fleetExportFilters);
+      toast.success(
+        `Exported ${exportRows.length} record${exportRows.length === 1 ? '' : 's'} to Excel`,
+      );
+    } catch (err) {
+      console.error('Fleet export failed:', err);
+      toast.error('Failed to export records. Please try again.');
+    } finally {
+      setExporting(false);
+    }
   }, [sorted, fleetExportFilters]);
 
   // Sync key filters into URL (shareable + dashboard deep-links)

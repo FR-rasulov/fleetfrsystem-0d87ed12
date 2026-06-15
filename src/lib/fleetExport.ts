@@ -1,4 +1,5 @@
-import * as XLSX from "xlsx";
+import type { ReportConfig } from "./exportReport";
+import { buildReportWorkbook, downloadWorkbook } from "./exportReport";
 import { format } from "date-fns";
 
 // ── Types ──
@@ -35,18 +36,6 @@ export interface FleetFilterState {
 
 function sanitize(s: string): string {
   return s.replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 30);
-}
-
-function autoColWidths(data: (string | number)[][]): XLSX.ColInfo[] {
-  return data[0].map((_, colIdx) => {
-    let maxLen = String(data[0][colIdx] || "").length;
-    for (let r = 1; r < data.length; r++) {
-      const cellLen = String(data[r][colIdx] ?? "").length;
-      if (cellLen > maxLen) maxLen = cellLen;
-    }
-    const width = Math.min(Math.max(maxLen + 3, 12), 55);
-    return { wch: width };
-  });
 }
 
 export function categoryLabelFn(key: string): string {
@@ -86,6 +75,24 @@ function buildFleetFilename(filters: FleetFilterState): string {
   return `${parts.join("_")}.xlsx`;
 }
 
+// ── Status label maps ──
+
+const PM_LABEL_MAP: Record<string, string> = {
+  valid: 'Valid',
+  warning: 'Due Soon',
+  critical: 'Critical',
+  overdue: 'Overdue',
+  disabled: 'Disabled',
+};
+
+const COMP_LABEL_MAP: Record<string, string> = {
+  valid: 'Valid',
+  warning: 'Due Soon',
+  critical: 'Critical',
+  expired: 'Expired',
+  missing: 'Missing',
+};
+
 // ── Main Export Function ──
 
 const HEADERS = [
@@ -106,17 +113,75 @@ const HEADERS = [
 ];
 
 /**
- * Export the currently filtered fleet rows to a formatted .xlsx file.
+ * Export the currently filtered fleet rows to a professionally formatted .xlsx report.
  * Triggers a browser download.
  */
-export function exportFleetToExcel(
+export async function exportFleetToExcel(
   rows: FleetExportRow[],
   filters: FleetFilterState,
-): void {
+): Promise<void> {
   if (rows.length === 0) return;
 
-  // 1. Build data
-  const data: (string | number)[][] = [HEADERS];
+  // ── Build filter list for report header ──
+  const reportFilters: { label: string; value: string }[] = [];
+  if (filters.companyName) reportFilters.push({ label: "Company Filter", value: filters.companyName });
+  if (filters.driver && filters.driver !== 'all') reportFilters.push({ label: "Driver Filter", value: filters.driver });
+  if (filters.categoryFilter && filters.categoryFilter !== 'all') {
+    reportFilters.push({ label: "Record Type", value: categoryLabelFn(filters.categoryFilter) });
+  }
+  reportFilters.push({ label: "Vehicle Type", value: filters.tab === 'Trailer' ? 'Trailers' : 'Trucks' });
+  if (filters.pmFilter !== 'all') reportFilters.push({ label: "PM Filter", value: PM_LABEL_MAP[filters.pmFilter] || filters.pmFilter });
+  if (filters.compFilter !== 'all') reportFilters.push({ label: "Compliance Filter", value: COMP_LABEL_MAP[filters.compFilter] || filters.compFilter });
+  if (filters.bucketLabel) reportFilters.push({ label: "Status Filter", value: filters.bucketLabel });
+
+  // ── Build summary metrics ──
+  let criticalPM = 0, dueSoonPM = 0, validPM = 0, disabledPM = 0, overduePM = 0;
+  let criticalComp = 0, dueSoonComp = 0, validComp = 0, expiredComp = 0, missingComp = 0;
+
+  for (const r of rows) {
+    // PM counts
+    switch (r.pmStatus) {
+      case 'Critical': criticalPM++; break;
+      case 'Due Soon': dueSoonPM++; break;
+      case 'Valid': validPM++; break;
+      case 'Disabled': disabledPM++; break;
+      case 'Overdue': overduePM++; break;
+    }
+    // Compliance counts
+    switch (r.complianceStatus) {
+      case 'Critical': criticalComp++; break;
+      case 'Due Soon': dueSoonComp++; break;
+      case 'Valid': validComp++; break;
+      case 'Expired': expiredComp++; break;
+      case 'Missing': missingComp++; break;
+    }
+  }
+
+  const summary: { label: string; value: string | number }[] = [
+    { label: "Total Records", value: rows.length },
+  ];
+
+  if (criticalPM + overduePM > 0) {
+    summary.push({ label: "Critical PM", value: criticalPM + overduePM });
+  }
+  if (dueSoonPM > 0) {
+    summary.push({ label: "Due Soon PM", value: dueSoonPM });
+  }
+  if (missingComp > 0) {
+    summary.push({ label: "Missing Compliance", value: missingComp });
+  }
+  if (expiredComp > 0) {
+    summary.push({ label: "Expired Compliance", value: expiredComp });
+  }
+  if (dueSoonComp > 0) {
+    summary.push({ label: "Due Soon Compliance", value: dueSoonComp });
+  }
+  if (validComp > 0) {
+    summary.push({ label: "Valid Compliance", value: validComp });
+  }
+
+  // ── Build data rows ──
+  const data: (string | number | null | undefined)[][] = [];
 
   for (const r of rows) {
     data.push([
@@ -137,25 +202,59 @@ export function exportFleetToExcel(
     ]);
   }
 
-  // 2. Create workbook
+  const filename = buildFleetFilename(filters);
+
+  const config: ReportConfig = {
+    title: "Fleet Maintenance & Compliance Report",
+    sheetName: "Fleet Maintenance & Compliance",
+    filename,
+    filters: reportFilters,
+    summary,
+    headers: HEADERS,
+    rows: data,
+    // PM Status is column 6, Compliance Status is column 9 (0-based)
+    statusColumnIndexes: [6, 9],
+    currencyColumnIndexes: [],
+  };
+
+  try {
+    const wb = await buildReportWorkbook(config);
+    await downloadWorkbook(wb, filename);
+  } catch (err) {
+    console.warn("Styled Excel export failed, falling back to basic export:", err);
+    await fallbackExport(data, HEADERS, filename);
+  }
+}
+
+/**
+ * Basic XLSX fallback if the styled export fails.
+ */
+async function fallbackExport(
+  rows: (string | number | null | undefined)[][],
+  headers: string[],
+  filename: string,
+): Promise<void> {
+  const XLSX = await import("xlsx");
+  const allRows: (string | number | null | undefined)[][] = [headers, ...rows];
   const wb = XLSX.utils.book_new();
-  const ws = XLSX.utils.aoa_to_sheet(data);
+  const ws = XLSX.utils.aoa_to_sheet(allRows);
 
-  // 3. Auto-size columns
-  ws["!cols"] = autoColWidths(data);
+  ws["!cols"] = headers.map((h, idx) => {
+    let maxLen = h.length;
+    for (const row of rows) {
+      const len = String(row[idx] ?? "").length;
+      if (len > maxLen) maxLen = len;
+    }
+    return { wch: Math.min(Math.max(maxLen + 3, 12), 55) };
+  });
 
-  // 4. Freeze header row
   ws["!freeze"] = { x: 0, y: 1 };
-
-  // 5. Add to workbook
   XLSX.utils.book_append_sheet(wb, ws, "Fleet Maintenance & Compliance");
 
-  // 6. Download (xlsx preferred, csv fallback)
-  const filename = buildFleetFilename(filters);
   try {
     XLSX.writeFile(wb, filename, { bookType: "xlsx", type: "binary" });
-  } catch (err) {
-    console.warn("XLSX write failed, falling back to CSV:", err);
+  } catch (err2) {
+    console.warn("XLSX fallback failed, using CSV:", err2);
     const csvFilename = filename.replace(/\.xlsx$/, ".csv");
     XLSX.writeFile(wb, csvFilename, { bookType: "csv", type: "binary" });
   }

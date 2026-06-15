@@ -105,7 +105,18 @@ export default function Cases() {
     };
   }, [companyFilter, statusFilter, search, state.companies, state.statuses]);
 
-  const handleExport = useCallback(() => {
+  // Compute totals for the export summary
+  const { totalPaid, totalSaved } = useMemo(() => {
+    let tp = 0, ts = 0;
+    for (const c of filtered) {
+      tp += paymentsByCase.get(c.id) || 0;
+      const s = savingsByCase.get(c.id);
+      if (s) ts += s.total;
+    }
+    return { totalPaid: tp, totalSaved: ts };
+  }, [filtered, paymentsByCase, savingsByCase]);
+
+  const handleExport = useCallback(async () => {
     if (filtered.length === 0) {
       toast.error('No cases available to export.');
       return;
@@ -114,28 +125,37 @@ export default function Cases() {
     setExporting(true);
 
     // Use a small timeout to allow the UI to show the loading state
-    setTimeout(() => {
-      try {
-        const exportRows = buildExportRows(
-          filtered,
-          state.companies,
-          state.vehicles,
-          state.statuses,
-          paymentsByCase,
-          savingsByCase,
-        );
-        exportCasesToExcel(exportRows, activeFilters);
-        toast.success(
-          `Exported ${exportRows.length} case${exportRows.length === 1 ? '' : 's'} to Excel`,
-        );
-      } catch (err) {
-        console.error('Export failed:', err);
-        toast.error('Failed to export cases. Please try again.');
-      } finally {
-        setExporting(false);
-      }
-    }, 100);
-  }, [filtered, state.companies, state.vehicles, state.statuses, paymentsByCase, savingsByCase, activeFilters]);
+    await new Promise(resolve => setTimeout(resolve, 100));
+
+    try {
+      const exportRows = buildExportRows(
+        filtered,
+        state.companies,
+        state.vehicles,
+        state.statuses,
+        paymentsByCase,
+        savingsByCase,
+      );
+
+      // Build status counts for the export
+      const exportStatusCounts = state.statuses
+        .map(s => ({
+          name: s.name,
+          count: filtered.filter(c => c.statusId === s.id).length,
+        }))
+        .filter(sc => sc.count > 0);
+
+      await exportCasesToExcel(exportRows, activeFilters, exportStatusCounts, totalPaid, totalSaved);
+      toast.success(
+        `Exported ${exportRows.length} case${exportRows.length === 1 ? '' : 's'} to Excel`,
+      );
+    } catch (err) {
+      console.error('Export failed:', err);
+      toast.error('Failed to export cases. Please try again.');
+    } finally {
+      setExporting(false);
+    }
+  }, [filtered, state.companies, state.vehicles, state.statuses, paymentsByCase, savingsByCase, activeFilters, totalPaid, totalSaved]);
 
   return (
     <div className="max-w-6xl mx-auto animate-fade-in">
