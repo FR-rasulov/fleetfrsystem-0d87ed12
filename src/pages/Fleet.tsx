@@ -112,6 +112,7 @@ export default function Fleet() {
       </div>
 
       {/* Summary cards */}
+      <h2 className="sr-only">Fleet summary</h2>
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
         <SummaryCard label="Trucks" value={totals.trucks} icon={<TruckIcon className="h-4 w-4" />} tone="primary" />
         <SummaryCard label="Trailers" value={totals.trailers} icon={<Container className="h-4 w-4" />} tone="primary" />
@@ -133,6 +134,7 @@ export default function Fleet() {
           <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
+              aria-label="Search fleet vehicles"
               placeholder="Search unit, VIN, model, driver, company, notes, ownership, status, payment…"
               value={searchInput}
               onChange={e => setSearchInput(e.target.value)}
@@ -157,6 +159,7 @@ export default function Fleet() {
       </div>
 
       {/* Table */}
+      <h2 className="sr-only">Vehicle list</h2>
       <div className="surface-1 rounded-lg border border-border overflow-hidden">
         {filtered.length === 0 ? (
           <div className="p-12 text-center">
@@ -220,6 +223,7 @@ export default function Fleet() {
                             onClick={() => setEditVehicle(v)}
                             className="text-muted-foreground hover:text-foreground p-1 opacity-0 group-hover:opacity-100 transition-opacity"
                             title="Edit"
+                            aria-label={`Edit ${v.type} ${v.unitNumber}`}
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -227,6 +231,7 @@ export default function Fleet() {
                             onClick={async () => { if (await confirm({ title: `Delete ${v.type} ${v.unitNumber}?`, description: 'This action cannot be undone.', confirmText: 'Delete', destructive: true })) deleteVehicle(v.id); }}
                             className="text-muted-foreground hover:text-destructive p-1 opacity-0 group-hover:opacity-100 transition-opacity"
                             title="Delete"
+                            aria-label={`Delete ${v.type} ${v.unitNumber}`}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
