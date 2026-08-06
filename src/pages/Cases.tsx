@@ -2,6 +2,7 @@ import { useMemo, useState, useCallback } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, FolderOpen, FileDown } from 'lucide-react';
+import { JsonLd, collectionPage } from '@/components/seo/JsonLd';
 import { StatusBadge } from '@/components/StatusBadge';
 import { VinDisplay } from '@/components/VinDisplay';
 import { formatModelYear } from '@/lib/vehicleFormat';
@@ -213,10 +214,13 @@ export default function Cases() {
         </div>
       )}
 
+      <JsonLd data={collectionPage('Fleet repair cases', 'Service and repair cases tracked across the fleet in FleetWise Ops.', '/cases')} />
+
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            aria-label="Search cases"
             placeholder="Search cases..."
             value={search}
             onChange={e => setSearch(e.target.value)}

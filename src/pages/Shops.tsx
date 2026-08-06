@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { format } from "date-fns";
+import { JsonLd, shopsLocalBusiness } from "@/components/seo/JsonLd";
 
 import {
   Plus,
@@ -205,12 +206,15 @@ export default function Shops() {
         <SummaryCard icon={Wrench} label="Total Services" value={totalServices} />
       </div>
 
+      <JsonLd data={shopsLocalBusiness(shops)} />
+
       {/* FILTERS */}
 
       <div className="flex flex-col sm:flex-row gap-2 mb-4">
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            aria-label="Search repair shops"
             placeholder="Search shops, contacts, services, notes…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -359,6 +363,7 @@ export default function Shops() {
                               : "text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100"
                           }`}
                           title={shop.isPinned ? "Unpin shop" : "Pin shop"}
+                          aria-label={`${shop.isPinned ? "Unpin" : "Pin"} ${shop.name}`}
                         >
                           {shop.isPinned ? <Pin className="h-3.5 w-3.5 fill-primary/70" /> : <PinOff className="h-3.5 w-3.5" />}
                         </button>
@@ -366,6 +371,7 @@ export default function Shops() {
                           onClick={(e) => { e.stopPropagation(); setEditingShop(shop); setModalOpen(true); }}
                           className="text-muted-foreground hover:text-foreground p-1 opacity-0 group-hover:opacity-100 transition-opacity"
                           title="Edit"
+                          aria-label={`Edit ${shop.name}`}
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
@@ -373,6 +379,7 @@ export default function Shops() {
                           onClick={(e) => { e.stopPropagation(); setDeleteTarget(shop); }}
                           className="text-muted-foreground hover:text-destructive p-1 opacity-0 group-hover:opacity-100 transition-opacity"
                           title="Delete"
+                          aria-label={`Delete ${shop.name}`}
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>

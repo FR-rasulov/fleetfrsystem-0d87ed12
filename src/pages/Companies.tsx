@@ -213,6 +213,8 @@ function VehicleRow({
             onClick={() => setExpanded((e) => !e)}
             className="text-muted-foreground hover:text-foreground p-0.5 rounded hover:bg-accent"
             title={expanded ? "Collapse" : "Show maintenance"}
+            aria-label={expanded ? "Collapse vehicle details" : "Show vehicle maintenance details"}
+            aria-expanded={expanded}
           >
             {expanded ? (
               <ChevronDown className="h-3.5 w-3.5" />
@@ -430,6 +432,7 @@ function VehicleRow({
             onClick={onEdit}
             className="text-muted-foreground hover:text-foreground p-1 opacity-0 group-hover:opacity-100 transition-opacity"
             title="Edit"
+            aria-label="Edit vehicle"
           >
             <Pencil className="h-3.5 w-3.5" />
           </button>
@@ -437,6 +440,7 @@ function VehicleRow({
             onClick={onDelete}
             className="text-muted-foreground hover:text-destructive p-1 opacity-0 group-hover:opacity-100 transition-opacity"
             title="Delete"
+            aria-label="Delete vehicle"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -885,6 +889,7 @@ export default function Companies() {
                 <div className="relative flex-1">
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                   <Input
+                    aria-label="Search trucks"
                     placeholder="Search trucks — Unit, Driver, VIN, Notes, files…"
                     value={vehicleSearchInput}
                     onChange={(e) => setVehicleSearchInput(e.target.value)}
@@ -948,6 +953,7 @@ export default function Companies() {
                 <div className="relative flex-1">
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                   <Input
+                    aria-label="Search trailers"
                     placeholder="Search trailers — Unit, VIN, Notes, files…"
                     value={vehicleSearchInput}
                     onChange={(e) => setVehicleSearchInput(e.target.value)}
@@ -1018,6 +1024,7 @@ export default function Companies() {
               <div className="relative">
                 <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
                 <Input
+                  aria-label="Search files"
                   placeholder="Search files — name, description, unit, driver…"
                   value={filesSearchInput}
                   onChange={(e) => setFilesSearchInput(e.target.value)}
@@ -1146,6 +1153,7 @@ export default function Companies() {
         <div className="relative mb-4">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            aria-label="Search companies"
             placeholder="Search companies..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -1193,6 +1201,7 @@ export default function Companies() {
                       variant="ghost"
                       size="sm"
                       onClick={() => setEditCompany(company)}
+                      aria-label={`Edit ${company.name}`}
                     >
                       <Pencil className="h-3.5 w-3.5" />
                     </Button>
@@ -1200,6 +1209,7 @@ export default function Companies() {
                       variant="ghost"
                       size="sm"
                       onClick={() => deleteCompany(company.id)}
+                      aria-label={`Delete ${company.name}`}
                     >
                       <Trash2 className="h-3.5 w-3.5 text-muted-foreground" />
                     </Button>

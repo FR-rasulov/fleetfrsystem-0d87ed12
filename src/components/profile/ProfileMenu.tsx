@@ -21,7 +21,7 @@ export function ProfileMenu() {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent/50 transition-colors outline-none">
+        <DropdownMenuTrigger aria-label={`Account menu for ${name}`} className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent/50 transition-colors outline-none">
           <Avatar className="h-7 w-7">
             {profile.avatar_url && <AvatarImage src={profile.avatar_url} />}
             <AvatarFallback className="text-xs">{initials}</AvatarFallback>
