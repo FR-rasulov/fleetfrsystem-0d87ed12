@@ -39,6 +39,7 @@ import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { OwnerAuthProvider, useOwnerAuth } from "@/hooks/useOwnerAuth";
 import { NotificationProvider } from "@/hooks/useNotificationContext";
 import { AuthGate } from "@/components/auth/AuthGate";
+import { RouteMeta } from "@/components/seo/RouteMeta";
 
 const queryClient = new QueryClient();
 
@@ -96,6 +97,7 @@ function AppContent() {
           <OfflineOverlay />
 
           <BrowserRouter>
+            <RouteMeta />
             <Routes>
               {/* Owner Portal (isolated, separate from worker) */}
               <Route path="/owner" element={<OwnerAuthProvider><Outlet /></OwnerAuthProvider>}>
