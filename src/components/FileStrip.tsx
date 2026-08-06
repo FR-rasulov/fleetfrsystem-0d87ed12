@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { FileText, Play, Plus, FileType2 } from 'lucide-react';
-import { openInNewTab, triggerDownload, isLegacyUrl, getFileType } from '@/lib/fileUtils';
+import { openInNewTab, triggerDownload, isLegacyUrl, getFileType, attachmentAlt } from '@/lib/fileUtils';
 import { uploadFile } from '@/lib/storage';
 import type { VehicleAttachment } from '@/types';
 

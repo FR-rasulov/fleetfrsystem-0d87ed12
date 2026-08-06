@@ -11,7 +11,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Paperclip, Flame, AlertTriangle, Clock, Plus, Trash2, X, Pencil } from 'lucide-react';
 import type { Vehicle, WeeklyInspection, InspectionAttachment, InspectionStatus } from '@/types';
-import { detectFileType } from '@/lib/fileUtils';
+import { detectFileType, attachmentAlt } from '@/lib/fileUtils';
 import { toast } from 'sonner';
 
 const MS_DAY = 86400000;

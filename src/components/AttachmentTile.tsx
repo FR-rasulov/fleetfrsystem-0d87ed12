@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { Download, Pencil, Trash2, Check, X, RefreshCw, FileText, ExternalLink, AlertTriangle } from 'lucide-react';
-import { openInNewTab, isLegacyUrl, triggerDownload } from '@/lib/fileUtils';
+import { openInNewTab, isLegacyUrl, triggerDownload, attachmentAlt } from '@/lib/fileUtils';
 import { uploadFile, type StorageScope } from '@/lib/storage';
 
 export interface AttachmentLike {

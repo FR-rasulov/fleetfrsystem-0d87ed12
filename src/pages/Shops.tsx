@@ -46,7 +46,7 @@ import {
 
 import { ShopModal } from "@/components/shops/ShopModal";
 import { LightboxGallery, type LightboxItem } from "@/components/LightboxGallery";
-import { openInNewTab, getFileType, isLegacyUrl, triggerDownload } from "@/lib/fileUtils";
+import { openInNewTab, getFileType, isLegacyUrl, triggerDownload, attachmentAlt } from "@/lib/fileUtils";
 import { toast } from "@/hooks/use-toast";
 
 /** Resolve attachment kind regardless of whether `type` is short ('image') or a mime ('image/png'). */
