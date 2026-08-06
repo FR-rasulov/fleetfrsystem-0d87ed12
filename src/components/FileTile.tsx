@@ -81,7 +81,7 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
         {kind === 'image' && !legacy ? (
           <img
             src={file.url}
-            alt={file.name}
+            alt={attachmentAlt(file.name)}
             loading="lazy"
             className="w-full h-full object-cover"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}

@@ -94,7 +94,7 @@ export function AttachmentsBrowser({ attachments, onOpenMedia, onRemove, panelId
                         {a.kind === 'image' ? (
                           <img
                             src={a.url}
-                            alt={a.name}
+                            alt={attachmentAlt(a.name)}
                             loading="lazy"
                             decoding="async"
                             className={cn('w-full h-full object-cover', uploading && 'opacity-60')}

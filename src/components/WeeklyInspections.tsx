@@ -405,7 +405,7 @@ function InspectionEditor({
                 {atts.map(a => (
                   <div key={a.id} className="relative group rounded border border-border overflow-hidden bg-card">
                     {a.type === 'image' ? (
-                      <a href={a.url} target="_blank" rel="noopener"><img src={a.url} alt={a.name} className="w-full h-20 object-cover" /></a>
+                      <a href={a.url} target="_blank" rel="noopener"><img src={a.url} alt={attachmentAlt(a.name)} className="w-full h-20 object-cover" /></a>
                     ) : a.type === 'video' ? (
                       <video src={a.url} className="w-full h-20 object-cover" />
                     ) : (

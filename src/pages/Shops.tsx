@@ -608,7 +608,7 @@ export default function Shops() {
                               {attachmentKind(m) === 'video' ? (
                                 <video src={m.url} className="h-full w-full object-cover" muted />
                               ) : (
-                                <img src={m.url} alt={m.name} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                                <img src={m.url} alt={attachmentAlt(m.name)} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
                               )}
                             </button>
                           ))}

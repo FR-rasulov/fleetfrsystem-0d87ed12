@@ -68,7 +68,7 @@ export function AttachmentTile({ attachment, onOpenLightbox, onRename, onDelete,
     <div className="group relative rounded-md border border-border bg-card overflow-hidden flex flex-col">
       <div onClick={handleClick} className={`cursor-pointer ${previewH} flex items-center justify-center bg-muted/40 overflow-hidden relative`}>
         {attachment.type === 'image' && !legacy ? (
-          <img src={attachment.url} alt={attachment.name} className="w-full h-full object-cover" />
+          <img src={attachment.url} alt={attachmentAlt(attachment.name)} className="w-full h-full object-cover" />
         ) : attachment.type === 'video' && !legacy ? (
           <video src={attachment.url} className="w-full h-full object-cover" />
         ) : (
