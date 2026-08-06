@@ -21,7 +21,7 @@ import {
   DollarSign,
   ExternalLink,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { ownerCall } from "@/lib/ownerApi";
 import { RelativeTime } from "@/components/common/RelativeTime";
 import { OwnerLayout } from "@/components/owner/OwnerLayout";
 import { useOwnerAuth } from "@/hooks/useOwnerAuth";

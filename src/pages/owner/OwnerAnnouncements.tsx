@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Megaphone, Send, Users, Loader2, CheckCircle2, X, Search, AlertCircle, Clock } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { ownerCall } from "@/lib/ownerApi";
 import { OwnerLayout } from "@/components/owner/OwnerLayout";
 import { useOwnerAuth } from "@/hooks/useOwnerAuth";
 import { RelativeTime } from "@/components/common/RelativeTime";
