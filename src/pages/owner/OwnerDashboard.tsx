@@ -105,7 +105,7 @@ export default function OwnerDashboard() {
     setError(null);
 
     // Graceful query wrapper — partial failures are ok
-    const safeQuery = async <T,>(q: Promise<{ data: T | null; error: any }>, label: string): Promise<{ data: T | null; error: any }> => {
+    const safeQuery = async (q: PromiseLike<{ data: any; error: any }>, label: string): Promise<{ data: any[] | null; error: any }> => {
       try {
         const result = await q;
         if (result.error) console.warn(`[Dashboard] ${label}:`, result.error);
