@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { FileText, Play, Plus, FileType2 } from 'lucide-react';
-import { openInNewTab, triggerDownload, isLegacyUrl, getFileType } from '@/lib/fileUtils';
+import { openInNewTab, triggerDownload, isLegacyUrl, getFileType, attachmentAlt } from '@/lib/fileUtils';
 import { uploadFile } from '@/lib/storage';
 import type { VehicleAttachment } from '@/types';
 
@@ -66,7 +66,7 @@ export function FileStrip({ files, ownerId, scope, onChange, onOpenLightbox }: F
           title={first.name}
         >
           {firstKind === 'image' ? (
-            <img src={first.url} alt={first.name} loading="lazy" className="w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+            <img src={first.url} alt={attachmentAlt(first.name)} loading="lazy" className="w-full h-full object-cover" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
           ) : firstKind === 'video' ? (
             <div className="relative w-full h-full bg-black">
               <video src={first.url} className="w-full h-full object-cover opacity-70" preload="metadata" />

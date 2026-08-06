@@ -150,7 +150,7 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
               <button type="button" onClick={() => logoRef.current?.click()}
                 className="h-20 w-20 rounded-lg border border-border bg-muted/40 flex items-center justify-center overflow-hidden relative group hover:border-primary/40 transition-colors">
                 {logoUrl ? (
-                  <img src={logoUrl} alt="Logo" className="h-full w-full object-cover" />
+                  <img src={logoUrl} alt={`${name || "Company"} logo`} className="h-full w-full object-cover" />
                 ) : (
                   <span className="text-xl font-semibold text-muted-foreground">{initials || <Building2 className="h-6 w-6" />}</span>
                 )}

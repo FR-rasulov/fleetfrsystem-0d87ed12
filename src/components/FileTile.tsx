@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { FileText, Play, Download, Pencil, RefreshCw, Trash2, ExternalLink, Check, X, FileType2 } from 'lucide-react';
-import { openInNewTab, triggerDownload, isLegacyUrl, getFileType } from '@/lib/fileUtils';
+import { openInNewTab, triggerDownload, isLegacyUrl, getFileType, attachmentAlt } from '@/lib/fileUtils';
 import { uploadFile } from '@/lib/storage';
 import { UploaderAttribution } from '@/components/common/UploaderAttribution';
 import type { VehicleAttachment } from '@/types';
@@ -81,7 +81,7 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
         {kind === 'image' && !legacy ? (
           <img
             src={file.url}
-            alt={file.name}
+            alt={attachmentAlt(file.name)}
             loading="lazy"
             className="w-full h-full object-cover"
             onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}

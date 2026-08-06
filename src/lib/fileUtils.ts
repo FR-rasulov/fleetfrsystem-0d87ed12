@@ -99,3 +99,18 @@ export async function triggerDownload(url: string, filename: string) {
     a.remove();
   }
 }
+
+/**
+ * Build descriptive alt text for an attachment image.
+ * Strips the file extension and normalizes separators so screen readers
+ * and search engines get a readable description instead of a raw filename.
+ */
+export function attachmentAlt(name?: string | null, context?: string): string {
+  const base = (name || '')
+    .replace(/\.[a-z0-9]{1,5}$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const label = base || 'Attachment';
+  return context ? `${label} — ${context}` : `${label} attachment preview`;
+}

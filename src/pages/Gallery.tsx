@@ -33,6 +33,7 @@ import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
 import { format } from "date-fns";
 import { useDebounce } from "@/hooks/useDebounce";
+import { attachmentAlt } from "@/lib/fileUtils";
 
 type EntityType = "case" | "company" | "vehicle" | "shop";
 type FilterTab =
@@ -584,7 +585,7 @@ export default function Gallery() {
                         {a.file_type === "image" ? (
                           <img
                             src={a.url}
-                            alt={a.name}
+                            alt={attachmentAlt(a.name)}
                             loading="lazy"
                             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
                           />

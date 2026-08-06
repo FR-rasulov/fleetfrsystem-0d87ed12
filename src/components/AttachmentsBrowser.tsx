@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { FileType2, FileText as FileTextIcon, Loader2, Trash2, Play } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { getFileType, openInNewTab, triggerDownload } from '@/lib/fileUtils';
+import { getFileType, openInNewTab, triggerDownload, attachmentAlt } from '@/lib/fileUtils';
 import { cn } from '@/lib/utils';
 
 export interface BrowserAttachment {
@@ -94,7 +94,7 @@ export function AttachmentsBrowser({ attachments, onOpenMedia, onRemove, panelId
                         {a.kind === 'image' ? (
                           <img
                             src={a.url}
-                            alt={a.name}
+                            alt={attachmentAlt(a.name)}
                             loading="lazy"
                             decoding="async"
                             className={cn('w-full h-full object-cover', uploading && 'opacity-60')}
