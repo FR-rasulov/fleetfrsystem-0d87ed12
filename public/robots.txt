@@ -12,3 +12,6 @@ Allow: /
 
 User-agent: *
 Allow: /
+Disallow: /owner
+
+Sitemap: https://fleetfrsystem.lovable.app/sitemap.xml
