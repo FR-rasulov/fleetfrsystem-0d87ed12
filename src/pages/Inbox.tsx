@@ -9,7 +9,7 @@ import {
   CheckCheck,
   MessageSquare,
   ChevronRight,
-  Inbox,
+  Inbox as InboxIcon,
   Loader2,
   RefreshCw,
   Eye,
@@ -149,7 +149,7 @@ export default function Inbox() {
       ) : activeItems.length === 0 ? (
         <div className="flex flex-col items-center justify-center py-16 text-center">
           <div className="h-12 w-12 rounded-full bg-accent flex items-center justify-center mb-3">
-            <Inbox className="h-6 w-6 text-muted-foreground/50" />
+            <InboxIcon className="h-6 w-6 text-muted-foreground/50" />
           </div>
           <p className="text-sm font-medium text-muted-foreground">Your inbox is empty</p>
           <p className="text-xs text-muted-foreground/60 mt-1">
