@@ -86,7 +86,7 @@ export function OwnerAuthProvider({ children }: { children: ReactNode }) {
     const storedToken = localStorage.getItem(OWNER_TOKEN_KEY);
     if (storedToken) {
       try {
-        await supabase.rpc("owner_logout", { p_token: storedToken });
+        await ownerCall("logout");
       } catch {
         // ignore
       }
