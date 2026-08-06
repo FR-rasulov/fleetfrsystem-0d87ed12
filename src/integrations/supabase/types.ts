@@ -762,6 +762,7 @@ export type Database = {
           hourly_rate: number | null
           id: string
           internal_notes: string | null
+          is_pinned: boolean
           logo_url: string | null
           name: string
           phone: string | null
@@ -782,6 +783,7 @@ export type Database = {
           hourly_rate?: number | null
           id?: string
           internal_notes?: string | null
+          is_pinned?: boolean
           logo_url?: string | null
           name: string
           phone?: string | null
@@ -802,6 +804,7 @@ export type Database = {
           hourly_rate?: number | null
           id?: string
           internal_notes?: string | null
+          is_pinned?: boolean
           logo_url?: string | null
           name?: string
           phone?: string | null
