@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Megaphone, Send, Users, Loader2, CheckCircle2, X, Search, AlertCircle, Clock } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { ownerCall } from "@/lib/ownerApi";
 import { OwnerLayout } from "@/components/owner/OwnerLayout";
 import { useOwnerAuth } from "@/hooks/useOwnerAuth";
 import { RelativeTime } from "@/components/common/RelativeTime";
@@ -43,18 +43,11 @@ export default function OwnerAnnouncements() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [profilesRes, announcementsRes] = await Promise.all([
-        supabase.from("profiles").select("id, email, display_name").order("display_name", { ascending: true }),
-        supabase.from("owner_announcements").select("*").order("created_at", { ascending: false }).limit(50),
-      ]);
-
-      if (profilesRes.error) throw profilesRes.error;
-      if (announcementsRes.error) throw announcementsRes.error;
-
-      setProfiles(profilesRes.data || []);
-      setAnnouncements(announcementsRes.data || []);
-    } catch (err: any) {
-      console.error("Failed to load data:", err);
+      const res = await ownerCall<{ profiles: any[]; announcements: any[] }>("announcements");
+      setProfiles(res.profiles || []);
+      setAnnouncements(res.announcements || []);
+    } catch (err) {
+      console.error("Failed to load announcements");
     } finally {
       setLoading(false);
     }
@@ -72,16 +65,13 @@ export default function OwnerAnnouncements() {
 
     setSending(true);
     try {
-      const { data, error } = await supabase.rpc("owner_create_announcement", {
-        p_token: token,
-        p_title: title.trim(),
-        p_message: message.trim(),
-        p_send_to_all: sendToAll,
-        p_recipient_ids: sendToAll ? [] : selectedIds,
-        p_excluded_ids: sendToAll ? excludedIds : [],
+      await ownerCall("create_announcement", {
+        title: title.trim(),
+        message: message.trim(),
+        send_to_all: sendToAll,
+        recipient_ids: sendToAll ? [] : selectedIds,
+        excluded_ids: sendToAll ? excludedIds : [],
       });
-
-      if (error) throw error;
 
       toast.success(`Announcement sent${sendToAll ? " to all users" : ` to ${selectedIds.length} user(s)`}`);
       setTitle("");
@@ -89,8 +79,8 @@ export default function OwnerAnnouncements() {
       setSelectedIds([]);
       setExcludedIds([]);
       await loadData();
-    } catch (err: any) {
-      toast.error(err.message || "Failed to send announcement");
+    } catch {
+      toast.error("Failed to send announcement");
     } finally {
       setSending(false);
     }

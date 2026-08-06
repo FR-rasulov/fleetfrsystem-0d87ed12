@@ -230,7 +230,7 @@ export default function MaintenanceCompliance() {
     await new Promise(resolve => setTimeout(resolve, 100));
 
     try {
-      const exportRows = buildFleetExportRows(sorted);
+      const exportRows = buildFleetExportRows(sorted as Parameters<typeof buildFleetExportRows>[0]);
       await exportFleetToExcel(exportRows, fleetExportFilters);
       toast.success(
         `Exported ${exportRows.length} record${exportRows.length === 1 ? '' : 's'} to Excel`,

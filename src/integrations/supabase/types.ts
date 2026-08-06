@@ -762,6 +762,7 @@ export type Database = {
           hourly_rate: number | null
           id: string
           internal_notes: string | null
+          is_pinned: boolean
           logo_url: string | null
           name: string
           phone: string | null
@@ -782,6 +783,7 @@ export type Database = {
           hourly_rate?: number | null
           id?: string
           internal_notes?: string | null
+          is_pinned?: boolean
           logo_url?: string | null
           name: string
           phone?: string | null
@@ -802,6 +804,7 @@ export type Database = {
           hourly_rate?: number | null
           id?: string
           internal_notes?: string | null
+          is_pinned?: boolean
           logo_url?: string | null
           name?: string
           phone?: string | null
@@ -869,6 +872,27 @@ export type Database = {
           last_seen_at?: string
           online_status?: string
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_roles: {
+        Row: {
+          created_at: string
+          id: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          role: Database["public"]["Enums"]["app_role"]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          role?: Database["public"]["Enums"]["app_role"]
           user_id?: string
         }
         Relationships: []
@@ -1133,7 +1157,7 @@ export type Database = {
       owner_verify_session: { Args: { p_token: string }; Returns: string }
     }
     Enums: {
-      [_ in never]: never
+      app_role: "admin" | "worker"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1260,6 +1284,8 @@ export type CompositeTypes<
 
 export const Constants = {
   public: {
-    Enums: {},
+    Enums: {
+      app_role: ["admin", "worker"],
+    },
   },
 } as const

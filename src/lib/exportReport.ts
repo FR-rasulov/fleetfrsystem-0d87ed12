@@ -240,7 +240,8 @@ export async function buildReportWorkbook(config: ReportConfig): Promise<ExcelJS
     for (let r = summaryRowStart; r < rowCursor; r++) {
       for (let c = 1; c <= config.headers.length; c++) {
         const cell = ws.getCell(r, c);
-        if (!cell.fill || cell.fill.type === "none" || !cell.fill.fgColor?.argb) {
+        const existingFill = cell.fill as { type?: string; fgColor?: { argb?: string } } | undefined;
+        if (!existingFill || existingFill.type !== "pattern" || !existingFill.fgColor?.argb) {
           cell.fill = {
             type: "pattern",
             pattern: "solid",

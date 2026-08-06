@@ -14,7 +14,7 @@ import {
   EyeOff,
   ArrowUpDown,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { ownerCall } from "@/lib/ownerApi";
 import { RelativeTime } from "@/components/common/RelativeTime";
 import { OwnerLayout } from "@/components/owner/OwnerLayout";
 import { useOwnerAuth } from "@/hooks/useOwnerAuth";
@@ -32,6 +32,7 @@ interface ProfileWithActivity {
   activityCount: number;
   lastActivity: string | null;
   lastActivityType: string | null;
+  role: string | null;
 }
 
 type SortField = "name" | "email" | "created_at" | "lastSeen" | "activityCount";
@@ -60,22 +61,19 @@ export default function OwnerUsers() {
     setLoading(true);
     setError(null);
     try {
-      const [profilesRes, lastSeenRes, activityCounts] = await Promise.all([
-        supabase.from("profiles").select("id, email, display_name, avatar_url, created_at").order("created_at", { ascending: false }),
-        supabase.from("user_last_seen").select("*"),
-        supabase.from("activity_events").select("actor_id, created_at, action", { count: "exact", head: false }).limit(2000),
-      ]);
-
-      if (profilesRes.error) throw new Error(profilesRes.error.message);
-      if (lastSeenRes.error) throw new Error(lastSeenRes.error.message);
-      if (activityCounts.error) throw new Error(activityCounts.error.message);
+      const res = await ownerCall<{
+        profiles: any[]; lastSeen: any[]; activity: any[]; roles: { user_id: string; role: string }[];
+      }>("overview");
 
       const lastSeenMap = new Map<string, any>();
-      (lastSeenRes.data || []).forEach((u: any) => lastSeenMap.set(u.user_id, u));
+      (res.lastSeen || []).forEach((u: any) => lastSeenMap.set(u.user_id, u));
+
+      const roleMap = new Map<string, string>();
+      (res.roles || []).forEach((r) => roleMap.set(r.user_id, r.role));
 
       // Count activity per user from activity_events
       const activityMap = new Map<string, { count: number; last: string; lastType: string }>();
-      (activityCounts.data || []).forEach((a: any) => {
+      (res.activity || []).forEach((a: any) => {
         if (!a.actor_id) return;
         const existing = activityMap.get(a.actor_id) || { count: 0, last: a.created_at, lastType: a.action };
         existing.count++;
@@ -86,7 +84,7 @@ export default function OwnerUsers() {
         activityMap.set(a.actor_id, existing);
       });
 
-      const mapped: ProfileWithActivity[] = (profilesRes.data || []).map((p: any) => {
+      const mapped: ProfileWithActivity[] = (res.profiles || []).map((p: any) => {
         const ls = lastSeenMap.get(p.id);
         const act = activityMap.get(p.id);
         return {
@@ -100,40 +98,41 @@ export default function OwnerUsers() {
           activityCount: act?.count || 0,
           lastActivity: act?.last || null,
           lastActivityType: act?.lastType || null,
+          role: roleMap.get(p.id) ?? null,
         };
       });
 
       setProfiles(mapped);
-    } catch (err: any) {
-      setError(err.message || "Failed to load users");
+    } catch (err) {
+      setError("Failed to load users");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const setUserRole = async (userId: string, role: "admin" | "worker" | "none") => {
+    try {
+      await ownerCall("set_user_role", { user_id: userId, role });
+      setProfiles((prev) =>
+        prev.map((p) => (p.id === userId ? { ...p, role: role === "none" ? null : role } : p))
+      );
+      setSelectedUser((prev) =>
+        prev && prev.id === userId ? { ...prev, role: role === "none" ? null : role } : prev
+      );
+    } catch {
+      setError("Failed to update access level");
     }
   };
 
   const loadUserDetail = async (userId: string) => {
     setDetailLoading(true);
     try {
-      const [activityRes, announcementsRes] = await Promise.all([
-        supabase
-          .from("activity_events")
-          .select("*")
-          .eq("actor_id", userId)
-          .order("created_at", { ascending: false })
-          .limit(20),
-        supabase
-          .from("owner_announcement_recipients")
-          .select("id, is_read, read_at, created_at, owner_announcements!inner(title, message, created_at)")
-          .eq("recipient_user_id", userId)
-          .order("created_at", { ascending: false })
-          .limit(10),
-      ]);
-
-      if (activityRes.error) throw activityRes.error;
-      if (announcementsRes.error) throw announcementsRes.error;
+      const res = await ownerCall<{ activity: any[]; announcements: any[] }>("user_detail", {
+        user_id: userId,
+      });
 
       setUserActivity(
-        (activityRes.data || []).map((e: any) => ({
+        (res.activity || []).slice(0, 20).map((e: any) => ({
           id: e.id,
           activity_type: e.action,
           created_at: e.created_at,
@@ -141,9 +140,9 @@ export default function OwnerUsers() {
           entity_id: e.entity_id,
         }))
       );
-      setUserAnnouncements(announcementsRes.data || []);
-    } catch (err: any) {
-      console.error("Failed to load user detail:", err);
+      setUserAnnouncements((res.announcements || []).slice(0, 10));
+    } catch (err) {
+      console.error("Failed to load user detail");
     } finally {
       setDetailLoading(false);
     }
@@ -436,6 +435,36 @@ export default function OwnerUsers() {
                         )}
                       </p>
                     </div>
+                  </div>
+
+                  {/* Access level */}
+                  <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] p-3 mb-5">
+                    <div className="flex items-center gap-1.5 mb-2">
+                      <Users className="h-3 w-3 text-violet-400" />
+                      <span className="text-[9px] uppercase tracking-wider text-white/30">Access Level</span>
+                    </div>
+                    <div className="flex gap-1.5">
+                      {(["none", "worker", "admin"] as const).map((r) => {
+                        const current = (selectedUser.role ?? "none") === r;
+                        return (
+                          <button
+                            key={r}
+                            onClick={() => setUserRole(selectedUser.id, r)}
+                            className={cn(
+                              "flex-1 rounded-md border px-2 py-1.5 text-[11px] font-medium capitalize transition-colors",
+                              current
+                                ? "border-violet-500/40 bg-violet-500/15 text-violet-200"
+                                : "border-white/[0.06] bg-white/[0.02] text-white/40 hover:text-white/70 hover:bg-white/[0.05]"
+                            )}
+                          >
+                            {r === "none" ? "No access" : r}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-2 text-[10px] leading-relaxed text-white/30">
+                      Only users with an access level can view or change fleet data.
+                    </p>
                   </div>
 
                   {/* Recent Activity */}
