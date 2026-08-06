@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect } from "react";
 import { format } from "date-fns";
+import { JsonLd, shopsLocalBusiness } from "@/components/seo/JsonLd";
 
 import {
   Plus,
@@ -204,6 +205,8 @@ export default function Shops() {
         <SummaryCard icon={DollarSign} label="Avg Hourly Rate" value={`$${stateFilteredRate.avg}`} description={stateFilteredRate.state === 'all' ? 'Across all shops' : `Based on ${stateFilteredRate.count} shop${stateFilteredRate.count === 1 ? '' : 's'} in ${stateFilteredRate.state}`} />
         <SummaryCard icon={Wrench} label="Total Services" value={totalServices} />
       </div>
+
+      <JsonLd data={shopsLocalBusiness(shops)} />
 
       {/* FILTERS */}
 

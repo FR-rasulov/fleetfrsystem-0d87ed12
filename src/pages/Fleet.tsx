@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useFleet } from '@/store/FleetContext';
+import { JsonLd, collectionPage } from '@/components/seo/JsonLd';
 import { Plus, Search, Truck as TruckIcon, Container, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -110,6 +111,8 @@ export default function Fleet() {
           Add Vehicle
         </Button>
       </div>
+
+      <JsonLd data={collectionPage('Fleet trucks and trailers', 'All trucks and trailers across every company managed in FleetWise Ops.', '/fleet')} />
 
       {/* Summary cards */}
       <h2 className="sr-only">Fleet summary</h2>

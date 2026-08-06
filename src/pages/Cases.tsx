@@ -2,6 +2,7 @@ import { useMemo, useState, useCallback } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, FolderOpen, FileDown } from 'lucide-react';
+import { JsonLd, collectionPage } from '@/components/seo/JsonLd';
 import { StatusBadge } from '@/components/StatusBadge';
 import { VinDisplay } from '@/components/VinDisplay';
 import { formatModelYear } from '@/lib/vehicleFormat';
