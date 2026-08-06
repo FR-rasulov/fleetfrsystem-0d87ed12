@@ -64,22 +64,9 @@ export function OwnerAuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (username: string, password: string): Promise<{ error?: string }> => {
     try {
-      const { data, error } = await supabase.rpc("owner_login", {
-        p_username: username,
-        p_password: password,
-      });
-
-      if (error) {
-        if (error.message?.includes("invalid_credentials")) {
-          return { error: "Invalid username or password" };
-        }
-        return { error: error.message || "Login failed" };
-      }
-
-      const result = (data as OwnerLoginResult[])?.[0];
-      if (!result?.token) {
-        return { error: "No token returned" };
-      }
+      const res = await ownerCall<{ session: OwnerLoginResult }>("login", { username, password });
+      const result = res?.session;
+      if (!result?.token) return { error: "Invalid username or password" };
 
       localStorage.setItem(OWNER_TOKEN_KEY, result.token);
       localStorage.setItem(OWNER_ID_KEY, result.owner_id);
@@ -89,7 +76,9 @@ export function OwnerAuthProvider({ children }: { children: ReactNode }) {
       setUsername(username);
       return {};
     } catch (err: any) {
-      return { error: err?.message || "Login failed" };
+      const msg = String(err?.message || "");
+      if (msg.includes("invalid_credentials")) return { error: "Invalid username or password" };
+      return { error: "Login failed" };
     }
   }, []);
 
