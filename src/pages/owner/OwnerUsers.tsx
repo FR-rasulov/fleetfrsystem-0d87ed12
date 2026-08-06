@@ -437,6 +437,36 @@ export default function OwnerUsers() {
                     </div>
                   </div>
 
+                  {/* Access level */}
+                  <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] p-3 mb-5">
+                    <div className="flex items-center gap-1.5 mb-2">
+                      <Users className="h-3 w-3 text-violet-400" />
+                      <span className="text-[9px] uppercase tracking-wider text-white/30">Access Level</span>
+                    </div>
+                    <div className="flex gap-1.5">
+                      {(["none", "worker", "admin"] as const).map((r) => {
+                        const current = (selectedUser.role ?? "none") === r;
+                        return (
+                          <button
+                            key={r}
+                            onClick={() => setUserRole(selectedUser.id, r)}
+                            className={cn(
+                              "flex-1 rounded-md border px-2 py-1.5 text-[11px] font-medium capitalize transition-colors",
+                              current
+                                ? "border-violet-500/40 bg-violet-500/15 text-violet-200"
+                                : "border-white/[0.06] bg-white/[0.02] text-white/40 hover:text-white/70 hover:bg-white/[0.05]"
+                            )}
+                          >
+                            {r === "none" ? "No access" : r}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <p className="mt-2 text-[10px] leading-relaxed text-white/30">
+                      Only users with an access level can view or change fleet data.
+                    </p>
+                  </div>
+
                   {/* Recent Activity */}
                   <div className="mb-4">
                     <h3 className="text-[10px] uppercase tracking-wider text-white/30 font-medium mb-2 flex items-center gap-1.5">
