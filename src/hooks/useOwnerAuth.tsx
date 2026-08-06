@@ -1,8 +1,7 @@
 import { createContext, useContext, useEffect, useState, ReactNode, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
+import { ownerCall, OWNER_TOKEN_KEY } from "@/lib/ownerApi";
 
-const OWNER_TOKEN_KEY = "fleetops_owner_token";
 const OWNER_ID_KEY = "fleetops_owner_id";
 const OWNER_USERNAME_KEY = "fleetops_owner_username";
 
