@@ -1,1 +1,4 @@
 project_id = "bjzhylzyfkszwpdmapnf"
+
+[functions.owner-portal]
+verify_jwt = false
