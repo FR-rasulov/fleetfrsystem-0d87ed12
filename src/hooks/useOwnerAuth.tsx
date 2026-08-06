@@ -35,18 +35,15 @@ export function OwnerAuthProvider({ children }: { children: ReactNode }) {
     if (!storedToken) return false;
 
     try {
-      const { data, error } = await supabase.rpc("owner_verify_session", { p_token: storedToken });
-      if (error || !data) {
-        localStorage.removeItem(OWNER_TOKEN_KEY);
-        localStorage.removeItem(OWNER_ID_KEY);
-        localStorage.removeItem(OWNER_USERNAME_KEY);
-        setToken(null);
-        setOwnerId(null);
-        setUsername(null);
-        return false;
-      }
+      await ownerCall("verify");
       return true;
     } catch {
+      localStorage.removeItem(OWNER_TOKEN_KEY);
+      localStorage.removeItem(OWNER_ID_KEY);
+      localStorage.removeItem(OWNER_USERNAME_KEY);
+      setToken(null);
+      setOwnerId(null);
+      setUsername(null);
       return false;
     }
   }, []);
