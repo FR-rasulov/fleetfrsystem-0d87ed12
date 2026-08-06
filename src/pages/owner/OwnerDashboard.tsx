@@ -103,37 +103,15 @@ export default function OwnerDashboard() {
   const loadData = async () => {
     setLoading(true);
     setError(null);
-
-    // Graceful query wrapper — partial failures are ok
-    const safeQuery = async (q: PromiseLike<{ data: any; error: any }>, label: string): Promise<{ data: any[] | null; error: any }> => {
-      try {
-        const result = await q;
-        if (result.error) console.warn(`[Dashboard] ${label}:`, result.error);
-        return result;
-      } catch (e) {
-        console.warn(`[Dashboard] ${label} threw:`, e);
-        return { data: null, error: e };
-      }
-    };
-
     try {
-      const [
-        profilesRes, lastSeenRes, activityRes,
-        casesRes, vehiclesRes, companiesRes, shopsRes, paymentsRes
-      ] = await Promise.all([
-        safeQuery(supabase.from("profiles").select("id, email, display_name, created_at").order("created_at", { ascending: false }), "profiles"),
-        safeQuery(supabase.from("user_last_seen").select("*"), "user_last_seen"),
-        safeQuery(supabase.from("activity_events").select("*").order("created_at", { ascending: false }).limit(100), "activity_events"),
-        safeQuery(supabase.from("cases").select("id, category, open_date, done_date"), "cases"),
-        safeQuery(supabase.from("vehicles").select("id"), "vehicles"),
-        safeQuery(supabase.from("companies").select("id"), "companies"),
-        safeQuery(supabase.from("shops").select("id, status"), "shops"),
-        safeQuery(supabase.from("payments").select("amount, paid_amount, savings_amount, created_at"), "payments"),
-      ]);
+      const res = await ownerCall<{
+        profiles: any[]; lastSeen: any[]; activity: any[]; cases: any[];
+        vehicles: any[]; companies: any[]; shops: any[]; payments: any[];
+      }>("overview");
 
-      const profilesData = profilesRes.data || [];
-      const lastSeenData = lastSeenRes.data || [];
-      const activityData = (activityRes.data || []).map((e: any) => ({
+      const profilesData = (res.profiles || []) as ProfileSummary[];
+      const lastSeenData = res.lastSeen || [];
+      const activityData = (res.activity || []).slice(0, 100).map((e: any) => ({
         id: e.id,
         user_id: e.actor_id,
         user_name: e.actor_snapshot?.displayName || null,
@@ -144,11 +122,12 @@ export default function OwnerDashboard() {
         metadata: e.metadata || {},
         created_at: e.created_at,
       }));
-      const casesData = casesRes.data || [];
-      const vehiclesData = vehiclesRes.data || [];
-      const companiesData = companiesRes.data || [];
-      const shopsData = shopsRes.data || [];
-      const paymentsData = paymentsRes.data || [];
+      const casesData = res.cases || [];
+      const vehiclesData = res.vehicles || [];
+      const companiesData = res.companies || [];
+      const shopsData = res.shops || [];
+      const paymentsData = res.payments || [];
+
 
       // If core user data failed, show error
       if (profilesRes.error && profilesData.length === 0) {
