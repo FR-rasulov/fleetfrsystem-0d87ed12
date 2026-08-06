@@ -114,26 +114,12 @@ export default function OwnerUsers() {
   const loadUserDetail = async (userId: string) => {
     setDetailLoading(true);
     try {
-      const [activityRes, announcementsRes] = await Promise.all([
-        supabase
-          .from("activity_events")
-          .select("*")
-          .eq("actor_id", userId)
-          .order("created_at", { ascending: false })
-          .limit(20),
-        supabase
-          .from("owner_announcement_recipients")
-          .select("id, is_read, read_at, created_at, owner_announcements!inner(title, message, created_at)")
-          .eq("recipient_user_id", userId)
-          .order("created_at", { ascending: false })
-          .limit(10),
-      ]);
-
-      if (activityRes.error) throw activityRes.error;
-      if (announcementsRes.error) throw announcementsRes.error;
+      const res = await ownerCall<{ activity: any[]; announcements: any[] }>("user_detail", {
+        user_id: userId,
+      });
 
       setUserActivity(
-        (activityRes.data || []).map((e: any) => ({
+        (res.activity || []).slice(0, 20).map((e: any) => ({
           id: e.id,
           activity_type: e.action,
           created_at: e.created_at,
@@ -141,9 +127,9 @@ export default function OwnerUsers() {
           entity_id: e.entity_id,
         }))
       );
-      setUserAnnouncements(announcementsRes.data || []);
-    } catch (err: any) {
-      console.error("Failed to load user detail:", err);
+      setUserAnnouncements((res.announcements || []).slice(0, 10));
+    } catch (err) {
+      console.error("Failed to load user detail");
     } finally {
       setDetailLoading(false);
     }

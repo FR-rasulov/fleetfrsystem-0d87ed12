@@ -129,10 +129,6 @@ export default function OwnerDashboard() {
       const paymentsData = res.payments || [];
 
 
-      // If core user data failed, show error
-      if (profilesRes.error && profilesData.length === 0) {
-        throw new Error("Failed to load user data — check database connection");
-      }
 
       setProfiles(profilesData);
       const map = new Map<string, UserLastSeen>();
