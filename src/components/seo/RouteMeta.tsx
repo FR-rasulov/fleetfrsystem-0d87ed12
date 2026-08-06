@@ -1,5 +1,5 @@
-import { Helmet } from "react-helmet-async";
 import { useLocation } from "react-router-dom";
+import { useHeadTags } from "@/lib/head";
 
 const SITE = "https://fleetfrsystem.lovable.app";
 const BRAND = "FleetWise Ops";
@@ -107,21 +107,15 @@ export function RouteMeta() {
   const { pathname } = useLocation();
   const meta = resolve(pathname);
   const url = `${SITE}${pathname === "/" ? "/" : pathname}`;
-  const noindex = pathname.startsWith("/owner");
 
-  return (
-    <Helmet>
-      <title>{meta.title}</title>
-      <meta name="description" content={meta.description} />
-      <link rel="canonical" href={url} />
-      {noindex && <meta name="robots" content="noindex, nofollow" />}
-      <meta property="og:title" content={meta.title} />
-      <meta property="og:description" content={meta.description} />
-      <meta property="og:url" content={url} />
-      <meta name="twitter:title" content={meta.title} />
-      <meta name="twitter:description" content={meta.description} />
-    </Helmet>
-  );
+  useHeadTags({
+    title: meta.title,
+    description: meta.description,
+    canonical: url,
+    noindex: pathname.startsWith("/owner"),
+  });
+
+  return null;
 }
 
 export default RouteMeta;

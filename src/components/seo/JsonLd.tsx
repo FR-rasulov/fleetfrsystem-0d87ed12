@@ -1,12 +1,9 @@
-import { Helmet } from "react-helmet-async";
+import { useJsonLd } from "@/lib/head";
 
 /** Renders a JSON-LD script block into <head>. */
-export function JsonLd({ data }: { data: Record<string, unknown> }) {
-  return (
-    <Helmet>
-      <script type="application/ld+json">{JSON.stringify(data)}</script>
-    </Helmet>
-  );
+export function JsonLd({ id = "page", data }: { id?: string; data: Record<string, unknown> }) {
+  useJsonLd(id, data);
+  return null;
 }
 
 export function collectionPage(name: string, description: string, url: string) {
