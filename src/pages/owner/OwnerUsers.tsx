@@ -32,6 +32,7 @@ interface ProfileWithActivity {
   activityCount: number;
   lastActivity: string | null;
   lastActivityType: string | null;
+  role: string | null;
 }
 
 type SortField = "name" | "email" | "created_at" | "lastSeen" | "activityCount";
@@ -60,22 +61,19 @@ export default function OwnerUsers() {
     setLoading(true);
     setError(null);
     try {
-      const [profilesRes, lastSeenRes, activityCounts] = await Promise.all([
-        supabase.from("profiles").select("id, email, display_name, avatar_url, created_at").order("created_at", { ascending: false }),
-        supabase.from("user_last_seen").select("*"),
-        supabase.from("activity_events").select("actor_id, created_at, action", { count: "exact", head: false }).limit(2000),
-      ]);
-
-      if (profilesRes.error) throw new Error(profilesRes.error.message);
-      if (lastSeenRes.error) throw new Error(lastSeenRes.error.message);
-      if (activityCounts.error) throw new Error(activityCounts.error.message);
+      const res = await ownerCall<{
+        profiles: any[]; lastSeen: any[]; activity: any[]; roles: { user_id: string; role: string }[];
+      }>("overview");
 
       const lastSeenMap = new Map<string, any>();
-      (lastSeenRes.data || []).forEach((u: any) => lastSeenMap.set(u.user_id, u));
+      (res.lastSeen || []).forEach((u: any) => lastSeenMap.set(u.user_id, u));
+
+      const roleMap = new Map<string, string>();
+      (res.roles || []).forEach((r) => roleMap.set(r.user_id, r.role));
 
       // Count activity per user from activity_events
       const activityMap = new Map<string, { count: number; last: string; lastType: string }>();
-      (activityCounts.data || []).forEach((a: any) => {
+      (res.activity || []).forEach((a: any) => {
         if (!a.actor_id) return;
         const existing = activityMap.get(a.actor_id) || { count: 0, last: a.created_at, lastType: a.action };
         existing.count++;
@@ -86,7 +84,7 @@ export default function OwnerUsers() {
         activityMap.set(a.actor_id, existing);
       });
 
-      const mapped: ProfileWithActivity[] = (profilesRes.data || []).map((p: any) => {
+      const mapped: ProfileWithActivity[] = (res.profiles || []).map((p: any) => {
         const ls = lastSeenMap.get(p.id);
         const act = activityMap.get(p.id);
         return {
@@ -100,14 +98,29 @@ export default function OwnerUsers() {
           activityCount: act?.count || 0,
           lastActivity: act?.last || null,
           lastActivityType: act?.lastType || null,
+          role: roleMap.get(p.id) ?? null,
         };
       });
 
       setProfiles(mapped);
-    } catch (err: any) {
-      setError(err.message || "Failed to load users");
+    } catch (err) {
+      setError("Failed to load users");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const setUserRole = async (userId: string, role: "admin" | "worker" | "none") => {
+    try {
+      await ownerCall("set_user_role", { user_id: userId, role });
+      setProfiles((prev) =>
+        prev.map((p) => (p.id === userId ? { ...p, role: role === "none" ? null : role } : p))
+      );
+      setSelectedUser((prev) =>
+        prev && prev.id === userId ? { ...prev, role: role === "none" ? null : role } : prev
+      );
+    } catch {
+      setError("Failed to update access level");
     }
   };
 
