@@ -30,7 +30,6 @@ ON CONFLICT (id) DO NOTHING;
 REVOKE ALL ON public.company_branding FROM anon, authenticated;
 GRANT ALL ON public.company_branding TO service_role;
 ALTER TABLE public.company_branding ENABLE ROW LEVEL SECURITY;
-ALTER TABLE public.company_branding FORCE ROW LEVEL SECURITY;
 
 -- =========================================================
 -- Branding storage bucket
@@ -39,13 +38,11 @@ ALTER TABLE public.company_branding FORCE ROW LEVEL SECURITY;
 -- used as the browser favicon. Writes happen ONLY through the
 -- owner-portal edge function with the service role — there are no
 -- anon/authenticated write policies, so nobody can tamper with the logo.
-INSERT INTO storage.buckets (id, name, public)
-VALUES ('branding', 'branding', true)
-ON CONFLICT (id) DO NOTHING;
-
--- Idempotent: if the bucket already exists with public=false, flip it so the
--- public logo URL + favicon work for anonymous visitors.
-UPDATE storage.buckets SET public = true WHERE id = 'branding';
+-- The 'branding' bucket is created as a PRIVATE bucket via the storage API
+-- (public buckets are disabled by workspace policy). The owner-portal edge
+-- function writes with the service role and hands out short-lived signed
+-- URLs, so the logo renders pre-auth (login page + favicon) without exposing
+-- any write access.
 
 DROP POLICY IF EXISTS "branding public read" ON storage.objects;
 CREATE POLICY "branding public read"
