@@ -26,8 +26,20 @@ function base64ToBytes(b64: string): Uint8Array {
   return bytes;
 }
 
-function publicBrandingUrl(path: string): string {
-  return `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/branding/${path}`;
+// The branding bucket is private, so the logo is exposed through a
+// long-lived signed URL that is refreshed on every `get_branding` read.
+const LOGO_SIGN_TTL = 60 * 60 * 24 * 7; // 7 days
+
+async function signedBrandingUrl(path: string | null): Promise<string | null> {
+  if (!path) return null;
+  const { data, error } = await admin.storage
+    .from("branding")
+    .createSignedUrl(path, LOGO_SIGN_TTL);
+  if (error) {
+    console.error("branding sign failed", error.message);
+    return null;
+  }
+  return data?.signedUrl ?? null;
 }
 
 const json = (body: unknown, status = 200) =>
