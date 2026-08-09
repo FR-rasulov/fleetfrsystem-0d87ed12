@@ -99,12 +99,12 @@ Deno.serve(async (req) => {
     if (action === "get_branding") {
       const { data } = await admin
         .from("company_branding")
-        .select("name, logo_url")
+        .select("name, logo_storage_path")
         .eq("id", BRANDING_ID)
         .maybeSingle();
       return json({
         name: data?.name ?? DEFAULT_BRAND_NAME,
-        logo_url: data?.logo_url ?? null,
+        logo_url: await signedBrandingUrl(data?.logo_storage_path ?? null),
       });
     }
 
