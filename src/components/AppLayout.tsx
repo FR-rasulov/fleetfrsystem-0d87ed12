@@ -15,7 +15,7 @@ export function AppLayout({ children }: { children: React.ReactNode }) {
         <header className="sticky top-0 z-30 flex items-center justify-between gap-2 border-b border-border/40 bg-background px-3 md:px-6 lg:px-8 h-12 md:h-14">
           <div className="flex items-center gap-2 md:hidden">
             <MobileNav />
-            <BrandLogo className="h-5 w-5 object-contain shrink-0" iconClassName="h-5 w-5 text-primary shrink-0" />
+            <BrandLogo className="h-5 w-5 object-contain shrink-0" iconClassName="h-5 w-5 text-primary shrink-0" interactive />
             <span className="font-semibold text-sm tracking-tight">{branding.name}</span>
           </div>
           <div className="hidden md:block flex-1" />

@@ -30,7 +30,7 @@ export function AppSidebar() {
   return (
     <aside className="hidden md:flex flex-col w-[220px] min-h-screen border-r border-border bg-sidebar">
       <div className="flex items-center gap-2.5 px-5 h-14 border-b border-border">
-        <BrandLogo className="h-5 w-5 object-contain" iconClassName="h-5 w-5 text-primary" />
+        <BrandLogo className="h-5 w-5 object-contain" iconClassName="h-5 w-5 text-primary" interactive />
         <span className="font-semibold text-sm text-foreground tracking-tight">{branding.name}</span>
       </div>
 

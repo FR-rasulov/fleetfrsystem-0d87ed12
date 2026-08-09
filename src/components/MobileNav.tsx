@@ -49,7 +49,7 @@ export function MobileNav() {
           <div className="fixed left-0 top-0 bottom-0 w-[280px] max-w-[85vw] bg-sidebar border-r border-border z-50 animate-fade-in shadow-xl">
             <div className="flex items-center justify-between px-5 h-14 border-b border-border">
               <div className="flex items-center gap-2.5">
-                <BrandLogo className="h-5 w-5 object-contain" iconClassName="h-5 w-5 text-primary" />
+                <BrandLogo className="h-5 w-5 object-contain" iconClassName="h-5 w-5 text-primary" interactive />
                 <span className="font-semibold text-sm text-foreground tracking-tight">{branding.name}</span>
               </div>
               <button

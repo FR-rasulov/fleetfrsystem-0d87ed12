@@ -86,7 +86,7 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
           collapsed && !mobileOpen ? "justify-center px-0" : "px-4 gap-3"
         )}>
           <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
-            <BrandLogo fallbackIcon={Shield} className="h-4 w-4 object-contain" iconClassName="h-4 w-4 text-emerald-400" />
+            <BrandLogo fallbackIcon={Shield} className="h-4 w-4 object-contain" iconClassName="h-4 w-4 text-emerald-400" interactive />
           </div>
           {(!collapsed || mobileOpen) && (
             <span className="text-sm font-semibold text-white/80 tracking-tight truncate">{branding.name}</span>
@@ -141,7 +141,7 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
               <Menu className="h-5 w-5" />
             </button>
             <div className="h-6 w-6 rounded-md bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-              <BrandLogo fallbackIcon={Shield} className="h-3 w-3 object-contain" iconClassName="h-3 w-3 text-emerald-400" />
+              <BrandLogo fallbackIcon={Shield} className="h-3 w-3 object-contain" iconClassName="h-3 w-3 text-emerald-400" interactive />
             </div>
             <span className="text-sm font-semibold text-white/70">{branding.name}</span>
           </div>
