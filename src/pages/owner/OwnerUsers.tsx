@@ -190,11 +190,12 @@ export default function OwnerUsers() {
         case "created_at":
           cmp = new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
           break;
-        case "lastSeen":
+        case "lastSeen": {
           const aTime = a.lastSeen ? new Date(a.lastSeen).getTime() : 0;
           const bTime = b.lastSeen ? new Date(b.lastSeen).getTime() : 0;
           cmp = aTime - bTime;
           break;
+        }
         case "activityCount":
           cmp = a.activityCount - b.activityCount;
           break;

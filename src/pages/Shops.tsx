@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 
 import { useFleet } from "@/store/FleetContext";
+import { Link } from "react-router-dom";
 
 import type { Shop } from "@/types";
 
@@ -659,14 +660,14 @@ export default function Shops() {
                 ) : (
                   <div className="max-h-56 space-y-1 overflow-y-auto">
                     {selectedShopCases.slice(0, 25).map((c) => (
-                      <a
+                      <Link
                         key={c.id}
-                        href={`/cases/${c.id}`}
+                        to={`/cases/${c.id}`}
                         className="flex items-center justify-between rounded-md border border-border/50 bg-background/40 px-3 py-1.5 text-xs transition-colors hover:border-primary/30 hover:bg-primary/[0.05]"
                       >
                         <span className="font-medium text-foreground">#{c.caseNumber}</span>
                         <span className="truncate text-[11px] text-muted-foreground ml-2">{c.driverName || c.category || '—'}</span>
-                      </a>
+                      </Link>
                     ))}
                   </div>
                 )}

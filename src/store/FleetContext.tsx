@@ -722,7 +722,6 @@ interface FleetContextValue {
 const FleetContext = createContext<FleetContextValue | null>(null);
 
 function logErr(label: string, err: any) {
-  // eslint-disable-next-line no-console
   console.error(`[Fleet] ${label}:`, err?.message || err);
 }
 
@@ -1573,7 +1572,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     updateVehicle: async (vehicle) => {
       const existing = stateRef.current.vehicles.find((v) => v.id === vehicle.id);
       const actor = getCurrentActor();
-      let enriched = { ...vehicle };
+      const enriched = { ...vehicle };
       // Collect event data objects — do NOT write to DB or dispatch to state eagerly
       const pendingEvents: Array<{
         id: string;

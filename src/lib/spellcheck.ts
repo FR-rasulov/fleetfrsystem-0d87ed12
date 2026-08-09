@@ -18,7 +18,7 @@ export function getWordAtCaret(el: HTMLInputElement | HTMLTextAreaElement) {
   const value = el.value;
   const caret = el.selectionStart ?? value.length;
   // Walk left & right while characters are letters (incl. Cyrillic) or apostrophe
-  const isLetter = (c: string) => /[\p{L}'\-]/u.test(c);
+  const isLetter = (c: string) => /[\p{L}'-]/u.test(c);
   let start = caret;
   while (start > 0 && isLetter(value[start - 1])) start--;
   let end = caret;

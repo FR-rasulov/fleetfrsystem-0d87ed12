@@ -199,7 +199,7 @@ export default function Cases() {
                 style={{
                   borderColor: active ? status.color : undefined,
                   backgroundColor: active ? `${status.color}14` : undefined,
-                  // @ts-ignore
+                  // @ts-expect-error CSS custom property not in csstype's Properties
                   '--tw-ring-color': active ? `${status.color}66` : undefined,
                 }}
               >

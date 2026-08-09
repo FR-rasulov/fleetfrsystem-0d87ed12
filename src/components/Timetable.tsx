@@ -107,17 +107,8 @@ export function Timetable() {
   const { state, addShift, updateShift, deleteShift } = useFleet();
   const [modal, setModal] = useState<{ agentId: string; day: WeekDay } | null>(null);
 
-  if (state.agents.length === 0) {
-    return <p className="text-sm text-muted-foreground">Add agents in Settings to manage their schedules.</p>;
-  }
-
-  const shiftsFor = (agentId: string, day: WeekDay): Shift[] => {
-    const sched = state.schedules.find(s => s.agentId === agentId);
-    if (!sched) return [];
-    return sched.shifts.filter(s => s.day === day).sort((a, b) => a.start.localeCompare(b.start));
-  };
-
   // Build Tashkent-converted shifts per agent/day
+  // NOTE: hooks must be called unconditionally, before any early return
   const tashkentShifts = useMemo(() => {
     const map = new Map<string, Map<WeekDay, Array<{ start: string; end: string }>>>();
     for (const sched of state.schedules) {
@@ -134,6 +125,16 @@ export function Timetable() {
     }
     return map;
   }, [state.schedules]);
+
+  if (state.agents.length === 0) {
+    return <p className="text-sm text-muted-foreground">Add agents in Settings to manage their schedules.</p>;
+  }
+
+  const shiftsFor = (agentId: string, day: WeekDay): Shift[] => {
+    const sched = state.schedules.find(s => s.agentId === agentId);
+    if (!sched) return [];
+    return sched.shifts.filter(s => s.day === day).sort((a, b) => a.start.localeCompare(b.start));
+  };
 
   return (
     <>
