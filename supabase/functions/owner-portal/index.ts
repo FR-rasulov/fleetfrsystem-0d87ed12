@@ -26,8 +26,20 @@ function base64ToBytes(b64: string): Uint8Array {
   return bytes;
 }
 
-function publicBrandingUrl(path: string): string {
-  return `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/branding/${path}`;
+// The branding bucket is private, so the logo is exposed through a
+// long-lived signed URL that is refreshed on every `get_branding` read.
+const LOGO_SIGN_TTL = 60 * 60 * 24 * 7; // 7 days
+
+async function signedBrandingUrl(path: string | null): Promise<string | null> {
+  if (!path) return null;
+  const { data, error } = await admin.storage
+    .from("branding")
+    .createSignedUrl(path, LOGO_SIGN_TTL);
+  if (error) {
+    console.error("branding sign failed", error.message);
+    return null;
+  }
+  return data?.signedUrl ?? null;
 }
 
 const json = (body: unknown, status = 200) =>
@@ -87,12 +99,12 @@ Deno.serve(async (req) => {
     if (action === "get_branding") {
       const { data } = await admin
         .from("company_branding")
-        .select("name, logo_url")
+        .select("name, logo_storage_path")
         .eq("id", BRANDING_ID)
         .maybeSingle();
       return json({
         name: data?.name ?? DEFAULT_BRAND_NAME,
-        logo_url: data?.logo_url ?? null,
+        logo_url: await signedBrandingUrl(data?.logo_storage_path ?? null),
       });
     }
 
@@ -201,7 +213,6 @@ Deno.serve(async (req) => {
         if (!isStr(name, 100)) return json({ error: "invalid_name" }, 400);
         const dataUrl = body.logo_data_url;
 
-        let newLogoUrl: string | null = null;
         let newLogoPath: string | null = null;
         if (typeof dataUrl === "string" && dataUrl.length > 0) {
           const m = /^data:(image\/(?:png|jpeg|webp|gif|svg\+xml));base64,(.+)$/s.exec(dataUrl);
@@ -219,18 +230,17 @@ Deno.serve(async (req) => {
             console.error("branding logo upload failed", upErr.message);
             return json({ error: "logo_upload_failed" }, 400);
           }
-          newLogoUrl = publicBrandingUrl(path);
           newLogoPath = path;
         }
 
         // Preserve the existing logo unless a new one was uploaded.
         const { data: existing } = await admin
           .from("company_branding")
-          .select("name, logo_url, logo_storage_path")
+          .select("name, logo_storage_path")
           .eq("id", BRANDING_ID)
           .maybeSingle();
         const oldPath: string | null = existing?.logo_storage_path ?? null;
-        const keepLogoUrl: string | null = existing?.logo_url ?? null;
+        const finalPath = newLogoPath ?? oldPath;
 
         // Upsert (rather than update) so branding still works even if the
         // seeded row is ever missing on the target database.
@@ -238,8 +248,8 @@ Deno.serve(async (req) => {
           {
             id: BRANDING_ID,
             name,
-            logo_url: newLogoPath ? newLogoUrl : keepLogoUrl,
-            logo_storage_path: newLogoPath ?? oldPath,
+            logo_url: null,
+            logo_storage_path: finalPath,
             updated_by: ownerId,
             updated_at: new Date().toISOString(),
           },
@@ -257,16 +267,11 @@ Deno.serve(async (req) => {
           await admin.storage.from("branding").remove([oldPath]).catch(() => {});
         }
 
-        const { data: after } = await admin
-          .from("company_branding")
-          .select("name, logo_url")
-          .eq("id", BRANDING_ID)
-          .maybeSingle();
         return json({
           ok: true,
           branding: {
-            name: after?.name ?? name,
-            logo_url: after?.logo_url ?? null,
+            name,
+            logo_url: await signedBrandingUrl(finalPath),
           },
         });
       }
