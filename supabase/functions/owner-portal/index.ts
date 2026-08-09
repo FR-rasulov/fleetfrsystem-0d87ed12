@@ -15,6 +15,21 @@ const admin = createClient(
   { auth: { persistSession: false } },
 );
 
+// Single-row company branding identity.
+const BRANDING_ID = "00000000-0000-0000-0000-000000000001";
+const DEFAULT_BRAND_NAME = "FleetOps";
+
+function base64ToBytes(b64: string): Uint8Array {
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes;
+}
+
+function publicBrandingUrl(path: string): string {
+  return `${Deno.env.get("SUPABASE_URL")}/storage/v1/object/public/branding/${path}`;
+}
+
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
     status,
@@ -66,6 +81,19 @@ Deno.serve(async (req) => {
         return json({ error: "invalid_credentials" }, 401);
       }
       return json({ session: data[0] });
+    }
+
+    // ---- public action: branding is read-only and shared with every user ----
+    if (action === "get_branding") {
+      const { data } = await admin
+        .from("company_branding")
+        .select("name, logo_url")
+        .eq("id", BRANDING_ID)
+        .maybeSingle();
+      return json({
+        name: data?.name ?? DEFAULT_BRAND_NAME,
+        logo_url: data?.logo_url ?? null,
+      });
     }
 
     // ---- everything below requires a valid owner session ----
@@ -166,6 +194,113 @@ Deno.serve(async (req) => {
           return json({ error: "send_failed" }, 400);
         }
         return json({ id: data });
+      }
+
+      case "update_branding": {
+        const name = typeof body.name === "string" ? body.name.trim() : "";
+        if (!isStr(name, 100)) return json({ error: "invalid_name" }, 400);
+        const dataUrl = body.logo_data_url;
+
+        let newLogoUrl: string | null = null;
+        let newLogoPath: string | null = null;
+        if (typeof dataUrl === "string" && dataUrl.length > 0) {
+          const m = /^data:(image\/(?:png|jpeg|webp|gif|svg\+xml));base64,(.+)$/s.exec(dataUrl);
+          if (!m) return json({ error: "invalid_logo" }, 400);
+          const mime = m[1];
+          const b64 = m[2];
+          // Cap payload ~4.5 MB base64 (~3.3 MB binary) — logos are small.
+          if (b64.length > 4_500_000) return json({ error: "logo_too_large" }, 400);
+          const ext = mime === "image/svg+xml" ? "svg" : mime.split("/")[1];
+          const path = `logo-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+          const { error: upErr } = await admin.storage
+            .from("branding")
+            .upload(path, base64ToBytes(b64), { contentType: mime, upsert: false });
+          if (upErr) {
+            console.error("branding logo upload failed", upErr.message);
+            return json({ error: "logo_upload_failed" }, 400);
+          }
+          newLogoUrl = publicBrandingUrl(path);
+          newLogoPath = path;
+        }
+
+        // Preserve the existing logo unless a new one was uploaded.
+        const { data: existing } = await admin
+          .from("company_branding")
+          .select("name, logo_url, logo_storage_path")
+          .eq("id", BRANDING_ID)
+          .maybeSingle();
+        const oldPath: string | null = existing?.logo_storage_path ?? null;
+        const keepLogoUrl: string | null = existing?.logo_url ?? null;
+
+        // Upsert (rather than update) so branding still works even if the
+        // seeded row is ever missing on the target database.
+        const { error } = await admin.from("company_branding").upsert(
+          {
+            id: BRANDING_ID,
+            name,
+            logo_url: newLogoPath ? newLogoUrl : keepLogoUrl,
+            logo_storage_path: newLogoPath ?? oldPath,
+            updated_by: ownerId,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "id" },
+        );
+        if (error) {
+          console.error("update_branding failed", error.message);
+          if (newLogoPath) {
+            await admin.storage.from("branding").remove([newLogoPath]).catch(() => {});
+          }
+          return json({ error: "update_failed" }, 400);
+        }
+
+        if (newLogoPath && oldPath && oldPath !== newLogoPath) {
+          await admin.storage.from("branding").remove([oldPath]).catch(() => {});
+        }
+
+        const { data: after } = await admin
+          .from("company_branding")
+          .select("name, logo_url")
+          .eq("id", BRANDING_ID)
+          .maybeSingle();
+        return json({
+          ok: true,
+          branding: {
+            name: after?.name ?? name,
+            logo_url: after?.logo_url ?? null,
+          },
+        });
+      }
+
+      case "reset_branding": {
+        const { data: existing } = await admin
+          .from("company_branding")
+          .select("logo_storage_path")
+          .eq("id", BRANDING_ID)
+          .maybeSingle();
+        const oldPath: string | null = existing?.logo_storage_path ?? null;
+
+        const { error } = await admin.from("company_branding").upsert(
+          {
+            id: BRANDING_ID,
+            name: DEFAULT_BRAND_NAME,
+            logo_url: null,
+            logo_storage_path: null,
+            updated_by: ownerId,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "id" },
+        );
+        if (error) {
+          console.error("reset_branding failed", error.message);
+          return json({ error: "reset_failed" }, 400);
+        }
+        if (oldPath) {
+          await admin.storage.from("branding").remove([oldPath]).catch(() => {});
+        }
+        return json({
+          ok: true,
+          branding: { name: DEFAULT_BRAND_NAME, logo_url: null },
+        });
       }
 
       case "set_user_role": {

@@ -1,7 +1,10 @@
 import { motion } from "framer-motion";
 import { Truck } from "lucide-react";
+import { useBranding } from "@/store/BrandingContext";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export default function AppLoader() {
+  const { branding } = useBranding();
   return (
     <motion.div
       initial={{ opacity: 1 }}
@@ -67,13 +70,17 @@ export default function AppLoader() {
               backdrop-blur-xl
             "
           >
-            <Truck className="h-10 w-10 text-blue-400" />
+            <BrandLogo
+              fallbackIcon={Truck}
+              className="h-10 w-10 object-contain"
+              iconClassName="h-10 w-10 text-blue-400"
+            />
           </motion.div>
 
           {/* TEXT */}
           <div>
             <h1 className="text-4xl font-semibold tracking-tight text-white">
-              FleetOps
+              {branding.name}
             </h1>
 
             <p className="mt-2 text-sm tracking-[0.25em] text-slate-500 uppercase">

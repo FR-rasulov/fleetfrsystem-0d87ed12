@@ -119,6 +119,7 @@ const HEADERS = [
 export async function exportFleetToExcel(
   rows: FleetExportRow[],
   filters: FleetFilterState,
+  creatorName?: string,
 ): Promise<void> {
   if (rows.length === 0) return;
 
@@ -206,6 +207,7 @@ export async function exportFleetToExcel(
 
   const config: ReportConfig = {
     title: "Fleet Maintenance & Compliance Report",
+    creatorName,
     sheetName: "Fleet Maintenance & Compliance",
     filename,
     filters: reportFilters,

@@ -1,5 +1,6 @@
 import { useMemo, useState, useCallback } from 'react';
 import { useFleet } from '@/store/FleetContext';
+import { useBranding } from '@/store/BrandingContext';
 import { useNavigate } from 'react-router-dom';
 import { Plus, Search, FolderOpen, FileDown } from 'lucide-react';
 import { JsonLd, collectionPage } from '@/components/seo/JsonLd';
@@ -17,6 +18,7 @@ import { toast } from 'sonner';
 
 export default function Cases() {
   const { state } = useFleet();
+  const { branding } = useBranding();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -146,7 +148,7 @@ export default function Cases() {
         }))
         .filter(sc => sc.count > 0);
 
-      await exportCasesToExcel(exportRows, activeFilters, exportStatusCounts, totalPaid, totalSaved);
+      await exportCasesToExcel(exportRows, activeFilters, exportStatusCounts, totalPaid, totalSaved, branding.name);
       toast.success(
         `Exported ${exportRows.length} case${exportRows.length === 1 ? '' : 's'} to Excel`,
       );
@@ -156,7 +158,7 @@ export default function Cases() {
     } finally {
       setExporting(false);
     }
-  }, [filtered, state.companies, state.vehicles, state.statuses, paymentsByCase, savingsByCase, activeFilters, totalPaid, totalSaved]);
+  }, [filtered, state.companies, state.vehicles, state.statuses, paymentsByCase, savingsByCase, activeFilters, totalPaid, totalSaved, branding.name]);
 
   return (
     <div className="max-w-6xl mx-auto animate-fade-in">
@@ -214,7 +216,7 @@ export default function Cases() {
         </div>
       )}
 
-      <JsonLd data={collectionPage('Fleet repair cases', 'Service and repair cases tracked across the fleet in FleetWise Ops.', '/cases')} />
+      <JsonLd data={collectionPage('Fleet repair cases', `Service and repair cases tracked across the fleet in ${branding.name}.`, '/cases')} />
 
       <div className="flex flex-col sm:flex-row gap-3 mb-4">
         <div className="relative flex-1">

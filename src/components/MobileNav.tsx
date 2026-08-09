@@ -2,9 +2,11 @@ import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, FolderOpen, Building2, Settings,
-  Menu, X, Truck, BarChart3, Gauge, Container, Wrench,
+  Menu, X, BarChart3, Gauge, Container, Wrench,
   Image as ImageIcon, ShieldCheck, Inbox,
 } from 'lucide-react';
+import { useBranding } from '@/store/BrandingContext';
+import { BrandLogo } from '@/components/brand/BrandLogo';
 import { cn } from '@/lib/utils';
 
 const navItems = [
@@ -24,6 +26,7 @@ const navItems = [
 export function MobileNav() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
+  const { branding } = useBranding();
 
   return (
     <div className="md:hidden">
@@ -46,8 +49,8 @@ export function MobileNav() {
           <div className="fixed left-0 top-0 bottom-0 w-[280px] max-w-[85vw] bg-sidebar border-r border-border z-50 animate-fade-in shadow-xl">
             <div className="flex items-center justify-between px-5 h-14 border-b border-border">
               <div className="flex items-center gap-2.5">
-                <Truck className="h-5 w-5 text-primary" />
-                <span className="font-semibold text-sm text-foreground tracking-tight">FleetOps</span>
+                <BrandLogo className="h-5 w-5 object-contain" iconClassName="h-5 w-5 text-primary" />
+                <span className="font-semibold text-sm text-foreground tracking-tight">{branding.name}</span>
               </div>
               <button
                 onClick={() => setOpen(false)}

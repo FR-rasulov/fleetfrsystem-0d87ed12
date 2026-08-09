@@ -11,6 +11,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
 
 import { FleetProvider, useFleet } from "@/store/FleetContext";
+import { BrandingProvider } from "@/store/BrandingContext";
 import { ThemeProvider } from "@/hooks/useTheme";
 
 import { AppLayout } from "@/components/AppLayout";
@@ -35,6 +36,7 @@ import OwnerLogin from "@/pages/owner/OwnerLogin";
 import OwnerDashboard from "@/pages/owner/OwnerDashboard";
 import OwnerAnnouncements from "@/pages/owner/OwnerAnnouncements";
 import OwnerUsers from "@/pages/owner/OwnerUsers";
+import OwnerBranding from "@/pages/owner/OwnerBranding";
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { OwnerAuthProvider, useOwnerAuth } from "@/hooks/useOwnerAuth";
 import { NotificationProvider } from "@/hooks/useNotificationContext";
@@ -97,16 +99,18 @@ function AppContent() {
           <OfflineOverlay />
 
           <BrowserRouter>
-            <RouteMeta />
-            <Routes>
-              {/* Owner Portal (isolated, separate from worker) */}
-              <Route path="/owner" element={<OwnerAuthProvider><Outlet /></OwnerAuthProvider>}>
-                <Route index element={<Navigate to="/owner/login" replace />} />
-                <Route path="login" element={<OwnerLogin />} />
-                <Route path="dashboard" element={<OwnerDashboard />} />
-                <Route path="announcements" element={<OwnerAnnouncements />} />
-                <Route path="users" element={<OwnerUsers />} />
-              </Route>
+            <BrandingProvider>
+              <RouteMeta />
+              <Routes>
+                {/* Owner Portal (isolated, separate from worker) */}
+                <Route path="/owner" element={<OwnerAuthProvider><Outlet /></OwnerAuthProvider>}>
+                  <Route index element={<Navigate to="/owner/login" replace />} />
+                  <Route path="login" element={<OwnerLogin />} />
+                  <Route path="dashboard" element={<OwnerDashboard />} />
+                  <Route path="announcements" element={<OwnerAnnouncements />} />
+                  <Route path="users" element={<OwnerUsers />} />
+                  <Route path="branding" element={<OwnerBranding />} />
+                </Route>
 
               {/* Worker routes */}
               <Route path="/auth" element={<AuthPage />} />
@@ -123,7 +127,8 @@ function AppContent() {
                   </AuthGate>
                 }
               />
-            </Routes>
+              </Routes>
+            </BrandingProvider>
           </BrowserRouter>
         </ConfirmProvider>
       </TooltipProvider>

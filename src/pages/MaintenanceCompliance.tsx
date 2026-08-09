@@ -16,6 +16,7 @@ import {
   Tooltip, TooltipContent, TooltipProvider, TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { useFleet } from '@/store/FleetContext';
+import { useBranding } from '@/store/BrandingContext';
 import { useDebounce } from '@/hooks/useDebounce';
 import { computeComplianceStatus, complianceTone, type ComplianceKind } from '@/lib/compliance';
 import { computeMaintenance } from '@/components/MaintenancePanel';
@@ -77,6 +78,7 @@ function bucketsFor(comp: ReturnType<typeof computeComplianceStatus>, pm: PmKind
 
 export default function MaintenanceCompliance() {
   const { state, updateVehicle } = useFleet();
+  const { branding } = useBranding();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -231,7 +233,7 @@ export default function MaintenanceCompliance() {
 
     try {
       const exportRows = buildFleetExportRows(sorted as Parameters<typeof buildFleetExportRows>[0]);
-      await exportFleetToExcel(exportRows, fleetExportFilters);
+      await exportFleetToExcel(exportRows, fleetExportFilters, branding.name);
       toast.success(
         `Exported ${exportRows.length} record${exportRows.length === 1 ? '' : 's'} to Excel`,
       );
@@ -241,7 +243,7 @@ export default function MaintenanceCompliance() {
     } finally {
       setExporting(false);
     }
-  }, [sorted, fleetExportFilters]);
+  }, [sorted, fleetExportFilters, branding.name]);
 
   // Sync key filters into URL (shareable + dashboard deep-links)
   useEffect(() => {

@@ -69,6 +69,7 @@ export async function exportCasesToExcel(
   statusCounts: { name: string; count: number }[],
   totalPaid: number,
   totalSaved: number,
+  creatorName?: string,
 ): Promise<void> {
   if (filteredCases.length === 0) {
     return;
@@ -136,6 +137,7 @@ export async function exportCasesToExcel(
 
   const config: ReportConfig = {
     title: "Cases Report",
+    creatorName,
     sheetName: "Cases",
     filename,
     filters: reportFilters,

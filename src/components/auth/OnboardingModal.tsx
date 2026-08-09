@@ -8,9 +8,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
 import { uploadFile } from "@/lib/storage";
 import { toast } from "@/hooks/use-toast";
+import { useBranding } from "@/store/BrandingContext";
 
 export function OnboardingModal() {
   const { profile, user, refreshProfile } = useAuth();
+  const { branding } = useBranding();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -61,7 +63,7 @@ export function OnboardingModal() {
     <Dialog open={open} onOpenChange={() => { /* required completion */ }}>
       <DialogContent className="max-w-md" onPointerDownOutside={(e) => e.preventDefault()}>
         <DialogHeader>
-          <DialogTitle>Welcome to FleetOps</DialogTitle>
+          <DialogTitle>Welcome to {branding.name}</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 mt-2">
           <p className="text-sm text-muted-foreground">Pick how your name and avatar should appear across the workspace.</p>

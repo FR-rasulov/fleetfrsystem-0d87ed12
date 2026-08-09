@@ -3,9 +3,12 @@ import { useNavigate, Navigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { Shield, Loader2, Eye, EyeOff, KeyRound } from "lucide-react";
 import { useOwnerAuth } from "@/hooks/useOwnerAuth";
+import { useBranding } from "@/store/BrandingContext";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export default function OwnerLogin() {
   const { login, isAuthenticated, loading: authLoading } = useOwnerAuth();
+  const { branding } = useBranding();
   const navigate = useNavigate();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
@@ -51,10 +54,10 @@ export default function OwnerLogin() {
         {/* Logo / Header */}
         <div className="flex flex-col items-center mb-8">
           <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border border-emerald-500/20 flex items-center justify-center mb-4">
-            <Shield className="h-7 w-7 text-emerald-400" />
+            <BrandLogo fallbackIcon={Shield} className="h-7 w-7 object-contain" iconClassName="h-7 w-7 text-emerald-400" />
           </div>
           <h1 className="text-xl font-semibold text-white/90 tracking-tight">Owner Portal</h1>
-          <p className="text-sm text-white/40 mt-1.5">FleetOps administrative access</p>
+          <p className="text-sm text-white/40 mt-1.5">{branding.name} administrative access</p>
         </div>
 
         {/* Login Card */}
@@ -131,7 +134,7 @@ export default function OwnerLogin() {
 
         {/* Footer */}
         <p className="text-center text-[11px] text-white/20 mt-6">
-          Authorized personnel only &middot; FleetOps Owner Portal
+          Authorized personnel only &middot; {branding.name} Owner Portal
         </p>
       </motion.div>
     </div>

@@ -1,7 +1,9 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FolderOpen, Building2, Settings, Sun, Moon, Truck, BarChart3, Gauge, Container, Image as ImageIcon, Wrench, ShieldCheck, Inbox, Bell } from 'lucide-react';
+import { LayoutDashboard, FolderOpen, Building2, Settings, Sun, Moon, BarChart3, Gauge, Container, Image as ImageIcon, Wrench, ShieldCheck, Inbox, Bell } from 'lucide-react';
 import { useNotificationContext } from '@/hooks/useNotificationContext';
 import { useTheme } from '@/hooks/useTheme';
+import { useBranding } from '@/store/BrandingContext';
+import { BrandLogo } from '@/components/brand/BrandLogo';
 import { cn } from '@/lib/utils';
 
 const navItems = [
@@ -23,12 +25,13 @@ export function AppSidebar() {
   const location = useLocation();
   const { unreadAnnouncements, unreadNotifications } = useNotificationContext();
   const totalUnread = unreadAnnouncements + unreadNotifications;
+  const { branding } = useBranding();
 
   return (
     <aside className="hidden md:flex flex-col w-[220px] min-h-screen border-r border-border bg-sidebar">
       <div className="flex items-center gap-2.5 px-5 h-14 border-b border-border">
-        <Truck className="h-5 w-5 text-primary" />
-        <span className="font-semibold text-sm text-foreground tracking-tight">FleetOps</span>
+        <BrandLogo className="h-5 w-5 object-contain" iconClassName="h-5 w-5 text-primary" />
+        <span className="font-semibold text-sm text-foreground tracking-tight">{branding.name}</span>
       </div>
 
       <nav className="flex-1 flex flex-col gap-0.5 p-3">

@@ -352,6 +352,33 @@ export type Database = {
         }
         Relationships: []
       }
+      company_branding: {
+        Row: {
+          id: string
+          logo_storage_path: string | null
+          logo_url: string | null
+          name: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          id?: string
+          logo_storage_path?: string | null
+          logo_url?: string | null
+          name?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          id?: string
+          logo_storage_path?: string | null
+          logo_url?: string | null
+          name?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
       in_app_notifications: {
         Row: {
           created_at: string

@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useFleet } from '@/store/FleetContext';
+import { useBranding } from '@/store/BrandingContext';
 import { JsonLd, collectionPage } from '@/components/seo/JsonLd';
 import { Plus, Search, Truck as TruckIcon, Container, Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -30,6 +31,7 @@ function statusToneClass(status?: string): string {
 
 export default function Fleet() {
   const { state, deleteVehicle } = useFleet();
+  const { branding } = useBranding();
   const confirm = useConfirm();
   const navigate = useNavigate();
   const [tab, setTab] = useState<Tab>('trucks');
@@ -112,7 +114,7 @@ export default function Fleet() {
         </Button>
       </div>
 
-      <JsonLd data={collectionPage('Fleet trucks and trailers', 'All trucks and trailers across every company managed in FleetWise Ops.', '/fleet')} />
+      <JsonLd data={collectionPage('Fleet trucks and trailers', `All trucks and trailers across every company managed in ${branding.name}.`, '/fleet')} />
 
       {/* Summary cards */}
       <h2 className="sr-only">Fleet summary</h2>

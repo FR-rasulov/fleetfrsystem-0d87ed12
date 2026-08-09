@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Truck, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { useAuth } from "@/hooks/useAuth";
+import { useBranding } from "@/store/BrandingContext";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +15,7 @@ import { toast } from "@/hooks/use-toast";
 
 export default function AuthPage() {
   const { session, loading } = useAuth();
+  const { branding } = useBranding();
   const navigate = useNavigate();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
@@ -84,9 +87,9 @@ export default function AuthPage() {
       >
         <div className="flex items-center gap-2 mb-8 justify-center">
           <div className="h-9 w-9 rounded-md bg-primary/10 flex items-center justify-center">
-            <Truck className="h-5 w-5 text-primary" />
+            <BrandLogo className="h-5 w-5 object-contain" iconClassName="h-5 w-5 text-primary" />
           </div>
-          <span className="text-lg font-semibold tracking-tight">FleetOps</span>
+          <span className="text-lg font-semibold tracking-tight">{branding.name}</span>
         </div>
 
         <div className="rounded-xl border border-border/60 bg-card/40 backdrop-blur p-6 shadow-2xl">

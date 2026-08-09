@@ -16,6 +16,8 @@ export interface ReportMetric {
 export interface ReportConfig {
   /** Report title displayed in the header (e.g. "Fleet Maintenance & Compliance Report") */
   title: string;
+  /** Company/application name used as the workbook creator (defaults to FleetOps). */
+  creatorName?: string;
   /** Worksheet tab name */
   sheetName: string;
   /** Output filename (must end in .xlsx) */
@@ -121,7 +123,7 @@ const ROW_HEIGHT_HEADER = 30;
 // ── Report Builder ──
 
 /**
- * Build a professionally styled FleetOps report workbook.
+ * Build a professionally styled report workbook for the configured brand.
  *
  * Places a report header, summary section, and a formatted data table
  * with frozen headers, status color-coding, zebra striping, and
@@ -129,7 +131,7 @@ const ROW_HEIGHT_HEADER = 30;
  */
 export async function buildReportWorkbook(config: ReportConfig): Promise<ExcelJS.Workbook> {
   const wb = new ExcelJS.Workbook();
-  wb.creator = "FleetOps";
+  wb.creator = config.creatorName || "FleetOps";
   wb.created = new Date();
 
   const ws = wb.addWorksheet(config.sheetName, {
