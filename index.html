@@ -3,32 +3,36 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <script>
       // FleetOps favicon bootstrap — runs during <head> parsing, before the app
-      // bundle loads. Applies the persisted custom favicon (written by the
-      // Branding provider) so branded users never see the default icon, even on
-      // cold loads, direct URLs, new tabs or browser restarts.
-      // NOTE: the storage key below must match FAVICON_STORAGE_KEY in src/lib/favicon.ts.
+      // bundle loads and before any <link rel="icon"> exists, so branded users
+      // never see the default icon flash on cold loads, direct URLs, new tabs
+      // or browser restarts. There is intentionally NO static favicon link in
+      // this file: the browser would request/paint it before this script runs.
+      // NOTE: the storage keys below must match src/lib/favicon.ts.
       (function () {
+        var href = "/favicon.ico";
+        var apple = null;
         try {
-          var href = localStorage.getItem("fleetops_favicon");
-          if (href) {
-            var link = document.querySelector('link[rel="icon"]');
-            if (!link) {
-              link = document.createElement("link");
-              link.rel = "icon";
-              document.head.appendChild(link);
-            }
-            link.href = href;
-            if (/\.ico($|\?)/i.test(href)) link.type = "image/x-icon";
-            else link.removeAttribute("type");
-          }
+          href = localStorage.getItem("fleetops_favicon") || href;
+          apple = localStorage.getItem("fleetops_favicon_apple");
         } catch (e) {
-          /* storage unavailable — the default favicon stays until branding loads */
+          /* storage unavailable — the default favicon is used */
+        }
+        var link = document.createElement("link");
+        link.rel = "icon";
+        link.href = href;
+        if (/\.ico($|\?)/i.test(href)) link.type = "image/x-icon";
+        document.head.appendChild(link);
+        if (apple) {
+          var touch = document.createElement("link");
+          touch.rel = "apple-touch-icon";
+          touch.href = apple;
+          document.head.appendChild(touch);
         }
       })();
     </script>
+
     <title>FleetOps — Fleet Service & Repair Management</title>
     <meta name="description" content="FleetOps manages logistics fleet service and repair cases, vehicles, shops and compliance in one structured digital workflow.">
     <meta name="author" content="FleetOps" />
