@@ -88,8 +88,9 @@ describe("index.html boot script", () => {
     expect(INDEX_HTML).toContain(`localStorage.getItem("${FAVICON_STORAGE_KEY}")`);
   });
 
-  it("declares the default icon link that the boot script updates in place", () => {
-    expect(INDEX_HTML).toMatch(/<link rel="icon"[^>]*href="\/favicon\.ico"/);
+  it("ships no static icon link — the boot script creates it (no default-icon flash)", () => {
+    expect(INDEX_HTML).not.toMatch(/<link[^>]+rel="(icon|shortcut icon)"/);
+    expect(INDEX_HTML).toContain('var href = "/favicon.ico";');
   });
 
   it("runs before the app bundle loads (inline <head> script precedes the module script)", () => {
