@@ -1,4 +1,5 @@
 import type { CompanyBranding } from "./ownerApi";
+import { buildFaviconAssets } from "./faviconImage";
 
 /**
  * Central favicon helpers.
@@ -8,10 +9,18 @@ import type { CompanyBranding } from "./ownerApi";
  * provider — goes through this module so the icon is applied through one
  * consistent mechanism and its source is persisted across page loads, direct
  * URLs, new tabs and browser restarts.
+ *
+ * What is persisted is a *self-contained PNG data URL* rendered from the logo
+ * (see ./faviconImage). That removes the two causes of the default-icon flash:
+ * no network request is needed at boot, and nothing expires the way the
+ * signed storage URL of the logo does.
  */
 
-/** localStorage key — MUST match the inline boot script in index.html. */
+/** localStorage keys — MUST match the inline boot script in index.html. */
 export const FAVICON_STORAGE_KEY = "fleetops_favicon";
+export const APPLE_TOUCH_STORAGE_KEY = "fleetops_favicon_apple";
+/** Identity of the logo the persisted icons were rendered from. */
+const FAVICON_SOURCE_KEY = "fleetops_favicon_source";
 /** Default FleetOps icon shown until the Owner uploads a custom logo. */
 export const DEFAULT_FAVICON = "/favicon.ico";
 const FAVICON_SELECTOR = 'link[rel="icon"], link[rel="shortcut icon"]';
@@ -24,36 +33,76 @@ export function applyFavicon(href: string) {
     link.rel = "icon";
     document.head.appendChild(link);
   }
-  if (link.href === href) return; // already applied — avoid needless re-fetches
-  link.href = href;
+  if (link.getAttribute("href") === href) return; // already applied
+  link.setAttribute("href", href);
   // Only .ico files use the legacy icon MIME type; modern browsers sniff
   // everything else (png/jpg/webp/svg), so drop the type for those.
   if (/\.ico($|\?)/i.test(href)) link.type = "image/x-icon";
   else link.removeAttribute("type");
 }
 
-export function getPersistedFavicon(): string | null {
+/** Point the apple-touch-icon (home screen / PWA) at the given href. */
+export function applyAppleTouchIcon(href: string | null) {
+  let link = document.head.querySelector<HTMLLinkElement>('link[rel="apple-touch-icon"]');
+  if (!href) {
+    link?.remove();
+    return;
+  }
+  if (!link) {
+    link = document.createElement("link");
+    link.rel = "apple-touch-icon";
+    document.head.appendChild(link);
+  }
+  if (link.getAttribute("href") !== href) link.setAttribute("href", href);
+}
+
+function read(key: string): string | null {
   try {
-    return localStorage.getItem(FAVICON_STORAGE_KEY);
+    return localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-export function persistFavicon(href: string) {
+function write(key: string, value: string) {
   try {
-    localStorage.setItem(FAVICON_STORAGE_KEY, href);
+    localStorage.setItem(key, value);
   } catch {
-    // Storage unavailable — the favicon still applies for this session.
+    // Storage unavailable (private mode / quota) — the favicon still applies
+    // for this session, it just won't survive a reload.
   }
 }
 
-export function clearPersistedFavicon() {
+function remove(key: string) {
   try {
-    localStorage.removeItem(FAVICON_STORAGE_KEY);
+    localStorage.removeItem(key);
   } catch {
     // ignore
   }
+}
+
+export function getPersistedFavicon(): string | null {
+  return read(FAVICON_STORAGE_KEY);
+}
+
+export function persistFavicon(href: string) {
+  write(FAVICON_STORAGE_KEY, href);
+}
+
+export function clearPersistedFavicon() {
+  remove(FAVICON_STORAGE_KEY);
+  remove(APPLE_TOUCH_STORAGE_KEY);
+  remove(FAVICON_SOURCE_KEY);
+}
+
+/**
+ * Stable identity for a logo URL: storage signed URLs carry a fresh token on
+ * every fetch, so the query string must be ignored or we would re-render the
+ * icon on every page load.
+ */
+function logoIdentity(url: string): string {
+  const q = url.indexOf("?");
+  return q === -1 ? url : url.slice(0, q);
 }
 
 /** Prime the browser cache so switching favicons never flickers. */
@@ -63,17 +112,47 @@ function preloadFavicon(href: string) {
 }
 
 /**
+ * Render + persist tab-sized icons from the logo. Runs in the background; the
+ * live favicon is only swapped once the rasterized version is ready, so there
+ * is never an intermediate default-icon state.
+ */
+async function refreshRenderedIcons(logoUrl: string) {
+  const identity = logoIdentity(logoUrl);
+  const cachedIcon = read(FAVICON_STORAGE_KEY);
+  if (read(FAVICON_SOURCE_KEY) === identity && cachedIcon?.startsWith("data:")) {
+    applyFavicon(cachedIcon);
+    applyAppleTouchIcon(read(APPLE_TOUCH_STORAGE_KEY));
+    return;
+  }
+
+  const assets = await buildFaviconAssets(logoUrl);
+  if (!assets) return; // rasterization unavailable — keep the logo URL as-is
+  applyFavicon(assets.icon);
+  applyAppleTouchIcon(assets.appleTouch);
+  write(FAVICON_STORAGE_KEY, assets.icon);
+  write(APPLE_TOUCH_STORAGE_KEY, assets.appleTouch);
+  write(FAVICON_SOURCE_KEY, identity);
+}
+
+/**
  * Reconcile the favicon with freshly-fetched branding:
- * - custom logo  → apply it now and persist it for the next load;
+ * - custom logo  → apply it now, then upgrade to the rendered data-URL icon;
  * - default      → apply the default icon and drop the persisted custom one.
  */
 export function syncFavicon(branding: Pick<CompanyBranding, "logoUrl">) {
   if (branding.logoUrl) {
-    applyFavicon(branding.logoUrl);
-    persistFavicon(branding.logoUrl);
-    preloadFavicon(branding.logoUrl);
+    const cached = read(FAVICON_STORAGE_KEY);
+    // Only apply the raw logo URL when we have nothing better applied yet —
+    // otherwise the already-applied rendered icon stays untouched.
+    if (!cached?.startsWith("data:")) {
+      applyFavicon(branding.logoUrl);
+      persistFavicon(branding.logoUrl);
+      preloadFavicon(branding.logoUrl);
+    }
+    void refreshRenderedIcons(branding.logoUrl);
   } else {
     applyFavicon(DEFAULT_FAVICON);
+    applyAppleTouchIcon(null);
     clearPersistedFavicon();
   }
 }
@@ -89,12 +168,14 @@ let inFlightFetch: Promise<CompanyBranding> | null = null;
  *    entry point that skips it).
  * 2. Fire the branding fetch right away — without waiting on React
  *    components, auth state, dashboard data or anything else — so the
- *    favicon is corrected and re-persisted (fresh signed URL) as early as
- *    possible, even on a first visit with nothing cached yet.
+ *    favicon is corrected and re-persisted as early as possible, even on a
+ *    first visit with nothing cached yet.
  */
 export function bootstrapFavicon(fetchBranding: () => Promise<CompanyBranding>) {
   const persisted = getPersistedFavicon();
   if (persisted) applyFavicon(persisted);
+  const apple = read(APPLE_TOUCH_STORAGE_KEY);
+  if (apple) applyAppleTouchIcon(apple);
 
   if (!inFlightFetch) {
     inFlightFetch = fetchBranding()
