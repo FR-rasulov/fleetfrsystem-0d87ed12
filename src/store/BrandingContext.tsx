@@ -6,22 +6,10 @@ import {
   DEFAULT_BRANDING,
   type CompanyBranding,
 } from "@/lib/ownerApi";
+import { consumeInFlightBrandingFetch, syncFavicon } from "@/lib/favicon";
 
-const DEFAULT_FAVICON = "/favicon.ico";
-const FAVICON_SELECTOR = 'link[rel="icon"], link[rel="shortcut icon"]';
 /** Minimum interval between automatic re-fetches (tab focus). */
 const REFRESH_THROTTLE_MS = 30_000;
-
-/** Point the browser favicon at the branded logo (or back to the default). */
-function applyFavicon(href: string) {
-  let link = document.head.querySelector<HTMLLinkElement>(FAVICON_SELECTOR);
-  if (!link) {
-    link = document.createElement("link");
-    link.rel = "icon";
-    document.head.appendChild(link);
-  }
-  link.href = href;
-}
 
 interface BrandingContextValue {
   /** Centralized company branding — the single source of truth. */
@@ -52,10 +40,20 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     fetchingRef.current = true;
     lastFetchRef.current = now;
     try {
-      const next = await getBranding();
-      setBranding(next);
+      // On the first load, reuse the branding fetch already started by
+      // `bootstrapFavicon()` (src/lib/favicon.ts) so the initial page load
+      // only fires one request. Later refreshes fetch fresh data.
+      const bootFetch = consumeInFlightBrandingFetch();
+      const next = bootFetch ? await bootFetch.catch(() => null) : await getBranding();
+      if (next) {
+        setBranding(next);
+        // The favicon is only ever changed based on CONFIRMED branding data,
+        // so we never flash the default icon while a fetch is in flight.
+        syncFavicon(next);
+      }
     } catch (err) {
-      // Edge function unreachable (e.g. not deployed yet) — keep defaults.
+      // Edge function unreachable (e.g. not deployed yet) — keep the
+      // currently applied favicon; never downgrade to the default here.
       console.warn("Branding fetch failed, using defaults", err);
     } finally {
       fetchingRef.current = false;
@@ -72,22 +70,21 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("focus", onFocus);
   }, [refresh]);
 
-  // Sync the browser favicon with the uploaded logo.
-  useEffect(() => {
-    applyFavicon(branding.logoUrl || DEFAULT_FAVICON);
-  }, [branding.logoUrl]);
-
   const update = useCallback(async (patch: { name: string; logoDataUrl?: string }) => {
     const next = await apiUpdateBranding({
       name: patch.name,
       logo_data_url: patch.logoDataUrl,
     });
     setBranding(next);
+    // Apply + persist the new logo as the browser favicon right away.
+    syncFavicon(next);
   }, []);
 
   const reset = useCallback(async () => {
     const next = await apiResetBranding();
     setBranding(next);
+    // Restore the default favicon and drop the persisted custom one.
+    syncFavicon(next);
   }, []);
 
   return (
