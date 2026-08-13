@@ -102,8 +102,14 @@ export function clearPersistedFavicon() {
  */
 function logoIdentity(url: string): string {
   const q = url.indexOf("?");
-  return q === -1 ? url : url.slice(0, q);
+  const base = q === -1 ? url : url.slice(0, q);
+  // Hash it: the source can itself be a long data URL, and this value only
+  // needs to detect "the logo changed".
+  let h = 0;
+  for (let i = 0; i < base.length; i++) h = (Math.imul(31, h) + base.charCodeAt(i)) | 0;
+  return `${base.length}:${(h >>> 0).toString(36)}`;
 }
+
 
 /** Prime the browser cache so switching favicons never flickers. */
 function preloadFavicon(href: string) {
