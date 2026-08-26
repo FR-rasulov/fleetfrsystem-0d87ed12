@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Button } from '@/components/ui/button';
 import { Plus, Trash2, ChevronUp, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CompanyAvatar } from '@/components/profile/CompanyAvatar';
 
 const DAYS: { key: WeekDay; label: string; idx: number }[] = [
   { key: 'mon', label: 'Mon', idx: 0 },
