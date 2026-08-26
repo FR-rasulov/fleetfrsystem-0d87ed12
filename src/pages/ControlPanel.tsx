@@ -7,6 +7,9 @@ import { Timetable } from '@/components/Timetable';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import type { WeekDay } from '@/types';
+import { useCompanyUsers } from '@/hooks/useCompanyUsers';
+import { CompanyAvatar } from '@/components/profile/CompanyAvatar';
+import { RelativeTime } from '@/components/common/RelativeTime';
 
 const ymKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -14,8 +17,13 @@ const WEEKDAYS: WeekDay[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 export default function ControlPanel() {
   const { state } = useFleet();
+  const { users, loading: usersLoading } = useCompanyUsers();
   const [tab, setTab] = useState('overview');
   const [heatmapDays, setHeatmapDays] = useState<7 | 30>(7);
+
+  /** Real registered users, oldest account first (RPC already orders by created_at). */
+  const roster = useMemo(() => users.map(u => ({ id: u.id, name: u.name })), [users]);
+
 
   const finalIds = useMemo(() => new Set(state.statuses.filter(s => s.isFinal).map(s => s.id)), [state.statuses]);
   const doneStatus = state.statuses.find(s => s.isFinal && /done|complete/i.test(s.name));
@@ -48,7 +56,7 @@ export default function ControlPanel() {
   }, [state.cases, state.statuses]);
 
   const agentRows = useMemo(() => {
-    return state.agents.map(a => {
+    return roster.map(a => {
       const cases = state.cases.filter(c => c.agentId === a.id);
       const total = cases.length;
       const done = doneStatus ? cases.filter(c => c.statusId === doneStatus.id).length : 0;
@@ -56,9 +64,9 @@ export default function ControlPanel() {
       const efficiency = total > 0 ? (done / total) * 100 : 0;
       return { agent: a, total, done, active, efficiency };
     });
-  }, [state.agents, state.cases, doneStatus, finalIds]);
+  }, [roster, state.cases, doneStatus, finalIds]);
 
-  // ==== Heatmap: agents × last N days ====
+  // ==== Heatmap: users × last N days ====
   const heatmap = useMemo(() => {
     const days: { key: string; label: string }[] = [];
     const now = new Date();
@@ -66,7 +74,7 @@ export default function ControlPanel() {
       const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - i);
       days.push({ key: dayKey(d), label: d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) });
     }
-    const rows = state.agents.map(a => {
+    const rows = roster.map(a => {
       const cells = days.map(day => {
         const count = state.cases.filter(c =>
           c.agentId === a.id && dayKey(new Date(c.createdAt)) === day.key
@@ -78,12 +86,12 @@ export default function ControlPanel() {
     });
     const globalMax = Math.max(0, ...rows.flatMap(r => r.cells.map(c => c.count)));
     return { days, rows, globalMax };
-  }, [state.agents, state.cases, heatmapDays]);
+  }, [roster, state.cases, heatmapDays]);
 
-  // ==== Top 3 busiest agents (period = heatmapDays) ====
+  // ==== Top 3 busiest users (period = heatmapDays) ====
   const topAgents = useMemo(() => {
     const cutoff = Date.now() - heatmapDays * 86400000;
-    return state.agents
+    return roster
       .map(a => {
         const cases = state.cases.filter(c => c.agentId === a.id && new Date(c.createdAt).getTime() >= cutoff);
         const total = cases.length;
@@ -94,23 +102,24 @@ export default function ControlPanel() {
       .filter(x => x.total > 0)
       .sort((a, b) => b.total - a.total)
       .slice(0, 3);
-  }, [state.agents, state.cases, doneStatus, heatmapDays]);
+  }, [roster, state.cases, doneStatus, heatmapDays]);
 
-  // ==== Who's online now (based on shift schedule) ====
+  // ==== Who's online now (real presence from user_last_seen, shift context) ====
   const onlineAgents = useMemo(() => {
     const now = new Date();
     const dow = WEEKDAYS[now.getDay()];
     const cur = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    return state.agents.map(a => {
-      const sched = state.schedules.find(s => s.agentId === a.id);
+    return users.map(u => {
+      const sched = state.schedules.find(s => s.agentId === u.id);
       const todayShifts = sched?.shifts.filter(s => s.day === dow) || [];
       const currentShift = todayShifts.find(s => cur >= s.start && cur < s.end);
       const next = todayShifts
         .filter(s => s.start > cur)
         .sort((x, y) => x.start.localeCompare(y.start))[0];
-      return { agent: a, online: !!currentShift, currentShift, nextShift: next };
+      return { user: u, online: u.online, currentShift, nextShift: next };
     });
-  }, [state.agents, state.schedules]);
+  }, [users, state.schedules]);
+
 
   const heatColor = (count: number, max: number) => {
     if (count === 0 || max === 0) return 'hsl(var(--accent))';

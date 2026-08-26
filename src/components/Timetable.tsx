@@ -5,6 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '
 import { Button } from '@/components/ui/button';
 import { Plus, Trash2, ChevronUp, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { CompanyAvatar } from '@/components/profile/CompanyAvatar';
 
 const DAYS: { key: WeekDay; label: string; idx: number }[] = [
   { key: 'mon', label: 'Mon', idx: 0 },
@@ -103,9 +104,13 @@ function convertShift(shift: Shift): Array<{ day: WeekDay; start: string; end: s
   ];
 }
 
-export function Timetable() {
+export function Timetable({ agents: agentsProp }: { agents?: { id: string; name: string }[] } = {}) {
   const { state, addShift, updateShift, deleteShift } = useFleet();
   const [modal, setModal] = useState<{ agentId: string; day: WeekDay } | null>(null);
+
+  // Real registered users are passed in by the Control Panel; fall back to the
+  // legacy agent list only when no roster was provided.
+  const agents = agentsProp ?? state.agents;
 
   // Build Tashkent-converted shifts per agent/day
   // NOTE: hooks must be called unconditionally, before any early return
@@ -126,8 +131,8 @@ export function Timetable() {
     return map;
   }, [state.schedules]);
 
-  if (state.agents.length === 0) {
-    return <p className="text-sm text-muted-foreground">Add agents in Settings to manage their schedules.</p>;
+  if (agents.length === 0) {
+    return <p className="text-sm text-muted-foreground">No registered users yet.</p>;
   }
 
   const shiftsFor = (agentId: string, day: WeekDay): Shift[] => {
@@ -143,7 +148,7 @@ export function Timetable() {
           title="Eastern Time"
           subtitle="America/New_York · DST-aware"
           editable
-          agents={state.agents}
+          agents={agents}
           getShifts={(aid, d) => shiftsFor(aid, d).map((s, i) => ({ id: s.id, start: s.start, end: s.end, idx: i }))}
           onCellClick={(aid, d) => setModal({ agentId: aid, day: d })}
         />
@@ -152,7 +157,7 @@ export function Timetable() {
           title="Uzbekistan Time"
           subtitle="Asia/Tashkent · auto-converted, read-only"
           editable={false}
-          agents={state.agents}
+          agents={agents}
           getShifts={(aid, d) => {
             const arr = tashkentShifts.get(aid)?.get(d) || [];
             return arr.map((s, i) => ({ id: `${aid}-${d}-${i}`, start: s.start, end: s.end, idx: i }));
@@ -164,7 +169,7 @@ export function Timetable() {
         <ShiftModal
           day={modal.day}
           shifts={shiftsFor(modal.agentId, modal.day)}
-          agentName={state.agents.find(a => a.id === modal.agentId)?.name || ''}
+          agentName={agents.find(a => a.id === modal.agentId)?.name || ''}
           onClose={() => setModal(null)}
           onAdd={(shift) => addShift(modal.agentId, shift)}
           onUpdate={(shift) => updateShift(modal.agentId, shift)}
@@ -174,6 +179,7 @@ export function Timetable() {
     </>
   );
 }
+
 
 /* ─────────────── Schedule Table ─────────────── */
 
@@ -226,7 +232,10 @@ function ScheduleTable({
                 )}
               >
                 <td className="px-4 py-2.5 align-top">
-                  <span className="text-sm font-semibold text-foreground">{agent.name}</span>
+                  <span className="inline-flex items-center gap-2">
+                    <CompanyAvatar name={agent.name} size="sm" />
+                    <span className="text-sm font-semibold text-foreground">{agent.name}</span>
+                  </span>
                 </td>
                 {DAYS.map(d => {
                   const shifts = getShifts(agent.id, d.key);

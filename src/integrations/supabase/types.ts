@@ -775,15 +775,7 @@ export type Database = {
           id?: string
           start_time?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "shifts_agent_id_fkey"
-            columns: ["agent_id"]
-            isOneToOne: false
-            referencedRelation: "agents"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       shops: {
         Row: {
@@ -1165,6 +1157,16 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      list_staff_directory: {
+        Args: never
+        Returns: {
+          created_at: string
+          display_name: string
+          id: string
+          last_seen_at: string
+          online_status: string
+        }[]
+      }
       owner_change_password: {
         Args: { p_new_password: string; p_token: string }
         Returns: undefined
