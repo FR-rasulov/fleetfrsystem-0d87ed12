@@ -231,7 +231,10 @@ function ScheduleTable({
                 )}
               >
                 <td className="px-4 py-2.5 align-top">
-                  <span className="text-sm font-semibold text-foreground">{agent.name}</span>
+                  <span className="inline-flex items-center gap-2">
+                    <CompanyAvatar name={agent.name} size="sm" />
+                    <span className="text-sm font-semibold text-foreground">{agent.name}</span>
+                  </span>
                 </td>
                 {DAYS.map(d => {
                   const shifts = getShifts(agent.id, d.key);
