@@ -7,6 +7,9 @@ import { Timetable } from '@/components/Timetable';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import type { WeekDay } from '@/types';
+import { useCompanyUsers } from '@/hooks/useCompanyUsers';
+import { CompanyAvatar } from '@/components/profile/CompanyAvatar';
+import { RelativeTime } from '@/components/common/RelativeTime';
 
 const ymKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`;
 const dayKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -14,8 +17,13 @@ const WEEKDAYS: WeekDay[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
 
 export default function ControlPanel() {
   const { state } = useFleet();
+  const { users, loading: usersLoading } = useCompanyUsers();
   const [tab, setTab] = useState('overview');
   const [heatmapDays, setHeatmapDays] = useState<7 | 30>(7);
+
+  /** Real registered users, oldest account first (RPC already orders by created_at). */
+  const roster = useMemo(() => users.map(u => ({ id: u.id, name: u.name })), [users]);
+
 
   const finalIds = useMemo(() => new Set(state.statuses.filter(s => s.isFinal).map(s => s.id)), [state.statuses]);
   const doneStatus = state.statuses.find(s => s.isFinal && /done|complete/i.test(s.name));
