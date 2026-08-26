@@ -38,11 +38,6 @@ export interface Company {
   createdAt: string;
 }
 
-export interface Agent {
-  id: string;
-  name: string;
-}
-
 export type WeekDay = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
 
 export interface Shift {

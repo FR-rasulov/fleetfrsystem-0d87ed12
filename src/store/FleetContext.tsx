@@ -17,7 +17,6 @@ import { toast } from "sonner";
 const supabase = supabaseTyped as any;
 import type {
   Company,
-  Agent,
   Vehicle,
   Case,
   Payment,
@@ -62,7 +61,6 @@ interface DynamicDropdowns {
 
 interface State {
   companies: Company[];
-  agents: Agent[];
   vehicles: Vehicle[];
   cases: Case[];
   payments: Payment[];
@@ -82,7 +80,6 @@ interface State {
 
 const initialState: State = {
   companies: [],
-  agents: [],
   vehicles: [],
   cases: [],
   payments: [],
@@ -127,9 +124,6 @@ type Action =
   | { type: "ADD_COMPANY"; payload: Company }
   | { type: "UPDATE_COMPANY"; payload: Company }
   | { type: "DELETE_COMPANY"; payload: string }
-  | { type: "SET_AGENTS"; payload: Agent[] }
-  | { type: "ADD_AGENT"; payload: Agent }
-  | { type: "DELETE_AGENT"; payload: string }
   | { type: "SET_VEHICLES"; payload: Vehicle[] }
   | { type: "ADD_VEHICLE"; payload: Vehicle }
   | { type: "UPDATE_VEHICLE"; payload: Vehicle }
@@ -194,15 +188,6 @@ function reducer(state: State, action: Action): State {
         ),
       };
     }
-    case "SET_AGENTS":
-      return { ...state, agents: action.payload };
-    case "ADD_AGENT":
-      return { ...state, agents: [...state.agents, action.payload] };
-    case "DELETE_AGENT":
-      return {
-        ...state,
-        agents: state.agents.filter((a) => a.id !== action.payload),
-      };
     case "SET_VEHICLES":
       return { ...state, vehicles: action.payload };
     case "ADD_VEHICLE":
@@ -642,8 +627,6 @@ interface FleetContextValue {
   addCompany: (data: Omit<Company, "id" | "createdAt">) => Promise<Company>;
   updateCompany: (company: Company) => void;
   deleteCompany: (id: string) => void;
-  addAgent: (name: string) => Agent;
-  deleteAgent: (id: string) => void;
   addVehicle: (data: Omit<Vehicle, "id">) => Promise<Vehicle>;
   updateVehicle: (vehicle: Vehicle) => void;
   deleteVehicle: (id: string) => void;
@@ -751,7 +734,6 @@ async function maybeMigrateLegacy(): Promise<void> {
   }
 
   const companies: Company[] = parsed.companies || [];
-  const agents: Agent[] = parsed.agents || [];
   const vehicles: Vehicle[] = parsed.vehicles || [];
   const cases: Case[] = parsed.cases || [];
   const payments: Payment[] = parsed.payments || [];
@@ -759,10 +741,6 @@ async function maybeMigrateLegacy(): Promise<void> {
 
   if (companies.length)
     await supabase.from("companies").insert(companies.map(companyToRow));
-  if (agents.length)
-    await supabase
-      .from("agents")
-      .insert(agents.map((a) => ({ id: a.id, name: a.name })));
   if (vehicles.length)
     await supabase.from("vehicles").insert(vehicles.map(vehicleToRow));
   if (cases.length) {
@@ -912,7 +890,6 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       }
       const [
       comps,
-      ags,
       vehs,
       cs,
       sts,
@@ -932,10 +909,6 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     ] = await Promise.all([
       supabase
         .from("companies")
-        .select("*")
-        .order("created_at", { ascending: true }),
-      supabase
-        .from("agents")
         .select("*")
         .order("created_at", { ascending: true }),
       supabase
@@ -1011,7 +984,6 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       return; // Don't overwrite state with partial/empty data
     }
     // Log non-critical errors but proceed
-    if (ags.error) logErr("load agents", ags.error);
     if (vehs.error) logErr("load vehicles", vehs.error);
     if (cs.error) logErr("load cases", cs.error);
     if (sts.error) logErr("load service_stops", sts.error);
@@ -1064,10 +1036,6 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     dispatch({
       type: "SET_COMPANIES",
       payload: (comps.data || []).map(companyFromRow),
-    });
-    dispatch({
-      type: "SET_AGENTS",
-      payload: (ags.data || []).map((r: any) => ({ id: r.id, name: r.name })),
     });
     dispatch({
       type: "SET_VEHICLES",
@@ -1342,28 +1310,6 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       } finally {
         completeMutation();
       }
-    },
-
-    addAgent: (name) => {
-      const agent: Agent = { id: uuid(), name };
-      dispatch({ type: "ADD_AGENT", payload: agent });
-      supabase
-        .from("agents")
-        .insert({ id: agent.id, name })
-        .then(({ error }) => {
-          if (error) logErr("insert agent", error);
-        });
-      return agent;
-    },
-    deleteAgent: (id) => {
-      dispatch({ type: "DELETE_AGENT", payload: id });
-      supabase
-        .from("agents")
-        .delete()
-        .eq("id", id)
-        .then(({ error }) => {
-          if (error) logErr("delete agent", error);
-        });
     },
 
     addVehicle: async (data) => {

@@ -6,6 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { useCompanyUsers } from '@/hooks/useCompanyUsers';
 
 interface CaseFormDialogProps {
   open: boolean;
@@ -14,6 +15,7 @@ interface CaseFormDialogProps {
 
 export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
   const { state, addCase, patchCase } = useFleet();
+  const { users: companyUsers } = useCompanyUsers();
   const [caseNumber, setCaseNumber] = useState('');
   const [companyId, setCompanyId] = useState('');
   const [vehicleId, setVehicleId] = useState('');
@@ -142,7 +144,7 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
               <Select value={agentId} onValueChange={setAgentId}>
                 <SelectTrigger><SelectValue placeholder="Select agent" /></SelectTrigger>
                 <SelectContent>
-                  {state.agents.map(a => <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>)}
+                  {companyUsers.map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>

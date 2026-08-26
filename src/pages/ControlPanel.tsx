@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { TrendingUp, TrendingDown, Minus, Trophy, Circle } from 'lucide-react';
+import { TrendingUp, TrendingDown, Minus, Trophy, Circle, Loader2 } from 'lucide-react';
 import { Timetable } from '@/components/Timetable';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
@@ -135,6 +135,13 @@ export default function ControlPanel() {
         <p className="text-sm text-muted-foreground mt-1">Operations analytics, performance and scheduling.</p>
       </div>
 
+      {usersLoading && (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground mb-4">
+          <Loader2 className="h-4 w-4 animate-spin" />
+          Loading roster…
+        </div>
+      )}
+
       <Tabs value={tab} onValueChange={setTab}>          <TabsList className="mb-4 overflow-x-auto w-full justify-start">
           <TabsTrigger value="overview" className="shrink-0">Overview</TabsTrigger>
           <TabsTrigger value="statuses" className="shrink-0">Status Analytics</TabsTrigger>
@@ -181,14 +188,18 @@ export default function ControlPanel() {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                  {onlineAgents.map(({ agent, online, currentShift, nextShift }) => (
-                    <div key={agent.id} className="flex items-center gap-2 p-2 rounded-md border border-border bg-card">
+                  {onlineAgents.map(({ user, online, currentShift, nextShift }) => (
+                    <div key={user.id} className="flex items-center gap-2 p-2 rounded-md border border-border bg-card">
                       <Circle className={cn('h-2.5 w-2.5 shrink-0', online ? 'fill-emerald-500 text-emerald-500' : 'fill-muted-foreground/30 text-muted-foreground/30')} />
+                      <CompanyAvatar name={user.name} size="xs" />
                       <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium truncate">{agent.name}</div>
+                        <div className="text-sm font-medium truncate">{user.name}</div>
                         <div className="text-[11px] text-muted-foreground">
                           {online && currentShift ? `Online · until ${currentShift.end}` :
                             nextShift ? `Offline · next ${nextShift.start}` : 'Offline'}
+                          {user.lastSeenAt && (
+                            <span className="ml-1.5 text-muted-foreground/60">· <RelativeTime date={user.lastSeenAt} /></span>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -199,7 +210,7 @@ export default function ControlPanel() {
           )}
 
           {/* Period selector + Heatmap + Top agents */}
-          {state.agents.length > 0 && (
+          {roster.length > 0 && (
             <>
               <div className="flex items-center justify-between gap-2 pt-2">
                 <h2 className="text-sm font-semibold">Workload</h2>
@@ -347,7 +358,7 @@ export default function ControlPanel() {
           )}
         </TabsContent>
 
-        <TabsContent value="timetable"><Timetable /></TabsContent>
+        <TabsContent value="timetable"><Timetable agents={roster} /></TabsContent>
       </Tabs>
     </div>
   );

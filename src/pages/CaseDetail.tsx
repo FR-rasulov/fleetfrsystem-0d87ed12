@@ -50,6 +50,7 @@ import {
 import { SuggestionPopover } from "@/components/SuggestionPopover";
 import { detectLang, getWordAtCaret, suggestWord } from "@/lib/spellcheck";
 import { useAttachments } from "@/hooks/useAttachments";
+import { useCompanyUsers } from "@/hooks/useCompanyUsers";
 import { v4 as uuidv4 } from "uuid";
 import { LinkShopModal } from "@/components/shops/LinkShopModal";
 import {
@@ -429,6 +430,7 @@ export default function CaseDetail() {
     togglePinLog,
     deleteCase,
   } = useFleet();
+  const { users: companyUsers } = useCompanyUsers();
   const [showLinkShopModal, setShowLinkShopModal] = useState(false);
   const [deleteStopTarget, setDeleteStopTarget] = useState<{
     id: string;
@@ -639,7 +641,7 @@ export default function CaseDetail() {
     ? state.vehicles.find((v) => v.id === caseData.vehicleId)
     : undefined;
   const agent = caseData
-    ? state.agents.find((a) => a.id === caseData.agentId)
+    ? companyUsers.find((u) => u.id === caseData.agentId)
     : undefined;
   const status = caseData
     ? state.statuses.find((s) => s.id === caseData.statusId)
@@ -1252,9 +1254,9 @@ export default function CaseDetail() {
                 <span className="text-muted-foreground">Agent</span>
                 <InlineSelectEdit
                   value={caseData.agentId || ""}
-                  options={state.agents.map((a) => ({
-                    id: a.id,
-                    label: a.name,
+                  options={companyUsers.map((u) => ({
+                    id: u.id,
+                    label: u.name,
                   }))}
                   onSave={(v) => updateField("agentId", v || undefined)}
                   renderValue={

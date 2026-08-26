@@ -2,9 +2,12 @@ import { useState } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Plus, Trash2, GripVertical, X, Pencil, Check } from 'lucide-react';
+import { Plus, Trash2, GripVertical, X, Pencil, Check, Circle } from 'lucide-react';
 import { v4 as uuid } from 'uuid';
 import type { WorkflowStatus, ResolutionMethod, OperationalOutcome } from '@/types';
+import { useCompanyUsers } from '@/hooks/useCompanyUsers';
+import { CompanyAvatar } from '@/components/profile/CompanyAvatar';
+import { cn } from '@/lib/utils';
 
 function DynamicListSection({ title, description, items, onSave }: {
   title: string;
@@ -202,9 +205,9 @@ function PartyMethodMatrix() {
 }
 
 export default function SettingsPage() {
-  const { state, setStatuses, setDropdowns, addAgent, deleteAgent, setResolutionMethods, setOperationalOutcomes } = useFleet();
+  const { state, setStatuses, setDropdowns, setResolutionMethods, setOperationalOutcomes } = useFleet();
+  const { users: companyUsers, loading: usersLoading } = useCompanyUsers();
   const [statuses, setLocalStatuses] = useState<WorkflowStatus[]>(state.statuses);
-  const [newAgent, setNewAgent] = useState('');
   const [dirty, setDirty] = useState(false);
 
   const updateStatus = (id: string, updates: Partial<WorkflowStatus>) => {
@@ -223,7 +226,6 @@ export default function SettingsPage() {
     setDirty(true);
   };
   const saveStatuses = () => { setStatuses(statuses.map((s, i) => ({ ...s, order: i }))); setDirty(false); };
-  const handleAddAgent = () => { if (!newAgent.trim()) return; addAgent(newAgent.trim()); setNewAgent(''); };
 
   const updateDropdownList = (key: 'paymentMethods' | 'categories' | 'responsibleParties' | 'vehicleStatuses' | 'leaseProviders' | 'truckModels' | 'trailerModels' | 'shopServices', items: string[]) => {
     setDropdowns({ ...state.dropdowns, [key]: items });
@@ -259,19 +261,21 @@ export default function SettingsPage() {
       </div>
 
       <div className="surface-1 rounded-lg border border-border p-5 mb-6">
-        <h2 className="text-sm font-semibold mb-4">Agents</h2>
-        <div className="flex gap-2 mb-4">
-          <Input placeholder="Agent name" value={newAgent} onChange={e => setNewAgent(e.target.value)} onKeyDown={e => e.key === 'Enter' && handleAddAgent()} className="flex-1" />
-          <Button size="sm" onClick={handleAddAgent} disabled={!newAgent.trim()}><Plus className="h-3.5 w-3.5 mr-1" /> Add</Button>
-        </div>
-        {state.agents.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No agents added</p>
+        <h2 className="text-sm font-semibold mb-4">Registered Users</h2>
+        <p className="text-xs text-muted-foreground mb-4">Real company roster, ordered by account creation date. Users are managed via authentication — add or remove users from the Owner Dashboard.</p>
+        {usersLoading ? (
+          <p className="text-xs text-muted-foreground italic">Loading roster…</p>
+        ) : companyUsers.length === 0 ? (
+          <p className="text-xs text-muted-foreground">No registered users yet</p>
         ) : (
           <div className="space-y-1.5">
-            {state.agents.map(a => (
-              <div key={a.id} className="flex items-center justify-between px-3 py-2 rounded-md bg-accent/30">
-                <span className="text-sm">{a.name}</span>
-                <button onClick={() => deleteAgent(a.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3.5 w-3.5" /></button>
+            {companyUsers.map(u => (
+              <div key={u.id} className="flex items-center gap-3 px-3 py-2 rounded-md bg-accent/30">
+                <CompanyAvatar name={u.name} size="sm" />
+                <div className="flex-1 min-w-0">
+                  <span className="text-sm font-medium truncate block">{u.name}</span>
+                </div>
+                <Circle className={cn('h-2.5 w-2.5 shrink-0', u.online ? 'fill-emerald-500 text-emerald-500' : 'fill-muted-foreground/30 text-muted-foreground/30')} />
               </div>
             ))}
           </div>
