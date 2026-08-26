@@ -9,7 +9,7 @@ import {
 import { consumeInFlightBrandingFetch, syncFavicon } from "@/lib/favicon";
 
 /** Minimum interval between automatic re-fetches (tab focus). */
-const REFRESH_THROTTLE_MS = 30_000;
+const REFRESH_THROTTLE_MS = 5_000;
 
 interface BrandingContextValue {
   /** Centralized company branding — the single source of truth. */

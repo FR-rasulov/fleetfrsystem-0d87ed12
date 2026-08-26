@@ -3,49 +3,30 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sh
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { CompanyAvatar } from "@/components/profile/CompanyAvatar";
 import { useAuth } from "@/hooks/useAuth";
 import { supabase } from "@/integrations/supabase/client";
-import { uploadFile } from "@/lib/storage";
 import { toast } from "@/hooks/use-toast";
-import { Loader2 } from "lucide-react";
 
 export function ProfilePanel({ open, onOpenChange }: { open: boolean; onOpenChange: (b: boolean) => void }) {
   const { profile, user, refreshProfile } = useAuth();
   const [name, setName] = useState("");
-  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (profile) {
       setName(profile.display_name);
-      setAvatarUrl(profile.avatar_url);
     }
   }, [profile, open]);
 
   if (!profile || !user) return null;
-  const initials = (name || "?").split(/\s+/).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("");
-  const dirty = name !== profile.display_name || avatarUrl !== profile.avatar_url;
-
-  const handleAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    setBusy(true);
-    try {
-      const up = await uploadFile("profiles", user.id, file);
-      setAvatarUrl(up.url);
-    } catch {
-      toast({ title: "Upload failed", variant: "destructive" });
-    } finally {
-      setBusy(false);
-    }
-  };
+  const dirty = name !== profile.display_name;
 
   const save = async () => {
     setBusy(true);
     const { error } = await supabase
       .from("profiles")
-      .update({ display_name: name.trim() || profile.display_name, avatar_url: avatarUrl })
+      .update({ display_name: name.trim() || profile.display_name })
       .eq("id", user.id);
     setBusy(false);
     if (error) {
@@ -64,15 +45,9 @@ export function ProfilePanel({ open, onOpenChange }: { open: boolean; onOpenChan
         </SheetHeader>
         <div className="space-y-5 mt-6">
           <div className="flex items-center gap-4">
-            <Avatar className="h-16 w-16">
-              {avatarUrl && <AvatarImage src={avatarUrl} />}
-              <AvatarFallback>{initials}</AvatarFallback>
-            </Avatar>
+            <CompanyAvatar name={name} size="lg" />
             <div>
-              <Label htmlFor="ava-pan" className="text-xs cursor-pointer text-primary hover:underline">
-                {busy ? <span className="inline-flex items-center"><Loader2 className="h-3 w-3 mr-1 animate-spin" />Uploading</span> : "Change avatar"}
-              </Label>
-              <input id="ava-pan" type="file" accept="image/*" className="hidden" onChange={handleAvatar} />
+              <p className="text-xs text-muted-foreground">Avatar uses the company logo</p>
             </div>
           </div>
 

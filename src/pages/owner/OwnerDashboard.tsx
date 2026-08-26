@@ -25,7 +25,7 @@ import { ownerCall } from "@/lib/ownerApi";
 import { RelativeTime } from "@/components/common/RelativeTime";
 import { OwnerLayout } from "@/components/owner/OwnerLayout";
 import { useOwnerAuth } from "@/hooks/useOwnerAuth";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { CompanyAvatar } from "@/components/profile/CompanyAvatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
@@ -433,12 +433,7 @@ export default function OwnerDashboard() {
                           <td className="px-5 py-3">
                             <div className="flex items-center gap-3">
                               <div className="relative shrink-0">
-                                <Avatar className="h-7 w-7">
-                                  {p.avatar_url && <AvatarImage src={p.avatar_url} alt={p.display_name || "User"} className="object-cover" />}
-                                  <AvatarFallback className="bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border border-emerald-500/20 text-[10px] font-semibold text-emerald-400/70">
-                                    {p.display_name?.charAt(0)?.toUpperCase() || "?"}
-                                  </AvatarFallback>
-                                </Avatar>
+                                <CompanyAvatar name={p.display_name || 'User'} size="sm" />
                                 <span
                                   className={cn(
                                     "absolute -bottom-0.5 -right-0.5 h-2 w-2 rounded-full border-2 border-[#0a0a0b]",

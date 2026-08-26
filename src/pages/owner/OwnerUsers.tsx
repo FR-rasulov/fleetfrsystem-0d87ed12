@@ -18,7 +18,7 @@ import { ownerCall } from "@/lib/ownerApi";
 import { RelativeTime } from "@/components/common/RelativeTime";
 import { OwnerLayout } from "@/components/owner/OwnerLayout";
 import { useOwnerAuth } from "@/hooks/useOwnerAuth";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { CompanyAvatar } from "@/components/profile/CompanyAvatar";
 import { cn } from "@/lib/utils";
 
 interface ProfileWithActivity {
@@ -318,12 +318,7 @@ export default function OwnerUsers() {
                         )}
                       >
                         <div className="relative shrink-0">
-                          <Avatar className="h-8 w-8">
-                            {user.avatar_url && <AvatarImage src={user.avatar_url} alt={user.display_name} className="object-cover" />}
-                            <AvatarFallback className="bg-gradient-to-br from-blue-500/20 to-emerald-600/10 border border-white/[0.08] text-[11px] font-semibold text-white/60">
-                              {user.display_name.charAt(0).toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
+                          <CompanyAvatar name={user.display_name} size="sm" />
                           <span
                             className={cn(
                               "absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0a0a0b]",
@@ -387,12 +382,7 @@ export default function OwnerUsers() {
 
                   {/* User profile card */}
                   <div className="flex items-center gap-3 mb-5">
-                    <Avatar className="h-12 w-12 shrink-0">
-                      {selectedUser.avatar_url && <AvatarImage src={selectedUser.avatar_url} alt={selectedUser.display_name} className="object-cover" />}
-                      <AvatarFallback className="bg-gradient-to-br from-blue-500/20 to-emerald-600/10 border border-white/[0.08] text-sm font-semibold text-white/70">
-                        {selectedUser.display_name.charAt(0).toUpperCase()}
-                      </AvatarFallback>
-                    </Avatar>
+                    <CompanyAvatar name={selectedUser.display_name} size="lg" />
                     <div className="min-w-0">
                       <h2 className="text-sm font-semibold text-white/80 truncate">{selectedUser.display_name}</h2>
                       <p className="text-[11px] text-white/40 truncate">{selectedUser.email}</p>

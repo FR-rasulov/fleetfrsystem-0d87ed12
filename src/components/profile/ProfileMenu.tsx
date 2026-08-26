@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LogOut, Settings as SettingsIcon, User as UserIcon } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { CompanyAvatar } from "@/components/profile/CompanyAvatar";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -16,16 +16,12 @@ export function ProfileMenu() {
 
   if (!profile) return null;
   const name = profile.display_name || profile.email;
-  const initials = name.split(/\s+/).slice(0, 2).map((s) => s[0]?.toUpperCase()).join("");
 
   return (
     <>
       <DropdownMenu>
         <DropdownMenuTrigger aria-label={`Account menu for ${name}`} className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent/50 transition-colors outline-none">
-          <Avatar className="h-7 w-7">
-            {profile.avatar_url && <AvatarImage src={profile.avatar_url} />}
-            <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-          </Avatar>
+          <CompanyAvatar name={name} size="sm" />
           <span className="hidden md:inline text-sm font-medium max-w-[140px] truncate">{name}</span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-56">
