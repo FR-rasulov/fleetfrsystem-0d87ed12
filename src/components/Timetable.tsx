@@ -108,9 +108,8 @@ export function Timetable({ agents: agentsProp }: { agents?: { id: string; name:
   const { state, addShift, updateShift, deleteShift } = useFleet();
   const [modal, setModal] = useState<{ agentId: string; day: WeekDay } | null>(null);
 
-  // Real registered users are passed in by the Control Panel; fall back to the
-  // legacy agent list only when no roster was provided.
-  const agents = agentsProp ?? state.agents;
+  // Real registered users are passed in by the Control Panel.
+  const agents = useMemo(() => agentsProp ?? [], [agentsProp]);
 
   // Build Tashkent-converted shifts per agent/day
   // NOTE: hooks must be called unconditionally, before any early return
