@@ -26,6 +26,21 @@ function mondayOf(d: Date): Date {
   return x;
 }
 
+/** Normalize any date string to YYYY-MM-DD for consistent key matching. */
+function toYMD(date: Date): string {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function normalizeWeekStart(raw: string): string {
+  // If already YYYY-MM-DD (10 chars), return as-is
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  // Otherwise parse and normalize
+  return toYMD(new Date(raw));
+}
+
 function fmtWeekShort(iso: string): string {
   const d = new Date(iso);
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -36,7 +51,7 @@ function rangeWeeks(count: number): string[] {
   const out: string[] = [];
   for (let i = count - 1; i >= 0; i--) {
     const d = new Date(start.getTime() - i * MS_WEEK);
-    out.push(d.toISOString());
+    out.push(toYMD(d));
   }
   return out;
 }
@@ -68,7 +83,7 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
     const endMonday = mondayOf(new Date());
     const out: string[] = [];
     for (let t = start.getTime(); t <= endMonday.getTime(); t += MS_WEEK) {
-      out.push(new Date(t).toISOString());
+      out.push(toYMD(new Date(t)));
     }
     return out;
   }, [range, state.inspections, vehicles]);
@@ -77,15 +92,20 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
   const missedStatus = state.inspectionStatuses.find(s => /miss/i.test(s.name));
   const doneStatus = state.inspectionStatuses.find(s => /done/i.test(s.name));
 
-  // Lookup map
+  // Lookup map — normalize weekStart to YYYY-MM-DD for consistent keys
   const inspMap = useMemo(() => {
     const m = new Map<string, WeeklyInspection>();
-    state.inspections.forEach(i => m.set(`${i.vehicleId}::${i.weekStart}`, i));
+    state.inspections.forEach(i => {
+      const key = `${i.vehicleId}::${normalizeWeekStart(i.weekStart)}`;
+      // Keep the earliest record if duplicates exist due to format mismatch
+      if (!m.has(key)) m.set(key, { ...i, weekStart: normalizeWeekStart(i.weekStart) });
+    });
     return m;
   }, [state.inspections]);
 
   const getCell = (vehicleId: string, weekStart: string): { insp: WeeklyInspection; effectiveStatusId: string } => {
-    const existing = inspMap.get(`${vehicleId}::${weekStart}`);
+    const normalizedWeek = normalizeWeekStart(weekStart);
+    const existing = inspMap.get(`${vehicleId}::${normalizedWeek}`);
     const now = Date.now();
     const weekEnd = new Date(weekStart).getTime() + MS_WEEK;
     if (existing) {
@@ -101,9 +121,9 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
     }
     // Synthetic pending; missed if past
     const synthetic: WeeklyInspection = {
-      id: `synthetic-${vehicleId}-${weekStart}`,
+      id: `synthetic-${vehicleId}-${normalizedWeek}`,
       vehicleId,
-      weekStart,
+      weekStart: normalizedWeek,
       statusId: pendingStatus?.id || '',
       attachments: [],
       updatedAt: new Date().toISOString(),
@@ -148,12 +168,13 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
 
   const quickComplete = (vehicleId: string, weekStart: string) => {
     if (!doneStatus) return;
-    const existing = inspMap.get(`${vehicleId}::${weekStart}`);
+    const normalizedWeek = normalizeWeekStart(weekStart);
+    const existing = inspMap.get(`${vehicleId}::${normalizedWeek}`);
     const now = new Date().toISOString();
     upsertInspection({
       id: existing?.id || uuid(),
       vehicleId,
-      weekStart,
+      weekStart: normalizedWeek,
       statusId: doneStatus.id,
       notes: existing?.notes,
       attachments: existing?.attachments || [],
@@ -268,17 +289,17 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
           companyId={companyId}
           vehicle={vehicles.find(x => x.id === editorCell.vehicleId)!}
           weekStart={editorCell.weekStart}
-          existing={inspMap.get(`${editorCell.vehicleId}::${editorCell.weekStart}`)}
+          existing={inspMap.get(`${editorCell.vehicleId}::${normalizeWeekStart(editorCell.weekStart)}`)}
           statuses={state.inspectionStatuses}
           defaultStatusId={pendingStatus?.id || ''}
           onClose={() => setEditorCell(null)}
-          onSave={(insp) => { upsertInspection(insp); setEditorCell(null); }}
+          onSave={(insp) => { upsertInspection({ ...insp, weekStart: normalizeWeekStart(insp.weekStart) }); setEditorCell(null); }}
           onDelete={() => {
-            const ex = inspMap.get(`${editorCell.vehicleId}::${editorCell.weekStart}`);
+            const ex = inspMap.get(`${editorCell.vehicleId}::${normalizeWeekStart(editorCell.weekStart)}`);
             if (ex) deleteInspection(ex.id);
             setEditorCell(null);
           }}
-          onQuickComplete={() => { quickComplete(editorCell.vehicleId, editorCell.weekStart); setEditorCell(null); }}
+          onQuickComplete={() => { quickComplete(editorCell.vehicleId, normalizeWeekStart(editorCell.weekStart)); setEditorCell(null); }}
         />
       )}
 

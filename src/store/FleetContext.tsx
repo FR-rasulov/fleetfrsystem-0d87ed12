@@ -405,10 +405,20 @@ const inspStatusToRow = (s: InspectionStatus) => ({
   color: s.color,
   is_final: !!s.isFinal,
 });
+/* ── Week-start normalization (YYYY-MM-DD) ── */
+function normalizeWeekStart(raw: string): string {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
+  const d = new Date(raw);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 const inspectionFromRow = (r: any): WeeklyInspection => ({
   id: r.id,
   vehicleId: r.vehicle_id,
-  weekStart: r.week_start,
+  weekStart: normalizeWeekStart(r.week_start),
   statusId: r.status_id,
   notes: r.notes || undefined,
   attachments: r.attachments || [],
@@ -2062,10 +2072,11 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     },
     upsertInspection: async (inspection) => {
       const actor = getCurrentActor();
-      const existingInsp = stateRef.current.inspections.find((i) => i.id === inspection.id);
+      const normalizedInsp = { ...inspection, weekStart: normalizeWeekStart(inspection.weekStart) };
+      const existingInsp = stateRef.current.inspections.find((i) => i.id === normalizedInsp.id);
       const isNew = !existingInsp;
       const next: WeeklyInspection = {
-        ...inspection,
+        ...normalizedInsp,
         updatedAt: new Date().toISOString(),
         createdBy: isNew && actor
           ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl }
