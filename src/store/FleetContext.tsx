@@ -582,6 +582,31 @@ const stopFromRow = (r: any): ServiceStop => ({
   note: r.note || undefined,
   createdAt: r.created_at,
 });
+/** Detect meaningful field changes between two Case snapshots and produce a human-readable summary. */
+function getCaseChanges(prev: Case, next: Case): { fields: string[]; summary: string } {
+  const fieldLabels: Record<string, string> = {
+    companyId: 'Company',
+    vehicleId: 'Vehicle',
+    driverName: 'Driver',
+    category: 'Category',
+    issueDescription: 'Description',
+    statusId: 'Status',
+    agentId: 'Agent',
+    responsibleParty: 'Responsible party',
+    resolutionMethodId: 'Resolution',
+    operationalOutcomeId: 'Outcome',
+    address: 'Address',
+    caseNumber: 'Case number',
+  };
+  const changed: string[] = [];
+  for (const key of Object.keys(fieldLabels)) {
+    const a = (prev as any)[key];
+    const b = (next as any)[key];
+    if (a !== b) changed.push(fieldLabels[key]);
+  }
+  return { fields: changed, summary: changed.join(', ') };
+}
+
 const paymentFromRow = (r: any): Payment => ({
   id: r.id,
   caseId: r.case_id,
@@ -1390,8 +1415,15 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           .from("cases")
           .insert(caseToRow(c));
         if (error) throw error;
-        addLog(c.id, "created", `Case ${c.caseNumber} created`);
-        logActivity({ action: "case.created", entityType: "case", entityId: c.id, metadata: { caseNumber: c.caseNumber } });
+        addLog(c.id, "created", `Case ${c.caseNumber} created`, {
+          caseNumber: c.caseNumber,
+          companyId: c.companyId,
+          vehicleId: c.vehicleId,
+          driverName: c.driverName,
+          category: c.category,
+          issueDescription: c.issueDescription,
+        });
+        logActivity({ action: "case.created", entityType: "case", entityId: c.id, metadata: { caseNumber: c.caseNumber, companyId: c.companyId, vehicleId: c.vehicleId, driverName: c.driverName, category: c.category } });
       } catch (e) {
         logErr("insert case", e);
         dispatch({ type: "DELETE_CASE", payload: c.id });
@@ -1411,6 +1443,18 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           .update(patch)
           .eq("id", c.id);
         if (error) throw error;
+        // Detect meaningful field changes and log each as an activity entry
+        if (existing) {
+          const changes = getCaseChanges(existing, c);
+          if (changes.fields.length > 0) {
+            addLog(
+              c.id,
+              "updated",
+              `Updated ${changes.summary} on Case ${c.caseNumber}`,
+              { fields: changes.fields.join(','), caseNumber: c.caseNumber },
+            );
+          }
+        }
         logActivity({ action: "case.updated", entityType: "case", entityId: c.id, metadata: { caseNumber: c.caseNumber } });
       } catch (e) {
         logErr("update case", e);
@@ -1432,6 +1476,16 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           .update(patch)
           .eq("id", id);
         if (error) throw error;
+        // Detect meaningful field changes and log each as an activity entry
+        const changes = getCaseChanges(current, next);
+        if (changes.fields.length > 0) {
+          addLog(
+            id,
+            "updated",
+            `Updated ${changes.summary} on Case ${current.caseNumber}`,
+            { fields: changes.fields.join(','), caseNumber: current.caseNumber },
+          );
+        }
         logActivity({ action: "case.updated", entityType: "case", entityId: id, metadata: { caseNumber: current.caseNumber } });
       } catch (e) {
         logErr("patch case", e);
@@ -1883,7 +1937,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           // Remove the original green payment-added activity
           // Only the gray audit/removal entry should remain
           const origLog = stateRef.current.activityLog.find(
-            (l) => l.type === "payment" && l.metadata?.paymentId === id
+            (l) => l.caseId === p.caseId && l.type === "payment" && l.metadata?.paymentId === id
           );
           if (origLog) {
             dispatch({ type: "DELETE_LOG", payload: origLog.id });
@@ -2433,10 +2487,10 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         });
     },
     removeCaseShop: (id) => {
-      const cs = state.caseShops.find((x) => x.id === id);
+      const cs = stateRef.current.caseShops.find((x) => x.id === id);
       dispatch({
         type: "LOAD_STATE",
-        payload: { caseShops: state.caseShops.filter((c) => c.id !== id) },
+        payload: { caseShops: stateRef.current.caseShops.filter((c) => c.id !== id) },
       });
       supabase
         .from("case_shops")
@@ -2447,7 +2501,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         });
       if (cs) {
         // Remove the original "Shop linked" activity bubble (matched by refId)
-        const orig = state.activityLog.find(
+        const orig = stateRef.current.activityLog.find(
           (l) => l.caseId === cs.caseId && l.metadata?.refId === cs.id,
         );
         if (orig) {
@@ -2496,7 +2550,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           .eq("id", id);
         if (error) throw error;
         // Remove the original "Service stop added" activity bubble (matched by refId)
-        const orig = state.activityLog.find(
+        const orig = stateRef.current.activityLog.find(
           (l) => l.caseId === owningCaseId && l.metadata?.refId === id,
         );
         if (orig) {

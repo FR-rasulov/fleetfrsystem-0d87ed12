@@ -10,7 +10,7 @@ export function StatusBadge({ name, color, size = 'sm' }: StatusBadgeProps) {
   return (
     <span
       className={cn(
-        'inline-flex items-center gap-1.5 font-medium rounded-full',
+        'inline-flex items-center gap-1.5 font-medium rounded-full whitespace-nowrap shrink-0',
         size === 'sm' ? 'text-[11px] px-2 py-0.5' : 'text-xs px-2.5 py-1'
       )}
       style={{ backgroundColor: `${color}18`, color }}

@@ -2050,6 +2050,7 @@ export default function CaseDetail() {
                   if (
                     log.type === "status_change" ||
                     log.type === "created" ||
+                    log.type === "updated" ||
                     log.type === "system"
                   ) {
                     return (

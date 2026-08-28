@@ -566,10 +566,10 @@ export default function MaintenanceCompliance() {
                     <span className="text-xs text-muted-foreground">{r.companyName}</span>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1', pmTone(r.pmKind))}>
+                    <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 whitespace-nowrap', pmTone(r.pmKind))}>
                       <Wrench className="h-2.5 w-2.5" /> {pmLabel(r.pmKind)}
                     </span>
-                    <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1', ct.cls)}>
+                    <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 whitespace-nowrap', ct.cls)}>
                       <ShieldCheck className="h-2.5 w-2.5" /> {compLabel(r.comp.kind)}
                     </span>
                     {r.pmRemaining !== null && (
@@ -641,10 +641,10 @@ export default function MaintenanceCompliance() {
                       <div className="flex flex-col gap-1">
                         <span>{r.v.unitNumber}</span>
                         <div className="flex flex-col gap-0.5">
-                          <span className={cn('text-[9px] px-1 py-0.5 rounded border inline-flex items-center gap-1 w-fit', pmTone(r.pmKind))}>
+                          <span className={cn('text-[9px] px-1 py-0.5 rounded border inline-flex items-center gap-1 w-fit shrink-0 whitespace-nowrap', pmTone(r.pmKind))}>
                             <Wrench className="h-2.5 w-2.5" /> {pmLabel(r.pmKind)}
                           </span>
-                          <span className={cn('text-[9px] px-1 py-0.5 rounded border inline-flex items-center gap-1 w-fit', ct.cls)}>
+                          <span className={cn('text-[9px] px-1 py-0.5 rounded border inline-flex items-center gap-1 w-fit shrink-0 whitespace-nowrap', ct.cls)}>
                             <ShieldCheck className="h-2.5 w-2.5" /> {compLabel(r.comp.kind)}
                           </span>
                         </div>
@@ -655,7 +655,7 @@ export default function MaintenanceCompliance() {
                     <td className="px-3 py-2 text-xs">{[r.v.model, r.v.year].filter(Boolean).join(' • ') || '—'}</td>
                     <td className="px-3 py-2 text-xs font-mono text-muted-foreground truncate max-w-[160px]" title={r.v.vin}>{r.v.vin || '—'}</td>
                     <td className="px-3 py-2">
-                      <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1', pmTone(r.pmKind))}>
+                      <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 whitespace-nowrap', pmTone(r.pmKind))}>
                         {pmLabel(r.pmKind)}
                       </span>
                     </td>
@@ -666,7 +666,7 @@ export default function MaintenanceCompliance() {
                       {r.v.currentMileage ? r.v.currentMileage.toLocaleString() : '—'}
                     </td>
                     <td className="px-3 py-2">
-                      <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1', ct.cls)}>
+                      <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 whitespace-nowrap', ct.cls)}>
                         {compLabel(r.comp.kind)}
                       </span>
                     </td>
