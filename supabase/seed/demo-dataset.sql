@@ -664,14 +664,14 @@ ON CONFLICT (id) DO NOTHING;
 DO $$
 DECLARE
   v_monday date;
-  v_week text[];
+  v_week date[];
   i int;
 BEGIN
   v_monday := date_trunc('week', current_date)::date;
-  v_week := ARRAY[]::text[];
+  v_week := ARRAY[]::date[];
 
   FOR i IN REVERSE 5..0 LOOP
-    v_week := array_append(v_week, (v_monday - (i * 7))::text);
+    v_week := array_append(v_week, (v_monday - (i * 7))::date);
   END LOOP;
 
   -- T-101: Done weeks 1-4, Needs Review week 5
