@@ -13,7 +13,7 @@
 --
 -- IMPORTANT:
 --   - Run this AFTER all migrations have been applied.
---   - Run this via the Supabase SQL Editor (service_role required for auth.users).
+--   - Run this with elevated privileges (service_role). Users are resolved from public.profiles.
 --   - Safe to re-run: uses ON CONFLICT DO NOTHING for all inserts.
 --   - Section 0 resolves real auth user UUIDs. If no auth users exist yet,
 --     user-dependent data (cases.agent_id, shifts.agent_id, etc.) will reference
@@ -844,7 +844,7 @@ DECLARE
   v_user_c_name text;
   v_user_count int;
 BEGIN
-  SELECT count(*) INTO v_user_count FROM auth.users;
+  SELECT count(*) INTO v_user_count FROM public.profiles;
 
   IF v_user_count = 0 THEN
     RAISE NOTICE 'No auth users found. Placeholder UUIDs remain. Create accounts via the app UI, then re-run this seed.';
@@ -852,20 +852,14 @@ BEGIN
   END IF;
 
   -- Fetch the first 3 users ordered by account creation (oldest first)
-  SELECT u.id, COALESCE(p.display_name, u.raw_user_meta_data->>'full_name', split_part(u.email, '@', 1))
-    INTO v_user_a, v_user_a_name
-    FROM auth.users u LEFT JOIN public.profiles p ON p.id = u.id
-    ORDER BY u.created_at ASC LIMIT 1;
+  SELECT p.id, p.display_name INTO v_user_a, v_user_a_name
+    FROM public.profiles p ORDER BY p.created_at ASC LIMIT 1;
 
-  SELECT u.id, COALESCE(p.display_name, u.raw_user_meta_data->>'full_name', split_part(u.email, '@', 1))
-    INTO v_user_b, v_user_b_name
-    FROM auth.users u LEFT JOIN public.profiles p ON p.id = u.id
-    ORDER BY u.created_at ASC OFFSET 1 LIMIT 1;
+  SELECT p.id, p.display_name INTO v_user_b, v_user_b_name
+    FROM public.profiles p ORDER BY p.created_at ASC OFFSET 1 LIMIT 1;
 
-  SELECT u.id, COALESCE(p.display_name, u.raw_user_meta_data->>'full_name', split_part(u.email, '@', 1))
-    INTO v_user_c, v_user_c_name
-    FROM auth.users u LEFT JOIN public.profiles p ON p.id = u.id
-    ORDER BY u.created_at ASC OFFSET 2 LIMIT 1;
+  SELECT p.id, p.display_name INTO v_user_c, v_user_c_name
+    FROM public.profiles p ORDER BY p.created_at ASC OFFSET 2 LIMIT 1;
 
   RAISE NOTICE 'Resolved auth users:';
   IF v_user_a IS NOT NULL THEN RAISE NOTICE '  USER_A (admin): % - %', v_user_a, v_user_a_name; END IF;
