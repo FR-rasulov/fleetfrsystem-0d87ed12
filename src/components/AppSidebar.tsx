@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FolderOpen, Building2, Settings, Sun, Moon, BarChart3, Gauge, Container, Image as ImageIcon, Wrench, ShieldCheck, Inbox, Bell } from 'lucide-react';
+import { LayoutDashboard, FolderOpen, Building2, Settings, Sun, Moon, BarChart3, Gauge, Container, Image as ImageIcon, Wrench, ShieldCheck, Inbox } from 'lucide-react';
 import { useNotificationContext } from '@/hooks/useNotificationContext';
 import { useTheme } from '@/hooks/useTheme';
 import { useBranding } from '@/store/BrandingContext';
@@ -28,7 +28,7 @@ export function AppSidebar() {
   const { branding } = useBranding();
 
   return (
-    <aside className="hidden md:flex flex-col w-[220px] min-h-screen border-r border-border bg-sidebar">
+    <aside className="hidden md:flex flex-col w-[220px] h-screen sticky top-0 border-r border-border bg-sidebar">
       <div className="flex items-center gap-2.5 px-5 h-14 border-b border-border">
         <BrandLogo className="h-5 w-5 object-contain" iconClassName="h-5 w-5 text-primary" interactive />
         <span className="font-semibold text-sm text-foreground tracking-tight">{branding.name}</span>

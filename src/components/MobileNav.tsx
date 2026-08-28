@@ -3,9 +3,10 @@ import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, FolderOpen, Building2, Settings,
   Menu, X, BarChart3, Gauge, Container, Wrench,
-  Image as ImageIcon, ShieldCheck, Inbox,
+  Image as ImageIcon, ShieldCheck, Inbox, Sun, Moon,
 } from 'lucide-react';
 import { useBranding } from '@/store/BrandingContext';
+import { useTheme } from '@/hooks/useTheme';
 import { BrandLogo } from '@/components/brand/BrandLogo';
 import { cn } from '@/lib/utils';
 
@@ -27,6 +28,7 @@ export function MobileNav() {
   const [open, setOpen] = useState(false);
   const location = useLocation();
   const { branding } = useBranding();
+  const { theme, toggle } = useTheme();
 
   return (
     <div className="md:hidden">
@@ -46,7 +48,7 @@ export function MobileNav() {
             onClick={() => setOpen(false)}
           />
           {/* Slide-in drawer */}
-          <div className="fixed left-0 top-0 bottom-0 w-[280px] max-w-[85vw] bg-sidebar border-r border-border z-50 animate-fade-in shadow-xl">
+          <div className="fixed left-0 top-0 bottom-0 w-[280px] max-w-[85vw] bg-sidebar border-r border-border z-50 animate-fade-in shadow-xl flex flex-col">
             <div className="flex items-center justify-between px-5 h-14 border-b border-border">
               <div className="flex items-center gap-2.5">
                 <BrandLogo className="h-5 w-5 object-contain" iconClassName="h-5 w-5 text-primary" interactive />
@@ -60,14 +62,13 @@ export function MobileNav() {
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <nav className="flex flex-col gap-0.5 p-3 overflow-y-auto">
+            <nav className="flex-1 flex flex-col gap-0.5 p-3 overflow-y-auto">
               {navItems.map(item => {
                 const isActive = item.to === '/' ? location.pathname === '/' : location.pathname.startsWith(item.to);
                 return (
                   <NavLink
                     key={item.to}
                     to={item.to}
-                    onClick={() => setOpen(false)}
                     className={cn(
                       'flex items-center gap-2.5 px-3 py-2.5 rounded-md text-sm font-medium transition-colors',
                       isActive
@@ -81,6 +82,16 @@ export function MobileNav() {
                 );
               })}
             </nav>
+
+            <div className="p-3 border-t border-border">
+              <button
+                onClick={toggle}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors w-full"
+              >
+                {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                {theme === 'dark' ? 'Light Mode' : 'Dark Mode'}
+              </button>
+            </div>
           </div>
         </>
       )}

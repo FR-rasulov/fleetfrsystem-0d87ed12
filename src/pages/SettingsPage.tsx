@@ -2,12 +2,9 @@ import { useState } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Plus, Trash2, GripVertical, X, Pencil, Check, Circle } from 'lucide-react';
+import { Plus, Trash2, GripVertical, X, Pencil, Check } from 'lucide-react';
 import { v4 as uuid } from 'uuid';
 import type { WorkflowStatus, ResolutionMethod, OperationalOutcome } from '@/types';
-import { useCompanyUsers } from '@/hooks/useCompanyUsers';
-import { CompanyAvatar } from '@/components/profile/CompanyAvatar';
-import { cn } from '@/lib/utils';
 
 function DynamicListSection({ title, description, items, onSave }: {
   title: string;
@@ -206,7 +203,6 @@ function PartyMethodMatrix() {
 
 export default function SettingsPage() {
   const { state, setStatuses, setDropdowns, setResolutionMethods, setOperationalOutcomes } = useFleet();
-  const { users: companyUsers, loading: usersLoading } = useCompanyUsers();
   const [statuses, setLocalStatuses] = useState<WorkflowStatus[]>(state.statuses);
   const [dirty, setDirty] = useState(false);
 
@@ -258,28 +254,6 @@ export default function SettingsPage() {
           ))}
         </div>
         {dirty && <Button onClick={saveStatuses} size="sm" className="mt-3">Save Changes</Button>}
-      </div>
-
-      <div className="surface-1 rounded-lg border border-border p-5 mb-6">
-        <h2 className="text-sm font-semibold mb-4">Registered Users</h2>
-        <p className="text-xs text-muted-foreground mb-4">Real company roster, ordered by account creation date. Users are managed via authentication — add or remove users from the Owner Dashboard.</p>
-        {usersLoading ? (
-          <p className="text-xs text-muted-foreground italic">Loading roster…</p>
-        ) : companyUsers.length === 0 ? (
-          <p className="text-xs text-muted-foreground">No registered users yet</p>
-        ) : (
-          <div className="space-y-1.5">
-            {companyUsers.map(u => (
-              <div key={u.id} className="flex items-center gap-3 px-3 py-2 rounded-md bg-accent/30">
-                <CompanyAvatar name={u.name} size="sm" />
-                <div className="flex-1 min-w-0">
-                  <span className="text-sm font-medium truncate block">{u.name}</span>
-                </div>
-                <Circle className={cn('h-2.5 w-2.5 shrink-0', u.online ? 'fill-emerald-500 text-emerald-500' : 'fill-muted-foreground/30 text-muted-foreground/30')} />
-              </div>
-            ))}
-          </div>
-        )}
       </div>
 
       <DynamicListSection title="Payment Methods" description="Manage available payment methods for cases" items={state.dropdowns.paymentMethods} onSave={items => updateDropdownList('paymentMethods', items)} />
