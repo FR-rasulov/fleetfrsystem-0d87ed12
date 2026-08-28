@@ -649,9 +649,9 @@ ON CONFLICT (id) DO NOTHING;
 -- =============================================================================
 
 INSERT INTO public.case_shops (id, case_id, shop_id, shop_name_snapshot, shop_address_snapshot, shop_phone_snapshot, shop_email_snapshot, note, created_at) VALUES
-('cs-shop-01', 'cc000003-0000-0000-0000-000000000003', 'bb000001-0000-0000-0000-000000000001', 'Highway Heavy Truck Repair', '3200 Freeway Blvd, Columbus, OH 43204', '614-555-3001', 'dispatch@highwayheavy.com', 'Transmission rebuild. Parts ETA Aug 12. Shop estimate $6,200.', '2026-08-05T09:00:00Z'),
-('cs-shop-02', 'cc000008-0000-0000-0000-000000000008', 'bb000003-0000-0000-0000-000000000003', 'Fort Worth Trailer & Truck Center', '4501 NE 28th St, Fort Worth, TX 76117', '817-555-3003', 'shop@fwtc.com', 'Steering box rebuild. Appointment scheduled for Aug 22.', '2026-08-20T07:00:00Z'),
-('cs-shop-03', 'cc000012-0000-0000-0000-000000000012', 'bb000004-0000-0000-0000-000000000004', 'West Coast Fleet Solutions', '2600 E 223rd St, Carson, CA 90745', '310-555-3004', 'fleet@westcoastfleet.com', 'Floor panel replacement in progress. Bay 3.', '2026-08-12T07:00:00Z')
+('ca000001-0000-0000-0000-000000000000', 'cc000003-0000-0000-0000-000000000003', 'bb000001-0000-0000-0000-000000000001', 'Highway Heavy Truck Repair', '3200 Freeway Blvd, Columbus, OH 43204', '614-555-3001', 'dispatch@highwayheavy.com', 'Transmission rebuild. Parts ETA Aug 12. Shop estimate $6,200.', '2026-08-05T09:00:00Z'),
+('ca000002-0000-0000-0000-000000000000', 'cc000008-0000-0000-0000-000000000008', 'bb000003-0000-0000-0000-000000000003', 'Fort Worth Trailer & Truck Center', '4501 NE 28th St, Fort Worth, TX 76117', '817-555-3003', 'shop@fwtc.com', 'Steering box rebuild. Appointment scheduled for Aug 22.', '2026-08-20T07:00:00Z'),
+('ca000003-0000-0000-0000-000000000000', 'cc000012-0000-0000-0000-000000000012', 'bb000004-0000-0000-0000-000000000004', 'West Coast Fleet Solutions', '2600 E 223rd St, Carson, CA 90745', '310-555-3004', 'fleet@westcoastfleet.com', 'Floor panel replacement in progress. Bay 3.', '2026-08-12T07:00:00Z')
 ON CONFLICT (id) DO NOTHING;
 
 
