@@ -28,9 +28,17 @@ export default function AuthPage() {
 
   const handleGoogle = async () => {
     setBusy(true);
-    const res = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
-    if (res.error) {
-      toast({ title: "Google sign-in failed", description: String(res.error.message ?? res.error), variant: "destructive" });
+    try {
+      const res = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
+      if (res.error) {
+        toast({ title: "Google sign-in failed", description: String((res.error as any)?.message ?? res.error), variant: "destructive" });
+        setBusy(false);
+        return;
+      }
+      if (res.redirected) return; // browser navigates to Google
+      navigate("/", { replace: true });
+    } catch (err: any) {
+      toast({ title: "Google sign-in failed", description: err?.message ?? String(err), variant: "destructive" });
       setBusy(false);
     }
   };
@@ -40,7 +48,7 @@ export default function AuthPage() {
     setBusy(true);
     try {
       if (mode === "signup") {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: {
@@ -49,7 +57,11 @@ export default function AuthPage() {
           },
         });
         if (error) throw error;
-        toast({ title: "Check your email", description: "Confirm your address to finish signing up." });
+        if (data.session) {
+          navigate("/", { replace: true });
+        } else {
+          toast({ title: "Check your email", description: "Confirm your address to finish signing up." });
+        }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
