@@ -112,6 +112,17 @@ Deno.serve(async (req) => {
     const ownerId = await verify(body.token);
     if (!ownerId && action !== "logout") return json({ error: "unauthorized" }, 401);
 
+    // An owner that still owes a password change may only verify, change the
+    // password, or log out — no owner data or admin action is reachable first.
+    const mustChange = await (async () => {
+      const { data } = await admin.rpc("owner_must_change_password", { p_token: body.token });
+      return data === true;
+    })();
+    const PRE_CHANGE_ACTIONS = new Set(["logout", "verify", "change_password"]);
+    if (mustChange && !PRE_CHANGE_ACTIONS.has(action)) {
+      return json({ error: "password_change_required" }, 403);
+    }
+
     switch (action) {
       case "logout": {
         if (isStr(body.token, 200)) {
@@ -121,17 +132,22 @@ Deno.serve(async (req) => {
       }
 
       case "verify":
-        return json({ ok: true, owner_id: ownerId });
+        return json({ ok: true, owner_id: ownerId, must_change_password: mustChange });
 
       case "change_password": {
-        if (!isStr(body.new_password, 200) || (body.new_password as string).length < 8) {
+        if (!isStr(body.new_password, 200) || (body.new_password as string).length < 12) {
           return json({ error: "password_too_short" }, 400);
         }
         const { error } = await admin.rpc("owner_change_password", {
           p_token: body.token,
           p_new_password: body.new_password,
         });
-        if (error) return json({ error: "change_failed" }, 400);
+        if (error) {
+          return json(
+            { error: error.message?.includes("password_reuse") ? "password_reuse" : "change_failed" },
+            400,
+          );
+        }
         return json({ ok: true });
       }
 

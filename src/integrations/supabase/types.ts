@@ -463,6 +463,7 @@ export type Database = {
         Row: {
           created_at: string
           id: string
+          must_change_password: boolean
           password_hash: string
           updated_at: string
           username: string
@@ -470,6 +471,7 @@ export type Database = {
         Insert: {
           created_at?: string
           id?: string
+          must_change_password?: boolean
           password_hash: string
           updated_at?: string
           username: string
@@ -477,6 +479,7 @@ export type Database = {
         Update: {
           created_at?: string
           id?: string
+          must_change_password?: boolean
           password_hash?: string
           updated_at?: string
           username?: string
@@ -1186,11 +1189,16 @@ export type Database = {
         Args: { p_password: string; p_username: string }
         Returns: {
           expires_at: string
+          must_change_password: boolean
           owner_id: string
           token: string
         }[]
       }
       owner_logout: { Args: { p_token: string }; Returns: undefined }
+      owner_must_change_password: {
+        Args: { p_token: string }
+        Returns: boolean
+      }
       owner_verify_session: { Args: { p_token: string }; Returns: string }
     }
     Enums: {
