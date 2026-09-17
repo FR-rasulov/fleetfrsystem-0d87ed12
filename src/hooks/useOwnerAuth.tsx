@@ -77,7 +77,10 @@ export function OwnerAuthProvider({ children }: { children: ReactNode }) {
     })();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const login = useCallback(async (username: string, password: string): Promise<{ error?: string }> => {
+  const login = useCallback(async (
+    username: string,
+    password: string,
+  ): Promise<{ error?: string; mustChangePassword?: boolean }> => {
     try {
       const res = await ownerCall<{ session: OwnerLoginResult }>("login", { username, password });
       const result = res?.session;
