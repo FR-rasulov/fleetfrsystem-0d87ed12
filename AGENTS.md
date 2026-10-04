@@ -1,0 +1,1 @@
+Branding must flow through BrandingProvider and BrandLogo; persist confirmed identity locally and refresh it in the background to prevent default-brand flashes.

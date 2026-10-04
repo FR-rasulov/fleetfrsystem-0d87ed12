@@ -67,7 +67,7 @@ export default function OwnerLogin() {
         >
           <div className="flex flex-col items-center mb-8">
             <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border border-emerald-500/20 flex items-center justify-center mb-4">
-              <Shield className="h-7 w-7 text-emerald-400" />
+              <BrandLogo fallbackIcon={Shield} className="h-7 w-7 object-contain" iconClassName="h-7 w-7 text-emerald-400" />
             </div>
             <h1 className="text-xl font-semibold text-white/90 tracking-tight">Choose a new password</h1>
             <p className="text-sm text-white/40 mt-1.5 text-center">
