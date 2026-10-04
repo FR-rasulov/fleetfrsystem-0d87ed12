@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "@/hooks/use-toast";
+import { useBranding } from "@/store/BrandingContext";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export default function ResetPassword() {
   const [password, setPassword] = useState("");
@@ -14,6 +16,7 @@ export default function ResetPassword() {
   const [checking, setChecking] = useState(true);
   const [ready, setReady] = useState(false);
   const navigate = useNavigate();
+  const { branding } = useBranding();
 
   // The recovery link puts tokens in the URL; supabase-js exchanges them and
   // emits PASSWORD_RECOVERY / SIGNED_IN. Wait for a session before allowing a change.
@@ -70,6 +73,12 @@ export default function ResetPassword() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-background px-4">
       <div className="w-full max-w-sm rounded-xl border border-border/60 bg-card/40 backdrop-blur p-6 space-y-4">
+        <div className="flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-md bg-primary/10">
+            <BrandLogo className="h-5 w-5 object-contain" iconClassName="h-5 w-5 text-primary" />
+          </div>
+          <span className="font-semibold">{branding.name}</span>
+        </div>
         <h1 className="text-lg font-semibold">Set a new password</h1>
 
         {checking && (

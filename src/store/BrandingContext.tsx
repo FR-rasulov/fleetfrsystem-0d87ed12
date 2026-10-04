@@ -10,6 +10,30 @@ import { consumeInFlightBrandingFetch, syncFavicon } from "@/lib/favicon";
 
 /** Minimum interval between automatic re-fetches (tab focus). */
 const REFRESH_THROTTLE_MS = 5_000;
+const BRANDING_CACHE_KEY = "fleetops_branding";
+
+function readCachedBranding(): CompanyBranding {
+  try {
+    const raw = localStorage.getItem(BRANDING_CACHE_KEY);
+    if (!raw) return DEFAULT_BRANDING;
+    const parsed = JSON.parse(raw) as Partial<CompanyBranding>;
+    if (typeof parsed.name !== "string" || !parsed.name.trim()) return DEFAULT_BRANDING;
+    return {
+      name: parsed.name,
+      logoUrl: typeof parsed.logoUrl === "string" && parsed.logoUrl ? parsed.logoUrl : null,
+    };
+  } catch {
+    return DEFAULT_BRANDING;
+  }
+}
+
+function cacheBranding(branding: CompanyBranding) {
+  try {
+    localStorage.setItem(BRANDING_CACHE_KEY, JSON.stringify(branding));
+  } catch {
+    // Branding still works for this session when storage is unavailable.
+  }
+}
 
 interface BrandingContextValue {
   /** Centralized company branding — the single source of truth. */
@@ -26,7 +50,9 @@ interface BrandingContextValue {
 const BrandingContext = createContext<BrandingContextValue | undefined>(undefined);
 
 export function BrandingProvider({ children }: { children: ReactNode }) {
-  const [branding, setBranding] = useState<CompanyBranding>(DEFAULT_BRANDING);
+  // Start from the last confirmed identity so the default name/logo never
+  // flashes while a fresh signed logo URL is requested in the background.
+  const [branding, setBranding] = useState<CompanyBranding>(readCachedBranding);
   const [loading, setLoading] = useState(true);
   const fetchingRef = useRef(false);
   const lastFetchRef = useRef(0);
@@ -47,6 +73,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       const next = bootFetch ? await bootFetch.catch(() => null) : await getBranding();
       if (next) {
         setBranding(next);
+        cacheBranding(next);
         // The favicon is only ever changed based on CONFIRMED branding data,
         // so we never flash the default icon while a fetch is in flight.
         syncFavicon(next);
@@ -66,8 +93,18 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     refresh();
     const onFocus = () => refresh();
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== BRANDING_CACHE_KEY || !event.newValue) return;
+      const next = readCachedBranding();
+      setBranding(next);
+      syncFavicon(next);
+    };
     window.addEventListener("focus", onFocus);
-    return () => window.removeEventListener("focus", onFocus);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      window.removeEventListener("storage", onStorage);
+    };
   }, [refresh]);
 
   const update = useCallback(async (patch: { name: string; logoDataUrl?: string }) => {
@@ -76,6 +113,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
       logo_data_url: patch.logoDataUrl,
     });
     setBranding(next);
+    cacheBranding(next);
     // Apply + persist the new logo as the browser favicon right away.
     syncFavicon(next);
   }, []);
@@ -83,6 +121,7 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
   const reset = useCallback(async () => {
     const next = await apiResetBranding();
     setBranding(next);
+    cacheBranding(next);
     // Restore the default favicon and drop the persisted custom one.
     syncFavicon(next);
   }, []);

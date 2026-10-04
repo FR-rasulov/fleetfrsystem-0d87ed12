@@ -36,6 +36,7 @@ export function BrandLogo({
   const { branding } = useBranding();
   const [previewOpen, setPreviewOpen] = useState(false);
   const [hovered, setHovered] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
   const spanRef = useRef<HTMLSpanElement>(null);
   const openPreview = useCallback(() => setPreviewOpen(true), []);
   const closePreview = useCallback(() => {
@@ -48,12 +49,15 @@ export function BrandLogo({
   }, []);
   const longPress = useLongPress({ onLongPress: openPreview });
 
-  const visual = branding.logoUrl ? (
+  useEffect(() => setImageFailed(false), [branding.logoUrl]);
+
+  const visual = branding.logoUrl && !imageFailed ? (
     <img
       src={branding.logoUrl}
       alt={alt || `${branding.name} logo`}
-      className={className}
+      className={cn("object-contain", className)}
       draggable={false}
+      onError={() => setImageFailed(true)}
     />
   ) : (
     <Icon className={iconClassName} />
@@ -122,6 +126,7 @@ interface LogoPreviewProps {
 function LogoPreview({ fallbackIcon: Icon, onClose }: LogoPreviewProps) {
   const { branding } = useBranding();
   const { logoUrl, name } = branding;
+  const [imageFailed, setImageFailed] = useState(false);
 
   // Close on Escape for keyboard users.
   useEffect(() => {
@@ -154,11 +159,12 @@ function LogoPreview({ fallbackIcon: Icon, onClose }: LogoPreviewProps) {
           <X className="h-4 w-4" />
         </button>
         <div className="flex min-h-[180px] min-w-[220px] items-center justify-center">
-          {logoUrl ? (
+          {logoUrl && !imageFailed ? (
             <img
               src={logoUrl}
               alt={`${name} logo`}
               className="max-h-[60vh] max-w-[70vw] rounded-lg object-contain"
+              onError={() => setImageFailed(true)}
             />
           ) : (
             <div className="flex h-24 w-24 items-center justify-center rounded-2xl bg-accent/60">

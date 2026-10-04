@@ -1,5 +1,6 @@
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useBranding } from "@/store/BrandingContext";
+import { BrandLogo } from "@/components/brand/BrandLogo";
 import { cn } from "@/lib/utils";
 
 const sizes = {
@@ -34,10 +35,11 @@ export function CompanyAvatar({ name, size = "sm", className }: Props) {
 
   return (
     <Avatar className={cn(sizes[size], "shrink-0 border border-border/60", className)}>
-      {branding.logoUrl && (
-        <AvatarImage src={branding.logoUrl} alt={`${label} — ${branding.name}`} className="object-contain p-0.5" />
+      {branding.logoUrl ? (
+        <BrandLogo alt={`${label} — ${branding.name}`} className="h-full w-full object-contain p-0.5" iconClassName="h-full w-full" />
+      ) : (
+        <AvatarFallback className="bg-muted text-foreground/70">{initials}</AvatarFallback>
       )}
-      <AvatarFallback className="bg-muted text-foreground/70">{initials}</AvatarFallback>
     </Avatar>
   );
 }
