@@ -74,6 +74,7 @@ function ProtectedApp() {
 
   return (
     <AppLayout>
+      <Suspense fallback={<PageFallback />}>
       <Routes>
         <Route path="/" element={<Dashboard />} />
         <Route path="/cases" element={<Cases />} />
@@ -89,6 +90,7 @@ function ProtectedApp() {
         <Route path="/inbox" element={<Inbox />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </Suspense>
     </AppLayout>
   );
 }
@@ -110,6 +112,7 @@ function AppContent() {
           <BrowserRouter>
             <BrandingProvider>
               <RouteMeta />
+              <Suspense fallback={<PageFallback />}>
               <Routes>
                 {/* Owner Portal (isolated, separate from worker) */}
                 <Route path="/owner" element={<OwnerAuthProvider><Outlet /></OwnerAuthProvider>}>
@@ -137,6 +140,7 @@ function AppContent() {
                 }
               />
               </Routes>
+              </Suspense>
             </BrandingProvider>
           </BrowserRouter>
         </ConfirmProvider>
