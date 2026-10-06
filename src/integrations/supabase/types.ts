@@ -465,6 +465,9 @@ export type Database = {
           id: string
           must_change_password: boolean
           password_hash: string
+          totp_enabled: boolean
+          totp_pending_secret: string | null
+          totp_secret: string | null
           updated_at: string
           username: string
         }
@@ -473,6 +476,9 @@ export type Database = {
           id?: string
           must_change_password?: boolean
           password_hash: string
+          totp_enabled?: boolean
+          totp_pending_secret?: string | null
+          totp_secret?: string | null
           updated_at?: string
           username: string
         }
@@ -481,6 +487,9 @@ export type Database = {
           id?: string
           must_change_password?: boolean
           password_hash?: string
+          totp_enabled?: boolean
+          totp_pending_secret?: string | null
+          totp_secret?: string | null
           updated_at?: string
           username?: string
         }
@@ -585,6 +594,8 @@ export type Database = {
           created_at: string
           expires_at: string
           id: string
+          mfa_failures: number
+          mfa_pending: boolean
           owner_id: string
           revoked_at: string | null
           token_hash: string
@@ -593,6 +604,8 @@ export type Database = {
           created_at?: string
           expires_at?: string
           id?: string
+          mfa_failures?: number
+          mfa_pending?: boolean
           owner_id: string
           revoked_at?: string | null
           token_hash: string
@@ -601,6 +614,8 @@ export type Database = {
           created_at?: string
           expires_at?: string
           id?: string
+          mfa_failures?: number
+          mfa_pending?: boolean
           owner_id?: string
           revoked_at?: string | null
           token_hash?: string
