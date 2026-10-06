@@ -18,25 +18,34 @@ import { AppLayout } from "@/components/AppLayout";
 import { OfflineOverlay } from "@/components/OfflineOverlay";
 
 import Dashboard from "@/pages/Dashboard";
-import Cases from "@/pages/Cases";
-import CaseDetail from "@/pages/CaseDetail";
-import Fleet from "@/pages/Fleet";
-import Gallery from "@/pages/Gallery";
-import Companies from "@/pages/Companies";
-import Shops from "@/pages/Shops";
-import MaintenanceCompliance from "@/pages/MaintenanceCompliance";
-import Reports from "@/pages/Reports";
-import SettingsPage from "@/pages/SettingsPage";
-import ControlPanel from "@/pages/ControlPanel";
-import NotFound from "@/pages/NotFound";
 import AuthPage from "@/pages/Auth";
-import ResetPassword from "@/pages/ResetPassword";
-import Inbox from "@/pages/Inbox";
 import OwnerLogin from "@/pages/owner/OwnerLogin";
-import OwnerDashboard from "@/pages/owner/OwnerDashboard";
-import OwnerAnnouncements from "@/pages/owner/OwnerAnnouncements";
-import OwnerUsers from "@/pages/owner/OwnerUsers";
-import OwnerBranding from "@/pages/owner/OwnerBranding";
+import { lazy, Suspense } from "react";
+
+// Heavy pages load on demand so the first screen opens fast.
+const Cases = lazy(() => import("@/pages/Cases"));
+const CaseDetail = lazy(() => import("@/pages/CaseDetail"));
+const Fleet = lazy(() => import("@/pages/Fleet"));
+const Gallery = lazy(() => import("@/pages/Gallery"));
+const Companies = lazy(() => import("@/pages/Companies"));
+const Shops = lazy(() => import("@/pages/Shops"));
+const MaintenanceCompliance = lazy(() => import("@/pages/MaintenanceCompliance"));
+const Reports = lazy(() => import("@/pages/Reports"));
+const SettingsPage = lazy(() => import("@/pages/SettingsPage"));
+const ControlPanel = lazy(() => import("@/pages/ControlPanel"));
+const NotFound = lazy(() => import("@/pages/NotFound"));
+const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
+const Inbox = lazy(() => import("@/pages/Inbox"));
+const OwnerDashboard = lazy(() => import("@/pages/owner/OwnerDashboard"));
+const OwnerAnnouncements = lazy(() => import("@/pages/owner/OwnerAnnouncements"));
+const OwnerUsers = lazy(() => import("@/pages/owner/OwnerUsers"));
+const OwnerBranding = lazy(() => import("@/pages/owner/OwnerBranding"));
+
+const PageFallback = () => (
+  <div className="flex min-h-[40vh] items-center justify-center">
+    <div className="h-6 w-6 animate-spin rounded-full border-2 border-muted border-t-primary" />
+  </div>
+);
 import { AuthProvider, useAuth } from "@/hooks/useAuth";
 import { OwnerAuthProvider, useOwnerAuth } from "@/hooks/useOwnerAuth";
 import { NotificationProvider } from "@/hooks/useNotificationContext";

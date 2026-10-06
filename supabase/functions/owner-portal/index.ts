@@ -88,6 +88,9 @@ Deno.serve(async (req) => {
         p_username: username,
         p_password: password,
       });
+      if (error?.message?.includes("too_many_attempts")) {
+        return json({ error: "too_many_attempts" }, 429);
+      }
       if (error || !data?.[0]?.token) {
         console.error("owner login failed", error?.message);
         return json({ error: "invalid_credentials" }, 401);
