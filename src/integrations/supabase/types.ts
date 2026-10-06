@@ -559,6 +559,27 @@ export type Database = {
           },
         ]
       }
+      owner_login_attempts: {
+        Row: {
+          created_at: string
+          id: string
+          success: boolean
+          username: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          success?: boolean
+          username: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          success?: boolean
+          username?: string
+        }
+        Relationships: []
+      }
       owner_sessions: {
         Row: {
           created_at: string

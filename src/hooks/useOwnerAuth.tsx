@@ -99,6 +99,7 @@ export function OwnerAuthProvider({ children }: { children: ReactNode }) {
       return { mustChangePassword: needsChange };
     } catch (err: any) {
       const msg = String(err?.message || "");
+      if (msg.includes("too_many_attempts")) return { error: "Too many failed attempts. Try again in 15 minutes." };
       if (msg.includes("invalid_credentials")) return { error: "Invalid username or password" };
       return { error: "Login failed" };
     }
