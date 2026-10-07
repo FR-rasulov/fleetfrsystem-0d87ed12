@@ -23,6 +23,10 @@ interface OwnerAuthContextValue {
   mustChangePassword: boolean;
   loading: boolean;
   login: (username: string, password: string) => Promise<{ error?: string; mustChangePassword?: boolean }>;
+  /** "setup" = create a security word, "verify" = enter it; null when not in that step. */
+  securityStep: "setup" | "verify" | null;
+  submitSecurityWord: (word: string) => Promise<{ error?: string; mustChangePassword?: boolean }>;
+  cancelSecurityStep: () => void;
   changePassword: (newPassword: string) => Promise<{ error?: string }>;
   logout: () => Promise<void>;
   verifySession: () => Promise<boolean>;
@@ -38,6 +42,10 @@ export function OwnerAuthProvider({ children }: { children: ReactNode }) {
     () => localStorage.getItem(OWNER_MUST_CHANGE_KEY) === "1",
   );
   const [loading, setLoading] = useState(true);
+  // Password was accepted but the security word step is still owed.
+  const [pending, setPending] = useState<
+    { result: OwnerLoginResult; username: string; step: "setup" | "verify" } | null
+  >(null);
 
   const verifySession = useCallback(async (): Promise<boolean> => {
     const storedToken = localStorage.getItem(OWNER_TOKEN_KEY);
@@ -82,21 +90,13 @@ export function OwnerAuthProvider({ children }: { children: ReactNode }) {
     password: string,
   ): Promise<{ error?: string; mustChangePassword?: boolean }> => {
     try {
-      const res = await ownerCall<{ session: OwnerLoginResult }>("login", { username, password });
+      const res = await ownerCall<{ session: OwnerLoginResult; security_step?: "setup" | "verify" }>(
+        "login", { username, password },
+      );
       const result = res?.session;
       if (!result?.token) return { error: "Invalid username or password" };
-
-      localStorage.setItem(OWNER_TOKEN_KEY, result.token);
-      localStorage.setItem(OWNER_ID_KEY, result.owner_id);
-      localStorage.setItem(OWNER_USERNAME_KEY, username);
-      setToken(result.token);
-      setOwnerId(result.owner_id);
-      setUsername(username);
-      const needsChange = result.must_change_password === true;
-      setMustChangePassword(needsChange);
-      if (needsChange) localStorage.setItem(OWNER_MUST_CHANGE_KEY, "1");
-      else localStorage.removeItem(OWNER_MUST_CHANGE_KEY);
-      return { mustChangePassword: needsChange };
+      setPending({ result, username, step: res.security_step === "setup" ? "setup" : "verify" });
+      return {};
     } catch (err: any) {
       const msg = String(err?.message || "");
       if (msg.includes("too_many_attempts")) return { error: "Too many failed attempts. Try again in 15 minutes." };
@@ -104,6 +104,39 @@ export function OwnerAuthProvider({ children }: { children: ReactNode }) {
       return { error: "Login failed" };
     }
   }, []);
+
+  const submitSecurityWord = useCallback(async (
+    word: string,
+  ): Promise<{ error?: string; mustChangePassword?: boolean }> => {
+    if (!pending) return { error: "Please sign in again" };
+    if (pending.step === "setup" && word.trim().length < 4) {
+      return { error: "Use at least 4 characters" };
+    }
+    try {
+      await ownerCall("security_word", { token: pending.result.token, word });
+    } catch (err: any) {
+      const msg = String(err?.message || "");
+      if (msg.includes("wrong_word")) return { error: "That security word is not correct" };
+      if (msg.includes("word_too_short")) return { error: "Use at least 4 characters" };
+      setPending(null);
+      return { error: "Sign-in expired or too many wrong tries. Please sign in again." };
+    }
+    const { result, username: name } = pending;
+    localStorage.setItem(OWNER_TOKEN_KEY, result.token);
+    localStorage.setItem(OWNER_ID_KEY, result.owner_id);
+    localStorage.setItem(OWNER_USERNAME_KEY, name);
+    setToken(result.token);
+    setOwnerId(result.owner_id);
+    setUsername(name);
+    const needsChange = result.must_change_password === true;
+    setMustChangePassword(needsChange);
+    if (needsChange) localStorage.setItem(OWNER_MUST_CHANGE_KEY, "1");
+    else localStorage.removeItem(OWNER_MUST_CHANGE_KEY);
+    setPending(null);
+    return { mustChangePassword: needsChange };
+  }, [pending]);
+
+  const cancelSecurityStep = useCallback(() => setPending(null), []);
 
   const changePassword = useCallback(async (newPassword: string): Promise<{ error?: string }> => {
     if (newPassword.length < 12) return { error: "Password must be at least 12 characters" };
@@ -150,6 +183,9 @@ export function OwnerAuthProvider({ children }: { children: ReactNode }) {
         mustChangePassword,
         loading,
         login,
+        securityStep: pending?.step ?? null,
+        submitSecurityWord,
+        cancelSecurityStep,
         changePassword,
         logout,
         verifySession,
