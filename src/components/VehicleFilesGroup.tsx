@@ -1,3 +1,5 @@
+import { EmptyState } from '@/components/common/EmptyState';
+import { FileText } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { Plus, Truck, Container } from 'lucide-react';
 import { FileTile } from './FileTile';
@@ -113,7 +115,14 @@ export function VehicleFilesGroup({
       <div className="p-3">
         <UploadingRows uploads={pendingUploads} className="mb-3" />
         {visibleFiles.length === 0 ? (
-          <p className="text-xs text-muted-foreground text-center py-4">No files</p>
+          <EmptyState
+            compact
+            icon={FileText}
+            title="No files for this vehicle yet"
+            description="Add photos, registration or inspection papers."
+            actionLabel="Upload files"
+            onAction={() => inputRef.current?.click()}
+          />
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2">
             {visibleFiles.map(f => (

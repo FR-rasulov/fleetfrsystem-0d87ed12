@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/common/EmptyState";
 import { useState, useEffect } from "react";
 import { useFleet } from "@/store/FleetContext";
 import { useSearchParams } from "react-router-dom";
@@ -1049,11 +1050,14 @@ export default function Companies() {
           {/* CASES */}
           {activeTab === "cases" &&
             (cases.length === 0 ? (
-              <div className="surface-1 rounded-lg border border-border p-8 text-center">
-                <FolderOpen className="h-6 w-6 text-muted-foreground/40 mx-auto mb-2" />
-                <p className="text-sm text-muted-foreground">
-                  No cases for this company
-                </p>
+              <div className="surface-1 rounded-lg border border-border">
+                <EmptyState
+                  icon={FolderOpen}
+                  title="No cases for this company yet"
+                  description="When a truck or trailer needs repair, open a case to track it from start to finish."
+                  actionLabel="Add first case"
+                  onAction={() => navigate('/cases?new=1')}
+                />
               </div>
             ) : (
               <div className="surface-1 rounded-lg border border-border overflow-hidden">
