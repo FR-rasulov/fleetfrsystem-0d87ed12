@@ -82,18 +82,18 @@ Deno.serve(async (req) => {
     if (action === "login") {
       const { username, password } = body;
       if (!isStr(username, 200) || !isStr(password, 200)) {
-        return json({ error: "invalid_credentials" }, 400);
+        return json({ error: "invalid_credentials" });
       }
       const { data, error } = await admin.rpc("owner_login", {
         p_username: username,
         p_password: password,
       });
       if (error?.message?.includes("too_many_attempts")) {
-        return json({ error: "too_many_attempts" }, 429);
+        return json({ error: "too_many_attempts" });
       }
       if (error || !data?.[0]?.token) {
-        console.error("owner login failed", error?.message);
-        return json({ error: "invalid_credentials" }, 401);
+        // Expected user error: reply 200 with an error code so clients don't treat it as a crash
+        return json({ error: "invalid_credentials" });
       }
       const { data: step } = await admin.rpc("owner_security_word_status", { p_token: data[0].token });
       return json({ session: data[0], security_step: step ?? "verify" });
