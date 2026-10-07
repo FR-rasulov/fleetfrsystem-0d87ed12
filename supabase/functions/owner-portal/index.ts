@@ -95,7 +95,26 @@ Deno.serve(async (req) => {
         console.error("owner login failed", error?.message);
         return json({ error: "invalid_credentials" }, 401);
       }
-      return json({ session: data[0] });
+      const { data: step } = await admin.rpc("owner_security_word_status", { p_token: data[0].token });
+      return json({ session: data[0], security_step: step ?? "verify" });
+    }
+
+    // ---- second step: personal security word (pending session only) ----
+    if (action === "security_word") {
+      if (!isStr(body.token, 200) || !isStr(body.word, 200)) {
+        return json({ error: "invalid_word" }, 400);
+      }
+      const { data, error } = await admin.rpc("owner_complete_security_word", {
+        p_token: body.token,
+        p_word: body.word,
+      });
+      if (error) {
+        const m = error.message ?? "";
+        if (m.includes("word_too_short")) return json({ error: "word_too_short" }, 400);
+        return json({ error: "session_expired" }, 401);
+      }
+      if (data !== true) return json({ error: "wrong_word" }, 401);
+      return json({ ok: true });
     }
 
     // ---- public action: branding is read-only and shared with every user ----
