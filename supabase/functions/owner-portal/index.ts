@@ -82,18 +82,18 @@ Deno.serve(async (req) => {
     if (action === "login") {
       const { username, password } = body;
       if (!isStr(username, 200) || !isStr(password, 200)) {
-        return json({ error: "invalid_credentials" }, 400);
+        return json({ error: "invalid_credentials" });
       }
       const { data, error } = await admin.rpc("owner_login", {
         p_username: username,
         p_password: password,
       });
       if (error?.message?.includes("too_many_attempts")) {
-        return json({ error: "too_many_attempts" }, 429);
+        return json({ error: "too_many_attempts" });
       }
       if (error || !data?.[0]?.token) {
-        console.error("owner login failed", error?.message);
-        return json({ error: "invalid_credentials" }, 401);
+        // Expected user error: reply 200 with an error code so clients don't treat it as a crash
+        return json({ error: "invalid_credentials" });
       }
       const { data: step } = await admin.rpc("owner_security_word_status", { p_token: data[0].token });
       return json({ session: data[0], security_step: step ?? "verify" });
@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
     // ---- second step: personal security word (pending session only) ----
     if (action === "security_word") {
       if (!isStr(body.token, 200) || !isStr(body.word, 200)) {
-        return json({ error: "invalid_word" }, 400);
+        return json({ error: "invalid_word" });
       }
       const { data, error } = await admin.rpc("owner_complete_security_word", {
         p_token: body.token,
@@ -110,10 +110,10 @@ Deno.serve(async (req) => {
       });
       if (error) {
         const m = error.message ?? "";
-        if (m.includes("word_too_short")) return json({ error: "word_too_short" }, 400);
-        return json({ error: "session_expired" }, 401);
+        if (m.includes("word_too_short")) return json({ error: "word_too_short" });
+        return json({ error: "session_expired" });
       }
-      if (data !== true) return json({ error: "wrong_word" }, 401);
+      if (data !== true) return json({ error: "wrong_word" });
       return json({ ok: true });
     }
 
