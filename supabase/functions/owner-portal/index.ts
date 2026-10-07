@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
     // ---- second step: personal security word (pending session only) ----
     if (action === "security_word") {
       if (!isStr(body.token, 200) || !isStr(body.word, 200)) {
-        return json({ error: "invalid_word" }, 400);
+        return json({ error: "invalid_word" });
       }
       const { data, error } = await admin.rpc("owner_complete_security_word", {
         p_token: body.token,
@@ -110,10 +110,10 @@ Deno.serve(async (req) => {
       });
       if (error) {
         const m = error.message ?? "";
-        if (m.includes("word_too_short")) return json({ error: "word_too_short" }, 400);
-        return json({ error: "session_expired" }, 401);
+        if (m.includes("word_too_short")) return json({ error: "word_too_short" });
+        return json({ error: "session_expired" });
       }
-      if (data !== true) return json({ error: "wrong_word" }, 401);
+      if (data !== true) return json({ error: "wrong_word" });
       return json({ ok: true });
     }
 
