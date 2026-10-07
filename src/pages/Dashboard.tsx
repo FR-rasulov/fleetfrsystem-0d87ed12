@@ -1,3 +1,4 @@
+import { EmptyState } from '@/components/common/EmptyState';
 import { useFleet } from '@/store/FleetContext';
 import { FolderOpen, Building2, Truck, AlertCircle, BarChart3, Wrench, Briefcase, ChevronRight, Flame, DollarSign, ShieldCheck, PiggyBank, CreditCard } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -456,13 +457,13 @@ export default function Dashboard() {
           <h2 className="text-sm font-semibold">Recent Cases</h2>
         </div>
         {recentCases.length === 0 ? (
-          <div className="p-12 text-center">
-            <FolderOpen className="h-8 w-8 text-muted-foreground/40 mx-auto mb-3" />
-            <p className="text-sm text-muted-foreground">No cases yet</p>
-            <button onClick={() => navigate('/cases')} className="text-sm text-primary hover:underline mt-1">
-              Create your first case
-            </button>
-          </div>
+          <EmptyState
+            icon={FolderOpen}
+            title="No cases yet"
+            description="Your latest repair cases will show up here."
+            actionLabel="Add your first case"
+            onAction={() => navigate('/cases?new=1')}
+          />
         ) : (
           <div className="divide-y divide-border">
             {recentCases.map(c => {
