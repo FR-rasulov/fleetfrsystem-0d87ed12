@@ -465,6 +465,7 @@ export type Database = {
           id: string
           must_change_password: boolean
           password_hash: string
+          security_word_hash: string | null
           totp_enabled: boolean
           totp_pending_secret: string | null
           totp_secret: string | null
@@ -476,6 +477,7 @@ export type Database = {
           id?: string
           must_change_password?: boolean
           password_hash: string
+          security_word_hash?: string | null
           totp_enabled?: boolean
           totp_pending_secret?: string | null
           totp_secret?: string | null
@@ -487,6 +489,7 @@ export type Database = {
           id?: string
           must_change_password?: boolean
           password_hash?: string
+          security_word_hash?: string | null
           totp_enabled?: boolean
           totp_pending_secret?: string | null
           totp_secret?: string | null
@@ -1210,6 +1213,10 @@ export type Database = {
         Args: { p_new_password: string; p_token: string }
         Returns: undefined
       }
+      owner_complete_security_word: {
+        Args: { p_token: string; p_word: string }
+        Returns: boolean
+      }
       owner_create_announcement: {
         Args: {
           p_excluded_ids: string[]
@@ -1235,6 +1242,7 @@ export type Database = {
         Args: { p_token: string }
         Returns: boolean
       }
+      owner_security_word_status: { Args: { p_token: string }; Returns: string }
       owner_verify_session: { Args: { p_token: string }; Returns: string }
     }
     Enums: {
