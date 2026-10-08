@@ -85,7 +85,8 @@ Deno.serve(async (req) => {
         return json({ error: "invalid_credentials" });
       }
       const { data, error } = await admin.rpc("owner_login", {
-        p_username: username,
+        // Usernames are case-insensitive and ignore stray spaces ("Owner " == "owner")
+        p_username: username.trim().toLowerCase(),
         p_password: password,
       });
       if (error?.message?.includes("too_many_attempts")) {
