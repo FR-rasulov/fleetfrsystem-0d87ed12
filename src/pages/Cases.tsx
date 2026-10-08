@@ -1,8 +1,11 @@
-import { useMemo, useState, useCallback } from 'react';
+import { useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { useBranding } from '@/store/BrandingContext';
-import { useNavigate } from 'react-router-dom';
-import { Plus, Search, FolderOpen, FileDown } from 'lucide-react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Plus, Search, FolderOpen, FileDown, X, UserPlus, Keyboard } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
+import { EmptyState } from '@/components/common/EmptyState';
+import { useCompanyUsers } from '@/hooks/useCompanyUsers';
 import { JsonLd, collectionPage } from '@/components/seo/JsonLd';
 import { StatusBadge } from '@/components/StatusBadge';
 import { VinDisplay } from '@/components/VinDisplay';
@@ -17,7 +20,11 @@ import { exportCasesToExcel, buildExportRows } from '@/lib/caseExport';
 import { toast } from 'sonner';
 
 export default function Cases() {
-  const { state } = useFleet();
+  const { state, updateCaseStatus, patchCase } = useFleet();
+  const { users: staff } = useCompanyUsers();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const searchRef = useRef<HTMLInputElement>(null);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
   const { branding } = useBranding();
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
@@ -25,6 +32,16 @@ export default function Cases() {
   const [companyFilter, setCompanyFilter] = useState('all');
   const [showCreate, setShowCreate] = useState(false);
   const [exporting, setExporting] = useState(false);
+
+  // "Add first case" buttons elsewhere link here with ?new=1
+  useEffect(() => {
+    if (searchParams.get('new') === '1') {
+      setShowCreate(true);
+      const next = new URLSearchParams(searchParams);
+      next.delete('new');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   // Live status counts (only shown when count > 0)
   const statusCounts = useMemo(() => {
@@ -94,6 +111,66 @@ export default function Cases() {
       return true;
     })
     .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+  const filteredIds = filtered.map(c => c.id);
+  const allSelected = filteredIds.length > 0 && filteredIds.every(id => selected.has(id));
+  const someSelected = selected.size > 0;
+
+  const toggleOne = (id: string) =>
+    setSelected(prev => {
+      const n = new Set(prev);
+      n.has(id) ? n.delete(id) : n.add(id);
+      return n;
+    });
+  const toggleAll = () => setSelected(allSelected ? new Set() : new Set(filteredIds));
+  const clearSelection = () => setSelected(new Set());
+
+  // Drop selections that are no longer visible after filtering
+  const filteredKey = filteredIds.join(',');
+  useEffect(() => {
+    setSelected(prev => {
+      const visible = new Set(filteredKey ? filteredKey.split(',') : []);
+      const n = new Set([...prev].filter(id => visible.has(id)));
+      return n.size === prev.size ? prev : n;
+    });
+  }, [filteredKey]);
+
+  const bulkStatus = (statusId: string) => {
+    const status = state.statuses.find(s => s.id === statusId);
+    const ids = [...selected];
+    ids.forEach(id => updateCaseStatus(id, statusId));
+    toast.success(`${ids.length} case${ids.length === 1 ? '' : 's'} moved to ${status?.name ?? 'new status'}`);
+    clearSelection();
+  };
+
+  const bulkAssign = (agentId: string) => {
+    const user = staff.find(u => u.id === agentId);
+    const ids = [...selected];
+    ids.forEach(id => patchCase(id, c => ({ ...c, agentId: agentId === 'none' ? undefined : agentId })));
+    toast.success(
+      agentId === 'none'
+        ? `Unassigned ${ids.length} case${ids.length === 1 ? '' : 's'}`
+        : `Assigned ${ids.length} case${ids.length === 1 ? '' : 's'} to ${user?.name ?? 'agent'}`,
+    );
+    clearSelection();
+  };
+
+  // Keyboard shortcuts: "/" search, "N" new case, Ctrl/Cmd+A select all, Esc clear
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      const typing = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable || !!t.closest('[role="dialog"],[role="listbox"],[role="menu"]'));
+      if (e.key === 'Escape' && !typing && selected.size) { clearSelection(); return; }
+      if (typing || showCreate) return;
+      if (e.key === '/') { e.preventDefault(); searchRef.current?.focus(); }
+      else if ((e.key === 'n' || e.key === 'N') && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); setShowCreate(true); }
+      else if ((e.key === 'a' || e.key === 'A') && (e.metaKey || e.ctrlKey)) { e.preventDefault(); setSelected(new Set(filteredIds)); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  const agentName = (id?: string) => (id ? staff.find(u => u.id === id)?.name : undefined);
 
   // Determine active filter state for export filename
   const activeFilters = useMemo(() => {
@@ -167,10 +244,18 @@ export default function Cases() {
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Cases</h1>
           <p className="text-sm text-muted-foreground mt-1">{state.cases.length} total cases</p>
         </div>
-        <Button onClick={() => setShowCreate(true)} size="sm">
-          <Plus className="h-4 w-4 mr-1" />
-          New Case
-        </Button>
+        <div className="flex items-center gap-2">
+          <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] text-muted-foreground" title="Keyboard shortcuts">
+            <Keyboard className="h-3.5 w-3.5" />
+            <kbd className="px-1.5 py-0.5 rounded border border-border bg-muted font-mono">/</kbd> search
+            <kbd className="px-1.5 py-0.5 rounded border border-border bg-muted font-mono">N</kbd> new
+            <kbd className="px-1.5 py-0.5 rounded border border-border bg-muted font-mono">⌘A</kbd> select all
+          </span>
+          <Button onClick={() => setShowCreate(true)} size="sm">
+            <Plus className="h-4 w-4 mr-1" />
+            New Case
+          </Button>
+        </div>
       </div>
 
       {/* Status summary cards (live, only shown for statuses with count > 0) */}
@@ -222,8 +307,9 @@ export default function Cases() {
         <div className="relative flex-1">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
+            ref={searchRef}
             aria-label="Search cases"
-            placeholder="Search cases..."
+            placeholder="Search cases…  ( / )"
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="pl-9"
@@ -264,19 +350,103 @@ export default function Cases() {
         </Button>
       </div>
 
+      {someSelected && (
+        <div className="sticky top-2 z-20 mb-3 flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-card/95 backdrop-blur px-3 py-2 shadow-lg animate-fade-in">
+          <span className="text-sm font-medium mr-1">{selected.size} selected</span>
+          <Select onValueChange={bulkStatus}>
+            <SelectTrigger className="h-8 w-[160px] text-xs"><SelectValue placeholder="Change status" /></SelectTrigger>
+            <SelectContent>
+              {[...state.statuses].sort((a, b) => a.order - b.order).map(s => (
+                <SelectItem key={s.id} value={s.id}>
+                  <span className="inline-flex items-center gap-2">
+                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />{s.name}
+                  </span>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Select onValueChange={bulkAssign}>
+            <SelectTrigger className="h-8 w-[160px] text-xs">
+              <UserPlus className="h-3.5 w-3.5 mr-1 shrink-0" /><SelectValue placeholder="Assign to" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Unassigned</SelectItem>
+              {staff.map(u => <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Button variant="ghost" size="sm" className="h-8 ml-auto gap-1 text-xs" onClick={clearSelection}>
+            <X className="h-3.5 w-3.5" /> Clear <kbd className="hidden sm:inline ml-1 px-1 rounded border border-border font-mono text-[10px]">Esc</kbd>
+          </Button>
+        </div>
+      )}
+
       <div className="surface-1 rounded-lg border border-border overflow-hidden">
         {filtered.length === 0 ? (
-          <div className="p-12 text-center">
-            <FolderOpen className="h-8 w-8 text-muted-foreground/40 mx-auto mb-3" />
-            <p className="text-sm text-muted-foreground">
-              {state.cases.length === 0 ? 'No cases yet. Create your first case.' : 'No cases match your filters.'}
-            </p>
-          </div>
+          state.cases.length === 0 ? (
+            <EmptyState
+              icon={FolderOpen}
+              title="Add your first case"
+              description="Track a repair from the first call to the final payment — all in one place."
+              actionLabel="New case"
+              onAction={() => setShowCreate(true)}
+            />
+          ) : (
+            <div className="p-12 text-center">
+              <Search className="h-6 w-6 text-muted-foreground/40 mx-auto mb-3" />
+              <p className="text-sm text-muted-foreground">No cases match your filters.</p>
+              <Button variant="link" size="sm" onClick={() => { setSearch(''); setStatusFilter('all'); setCompanyFilter('all'); }}>
+                Clear filters
+              </Button>
+            </div>
+          )
         ) : (
-          <div className="overflow-x-auto -mx-3 sm:mx-0">
-            <table className="min-w-[700px] sm:min-w-0 w-full">
+          <>
+          {/* Mobile cards */}
+          <div className="md:hidden">
+            <label className="flex items-center gap-2 px-3 py-2 border-b border-border text-xs text-muted-foreground">
+              <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Select all cases" />
+              Select all ({filtered.length})
+            </label>
+            <ul className="divide-y divide-border">
+              {filtered.map(c => {
+                const status = state.statuses.find(s => s.id === c.statusId);
+                const company = state.companies.find(co => co.id === c.companyId);
+                const vehicle = state.vehicles.find(v => v.id === c.vehicleId);
+                const total = paymentsByCase.get(c.id) || 0;
+                const agent = agentName(c.agentId);
+                const isSel = selected.has(c.id);
+                return (
+                  <li key={c.id} className={cn('flex gap-3 px-3 py-3 transition-colors', isSel && 'bg-primary/5')}>
+                    <Checkbox checked={isSel} onCheckedChange={() => toggleOne(c.id)} aria-label={`Select case ${c.caseNumber}`} className="mt-1" />
+                    <button type="button" onClick={() => navigate(`/cases/${c.id}`)} className="flex-1 min-w-0 text-left">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-mono font-semibold">{c.caseNumber}</span>
+                        {status && <StatusBadge name={status.name} color={status.color} />}
+                      </div>
+                      <p className="text-sm mt-1 line-clamp-2">{c.issueDescription}</p>
+                      <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground">
+                        {vehicle && <span>{vehicle.type} <span className="text-foreground font-medium">{vehicle.unitNumber}</span></span>}
+                        <span className="truncate max-w-[140px]">{company?.name || '—'}</span>
+                        {c.driverName && <span>{c.driverName}</span>}
+                        {agent && <span className="text-primary">@{agent}</span>}
+                        {total > 0 && <span className="text-emerald-500 font-medium">${total.toFixed(2)}</span>}
+                        <span>{format(new Date(c.createdAt), 'MMM d')}</span>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full">
               <thead>
                 <tr className="border-b border-border">
+                  <th className="w-10 pl-4 py-2.5">
+                    <Checkbox checked={allSelected ? true : someSelected ? 'indeterminate' : false} onCheckedChange={toggleAll} aria-label="Select all cases" />
+                  </th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Case #</th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Vehicle</th>
                   <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden xl:table-cell">Model • Year</th>
@@ -298,8 +468,11 @@ export default function Cases() {
                     <tr
                       key={c.id}
                       onClick={() => navigate(`/cases/${c.id}`)}
-                      className="group hover:bg-accent/50 cursor-pointer transition-colors"
+                      className={cn('group hover:bg-accent/50 cursor-pointer transition-colors', selected.has(c.id) && 'bg-primary/5')}
                     >
+                      <td className="w-10 pl-4 py-2.5" onClick={e => e.stopPropagation()}>
+                        <Checkbox checked={selected.has(c.id)} onCheckedChange={() => toggleOne(c.id)} aria-label={`Select case ${c.caseNumber}`} />
+                      </td>
                       <td className="px-4 py-2.5">
                         <span className="text-xs font-mono font-medium">{c.caseNumber}</span>
                       </td>
@@ -351,6 +524,7 @@ export default function Cases() {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 
