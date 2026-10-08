@@ -404,7 +404,7 @@ export default function Cases() {
           {/* Mobile cards */}
           <div className="md:hidden">
             <label className="flex items-center gap-2 px-3 py-2 border-b border-border text-xs text-muted-foreground">
-              <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Select all cases" />
+              <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Select all cases" className="!min-h-0 !h-5 !w-5" />
               Select all ({filtered.length})
             </label>
             <ul className="divide-y divide-border">
@@ -417,7 +417,7 @@ export default function Cases() {
                 const isSel = selected.has(c.id);
                 return (
                   <li key={c.id} className={cn('flex gap-3 px-3 py-3 transition-colors', isSel && 'bg-primary/5')}>
-                    <Checkbox checked={isSel} onCheckedChange={() => toggleOne(c.id)} aria-label={`Select case ${c.caseNumber}`} className="mt-1" />
+                    <Checkbox checked={isSel} onCheckedChange={() => toggleOne(c.id)} aria-label={`Select case ${c.caseNumber}`} className="mt-0.5 !min-h-0 !h-5 !w-5" />
                     <button type="button" onClick={() => navigate(`/cases/${c.id}`)} className="flex-1 min-w-0 text-left">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-xs font-mono font-semibold">{c.caseNumber}</span>
