@@ -474,7 +474,7 @@ export default function Cases() {
                         <Checkbox checked={selected.has(c.id)} onCheckedChange={() => toggleOne(c.id)} aria-label={`Select case ${c.caseNumber}`} />
                       </td>
                       <td className="px-4 py-2.5">
-                        <span className="text-xs font-mono font-medium">{c.caseNumber}</span>
+                        <span className="text-xs font-mono font-medium whitespace-nowrap">{c.caseNumber}</span>
                       </td>
                       <td className="px-4 py-2.5 text-sm">
                         {vehicle ? (
@@ -492,7 +492,7 @@ export default function Cases() {
                         <span className="truncate block max-w-[250px] text-muted-foreground">{c.issueDescription}</span>
                       </td>
                       <td className="px-4 py-2.5">
-                        {status && <StatusBadge name={status.name} color={status.color} />}
+                        <span className="whitespace-nowrap">{status && <StatusBadge name={status.name} color={status.color} />}</span>
                       </td>
                       <td className="px-4 py-2.5 hidden md:table-cell">
                         {(() => {
