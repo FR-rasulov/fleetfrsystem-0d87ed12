@@ -41,7 +41,7 @@ export function AuditExportDialog() {
       }
       const name = `audit-trail_${from || "start"}_to_${to || "today"}.${kind}`;
       if (kind === "csv") exportAuditCsv(rows, name);
-      else await exportAuditPdf(rows, name, { brandName: branding.name, rangeLabel: `${from || "beginning"} → ${to || "today"}` });
+      else await exportAuditPdf(rows, name, { brandName: branding.name, rangeLabel: `${from || "beginning"} to ${to || "today"}` });
       toast.success(`Exported ${rows.length} event${rows.length === 1 ? "" : "s"}${rows.length >= 10000 ? " (limit reached — narrow the dates for more)" : ""}`);
     } catch {
       toast.error("Could not export the audit trail. Please try again.");
