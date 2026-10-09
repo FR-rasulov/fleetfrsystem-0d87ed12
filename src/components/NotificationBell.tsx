@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import { Bell, Megaphone, CheckCheck, ChevronRight } from "lucide-react";
+import { Bell, Megaphone, CheckCheck, ChevronRight, BarChart3 } from "lucide-react";
 import { useNotificationContext } from "@/hooks/useNotificationContext";
 import { RelativeTime } from "@/components/common/RelativeTime";
 
 export function NotificationBell() {
-  const { unreadAnnouncements, unreadNotifications, announcements, markAnnouncementRead, markAllAnnouncementsRead } = useNotificationContext();
+  const { unreadAnnouncements, unreadNotifications, announcements, notifications, markAnnouncementRead, markNotificationRead, markAllAnnouncementsRead, markAllNotificationsRead } = useNotificationContext();
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
@@ -24,9 +24,13 @@ export function NotificationBell() {
     return () => document.removeEventListener("mousedown", handler);
   }, [open]);
 
-  const recentUnread = announcements
-    .filter((a) => !a.is_read)
-    .slice(0, 5);
+  // Announcements and system notifications (e.g. weekly summary) in one list, newest first
+  const recentUnread = [
+    ...announcements.filter((a) => !a.is_read).map((a) => ({ ...a, kind: "announcement" as const })),
+    ...notifications.filter((n) => !n.is_read).map((n) => ({ ...n, kind: n.type === "weekly_report" ? ("report" as const) : ("notification" as const) })),
+  ]
+    .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
+    .slice(0, 6);
 
   return (
     <div ref={ref} className="relative">
@@ -50,7 +54,7 @@ export function NotificationBell() {
             <h3 className="text-sm font-semibold">Notifications</h3>
             {totalUnread > 0 && (
               <button
-                onClick={() => markAllAnnouncementsRead()}
+                onClick={() => { markAllAnnouncementsRead(); markAllNotificationsRead(); }}
                 className="text-[10px] text-primary hover:underline flex items-center gap-1"
               >
                 <CheckCheck className="h-3 w-3" />
@@ -71,20 +75,27 @@ export function NotificationBell() {
             <div className="max-h-[320px] overflow-y-auto divide-y divide-border">
               {recentUnread.map((a) => (
                 <button
-                  key={a.id}
+                  key={`${a.kind}-${a.id}`}
                   onClick={() => {
-                    markAnnouncementRead(a.id);
+                    if (a.kind === "announcement") markAnnouncementRead(a.id);
+                    else markNotificationRead(a.id);
                     setOpen(false);
                     navigate("/inbox");
                   }}
                   className="w-full flex items-start gap-3 px-4 py-3 text-left hover:bg-accent/50 transition-colors"
                 >
-                  <div className="h-7 w-7 rounded-lg bg-amber-500/10 border border-amber-500/10 flex items-center justify-center shrink-0 mt-0.5">
-                    <Megaphone className="h-3.5 w-3.5 text-amber-500" />
-                  </div>
+                  {a.kind === "report" ? (
+                    <div className="h-7 w-7 rounded-lg bg-primary/10 border border-primary/10 flex items-center justify-center shrink-0 mt-0.5">
+                      <BarChart3 className="h-3.5 w-3.5 text-primary" />
+                    </div>
+                  ) : (
+                    <div className="h-7 w-7 rounded-lg bg-amber-500/10 border border-amber-500/10 flex items-center justify-center shrink-0 mt-0.5">
+                      <Megaphone className="h-3.5 w-3.5 text-amber-500" />
+                    </div>
+                  )}
                   <div className="flex-1 min-w-0">
                     <p className="text-[13px] font-medium truncate">{a.title}</p>
-                    <p className="text-[11px] text-muted-foreground line-clamp-2 mt-0.5">
+                    <p className="text-[11px] text-muted-foreground line-clamp-3 mt-0.5">
                       {a.message}
                     </p>
                     <span className="text-[10px] text-muted-foreground/50 mt-1 block">
