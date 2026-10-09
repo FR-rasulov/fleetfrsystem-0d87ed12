@@ -1199,6 +1199,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      generate_weekly_fleet_summary: { Args: never; Returns: number }
       list_staff_directory: {
         Args: never
         Returns: {
