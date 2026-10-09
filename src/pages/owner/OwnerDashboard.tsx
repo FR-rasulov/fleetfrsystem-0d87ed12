@@ -28,6 +28,7 @@ import { useOwnerAuth } from "@/hooks/useOwnerAuth";
 import { CompanyAvatar } from "@/components/profile/CompanyAvatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { AuditExportDialog } from "@/components/owner/AuditExportDialog";
 
 interface UserLastSeen {
   user_id: string;
@@ -297,7 +298,10 @@ export default function OwnerDashboard() {
                     <Activity className="h-4 w-4 text-emerald-400" />
                     <h2 className="text-sm font-semibold text-white/70">Global Activity Feed</h2>
                   </div>
-                  <span className="text-[10px] text-white/20 uppercase tracking-wider">{activityLog.length} events</span>
+                  <div className="flex items-center gap-3">
+                    <span className="text-[10px] text-white/20 uppercase tracking-wider">{activityLog.length} events</span>
+                    <AuditExportDialog />
+                  </div>
                 </div>
                 <div className="divide-y divide-white/[0.04]">
                   {activityLog.length === 0 ? (

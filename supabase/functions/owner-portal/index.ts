@@ -201,6 +201,25 @@ Deno.serve(async (req) => {
         });
       }
 
+      case "audit_export": {
+        // Full audit trail for a date range (owner only), capped for safety
+        const from = isStr(body.from, 40) ? new Date(body.from as string) : null;
+        const to = isStr(body.to, 40) ? new Date(body.to as string) : null;
+        if ((from && isNaN(from.getTime())) || (to && isNaN(to.getTime()))) {
+          return json({ error: "invalid_range" }, 400);
+        }
+        let q = admin.from("activity_events")
+          .select("id, created_at, actor_id, actor_snapshot, action, entity_type, entity_id, metadata")
+          .order("created_at", { ascending: false })
+          .limit(10000);
+        if (from) q = q.gte("created_at", from.toISOString());
+        if (to) q = q.lte("created_at", to.toISOString());
+        if (isStr(body.user_id, 64)) q = q.eq("actor_id", body.user_id as string);
+        const { data, error } = await q;
+        if (error) return json({ error: "export_failed" }, 500);
+        return json({ events: data ?? [] });
+      }
+
       case "user_detail": {
         const userId = body.user_id;
         if (!isStr(userId, 64)) return json({ error: "invalid_user" }, 400);
