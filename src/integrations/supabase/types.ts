@@ -14,6 +14,36 @@ export type Database = {
   }
   public: {
     Tables: {
+      access_requests: {
+        Row: {
+          auth_provider: string
+          created_at: string
+          decided_at: string | null
+          display_name: string
+          email: string
+          status: string
+          user_id: string
+        }
+        Insert: {
+          auth_provider?: string
+          created_at?: string
+          decided_at?: string | null
+          display_name?: string
+          email?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          auth_provider?: string
+          created_at?: string
+          decided_at?: string | null
+          display_name?: string
+          email?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       activity_events: {
         Row: {
           action: string

@@ -39,6 +39,7 @@ const Inbox = lazy(() => import("@/pages/Inbox"));
 const OwnerDashboard = lazy(() => import("@/pages/owner/OwnerDashboard"));
 const OwnerAnnouncements = lazy(() => import("@/pages/owner/OwnerAnnouncements"));
 const OwnerUsers = lazy(() => import("@/pages/owner/OwnerUsers"));
+const OwnerRequests = lazy(() => import("@/pages/owner/OwnerRequests"));
 const OwnerBranding = lazy(() => import("@/pages/owner/OwnerBranding"));
 
 const PageFallback = () => (
@@ -121,6 +122,7 @@ function AppContent() {
                   <Route path="dashboard" element={<OwnerDashboard />} />
                   <Route path="announcements" element={<OwnerAnnouncements />} />
                   <Route path="users" element={<OwnerUsers />} />
+                  <Route path="requests" element={<OwnerRequests />} />
                   <Route path="branding" element={<OwnerBranding />} />
                 </Route>
 

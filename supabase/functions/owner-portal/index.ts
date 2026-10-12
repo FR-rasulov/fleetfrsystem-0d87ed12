@@ -366,6 +366,34 @@ Deno.serve(async (req) => {
         });
       }
 
+      case "access_requests": {
+        const { data, error } = await admin
+          .from("access_requests")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(500);
+        if (error) return json({ error: "load_failed" }, 400);
+        return json({ requests: data ?? [] });
+      }
+
+      case "decide_access_request": {
+        const { user_id, decision } = body;
+        if (!isStr(user_id, 64)) return json({ error: "invalid_user" }, 400);
+        if (decision !== "approve" && decision !== "deny") return json({ error: "invalid_decision" }, 400);
+        await admin.from("user_roles").delete().eq("user_id", user_id);
+        if (decision === "approve") {
+          const { error } = await admin.from("user_roles").insert({ user_id, role: "worker" });
+          if (error) return json({ error: "role_update_failed" }, 400);
+        }
+        const status = decision === "approve" ? "approved" : "denied";
+        const { error } = await admin
+          .from("access_requests")
+          .update({ status, decided_at: new Date().toISOString() })
+          .eq("user_id", user_id);
+        if (error) return json({ error: "update_failed" }, 400);
+        return json({ ok: true, status });
+      }
+
       case "set_user_role": {
         const { user_id, role } = body;
         if (!isStr(user_id, 64)) return json({ error: "invalid_user" }, 400);
