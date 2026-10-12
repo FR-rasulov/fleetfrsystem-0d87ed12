@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Clock, Inbox, Loader2, Mail, RotateCcw, ShieldCheck, ShieldX, UserPlus, X } from "lucide-react";
+import { Navigate } from "react-router-dom";
 import { ownerCall } from "@/lib/ownerApi";
 import { OwnerLayout } from "@/components/owner/OwnerLayout";
 import { useOwnerAuth } from "@/hooks/useOwnerAuth";
@@ -79,6 +80,8 @@ export default function OwnerRequests() {
       setBusy(null);
     }
   };
+
+  if (!isAuthenticated) return <Navigate to="/owner/login" replace />;
 
   return (
     <OwnerLayout>

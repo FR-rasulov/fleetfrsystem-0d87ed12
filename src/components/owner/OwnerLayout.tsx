@@ -13,6 +13,7 @@ import {
   Users,
   Clock,
   Palette,
+  UserPlus,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useOwnerAuth } from "@/hooks/useOwnerAuth";
@@ -21,6 +22,7 @@ import { BrandLogo } from "@/components/brand/BrandLogo";
 
 const navItems = [
   { to: "/owner/dashboard", icon: LayoutDashboard, label: "Dashboard" },
+  { to: "/owner/requests", icon: UserPlus, label: "Access requests" },
   { to: "/owner/users", icon: Users, label: "Users" },
   { to: "/owner/announcements", icon: Megaphone, label: "Announcements" },
   { to: "/owner/branding", icon: Palette, label: "Branding" },
