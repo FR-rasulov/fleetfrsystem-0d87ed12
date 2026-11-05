@@ -1333,22 +1333,20 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     },
     deleteCompany: async (id) => {
       const company = stateRef.current.companies.find((c) => c.id === id);
-      const childVehicles = stateRef.current.vehicles.filter((v) => v.companyId === id);
-      const childCases = stateRef.current.cases.filter((c) => c.companyId === id);
-      const paths = collectPaths(
-        company?.attachments,
-        ...childVehicles.map((v) => v.attachments),
-        ...childCases.map((c) => c.attachments),
-      );
       dispatch({ type: "DELETE_COMPANY", payload: id });
       trackMutation();
       try {
+        const actor = getCurrentActor();
         const { error } = await supabase
           .from("companies")
-          .delete()
+          .update({
+            deleted_at: new Date().toISOString(),
+            deleted_by: actor
+              ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl }
+              : null,
+          })
           .eq("id", id);
         if (error) throw error;
-        await cleanupStorage(paths);
         logActivity({ action: "company.deleted", entityType: "company", entityId: id, metadata: { name: company?.name } });
       } catch (e) {
         logErr("delete company", e);
@@ -1385,20 +1383,20 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     },
     deleteVehicle: async (id) => {
       const vehicle = stateRef.current.vehicles.find((v) => v.id === id);
-      const childCases = stateRef.current.cases.filter((c) => c.vehicleId === id);
-      const paths = collectPaths(
-        vehicle?.attachments,
-        ...childCases.map((c) => c.attachments),
-      );
       dispatch({ type: "DELETE_VEHICLE", payload: id });
       trackMutation();
       try {
+        const actor = getCurrentActor();
         const { error } = await supabase
           .from("vehicles")
-          .delete()
+          .update({
+            deleted_at: new Date().toISOString(),
+            deleted_by: actor
+              ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl }
+              : null,
+          })
           .eq("id", id);
         if (error) throw error;
-        await cleanupStorage(paths);
         logActivity({ action: "vehicle.deleted", entityType: "vehicle", entityId: id, metadata: { unit: vehicle?.unitNumber } });
       } catch (e) {
         logErr("delete vehicle", e);
@@ -1507,16 +1505,20 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     },
     deleteCase: async (id) => {
       const c = stateRef.current.cases.find((x) => x.id === id);
-      const paths = collectPaths(c?.attachments);
       dispatch({ type: "DELETE_CASE", payload: id });
       trackMutation();
       try {
+        const actor = getCurrentActor();
         const { error } = await supabase
           .from("cases")
-          .delete()
+          .update({
+            deleted_at: new Date().toISOString(),
+            deleted_by: actor
+              ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl }
+              : null,
+          })
           .eq("id", id);
         if (error) throw error;
-        await cleanupStorage(paths);
         logActivity({ action: "case.deleted", entityType: "case", entityId: id, metadata: { caseNumber: c?.caseNumber } });
       } catch (e) {
         logErr("delete case", e);
@@ -2385,7 +2387,16 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       });
       trackMutation();
       try {
-        const { error } = await supabase.from("shops").delete().eq("id", id);
+        const actor = getCurrentActor();
+        const { error } = await supabase
+          .from("shops")
+          .update({
+            deleted_at: new Date().toISOString(),
+            deleted_by: actor
+              ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl }
+              : null,
+          })
+          .eq("id", id);
         if (error) throw error;
         logActivity({ action: "shop.deleted", entityType: "shop", entityId: id });
       } catch (e) {
