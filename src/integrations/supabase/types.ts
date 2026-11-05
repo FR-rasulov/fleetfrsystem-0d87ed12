@@ -181,6 +181,8 @@ export type Database = {
       attachments: {
         Row: {
           created_at: string
+          deleted_at: string | null
+          deleted_by: Json | null
           description: string | null
           entity_id: string
           entity_type: string
@@ -194,6 +196,8 @@ export type Database = {
         }
         Insert: {
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: Json | null
           description?: string | null
           entity_id: string
           entity_type: string
@@ -207,6 +211,8 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: Json | null
           description?: string | null
           entity_id?: string
           entity_type?: string
@@ -265,6 +271,8 @@ export type Database = {
           category: string
           company_id: string
           created_at: string
+          deleted_at: string | null
+          deleted_by: Json | null
           done_date: string | null
           driver_name: string
           id: string
@@ -284,6 +292,8 @@ export type Database = {
           category?: string
           company_id: string
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: Json | null
           done_date?: string | null
           driver_name?: string
           id?: string
@@ -303,6 +313,8 @@ export type Database = {
           category?: string
           company_id?: string
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: Json | null
           done_date?: string | null
           driver_name?: string
           id?: string
@@ -337,6 +349,8 @@ export type Database = {
           attachments: Json
           contacts: Json
           created_at: string
+          deleted_at: string | null
+          deleted_by: Json | null
           description: string | null
           dot: string | null
           id: string
@@ -353,6 +367,8 @@ export type Database = {
           attachments?: Json
           contacts?: Json
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: Json | null
           description?: string | null
           dot?: string | null
           id?: string
@@ -369,6 +385,8 @@ export type Database = {
           attachments?: Json
           contacts?: Json
           created_at?: string
+          deleted_at?: string | null
+          deleted_by?: Json | null
           description?: string | null
           dot?: string | null
           id?: string
@@ -856,6 +874,8 @@ export type Database = {
           city: string | null
           created_at: string
           created_by: Json | null
+          deleted_at: string | null
+          deleted_by: Json | null
           discount_notes: string | null
           email: string | null
           hourly_rate: number | null
@@ -877,6 +897,8 @@ export type Database = {
           city?: string | null
           created_at?: string
           created_by?: Json | null
+          deleted_at?: string | null
+          deleted_by?: Json | null
           discount_notes?: string | null
           email?: string | null
           hourly_rate?: number | null
@@ -898,6 +920,8 @@ export type Database = {
           city?: string | null
           created_at?: string
           created_by?: Json | null
+          deleted_at?: string | null
+          deleted_by?: Json | null
           discount_notes?: string | null
           email?: string | null
           hourly_rate?: number | null
@@ -1054,6 +1078,8 @@ export type Database = {
           current_mileage: number | null
           current_mileage_date: string | null
           current_mileage_updated_by: Json | null
+          deleted_at: string | null
+          deleted_by: Json | null
           domicile_address: string | null
           id: string
           last_oil_change_date: string | null
@@ -1086,6 +1112,8 @@ export type Database = {
           current_mileage?: number | null
           current_mileage_date?: string | null
           current_mileage_updated_by?: Json | null
+          deleted_at?: string | null
+          deleted_by?: Json | null
           domicile_address?: string | null
           id?: string
           last_oil_change_date?: string | null
@@ -1118,6 +1146,8 @@ export type Database = {
           current_mileage?: number | null
           current_mileage_date?: string | null
           current_mileage_updated_by?: Json | null
+          deleted_at?: string | null
+          deleted_by?: Json | null
           domicile_address?: string | null
           id?: string
           last_oil_change_date?: string | null

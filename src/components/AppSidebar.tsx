@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { LayoutDashboard, FolderOpen, Building2, Settings, Sun, Moon, BarChart3, Gauge, Container, Image as ImageIcon, Wrench, ShieldCheck, Inbox } from 'lucide-react';
+import { LayoutDashboard, FolderOpen, Building2, Settings, Sun, Moon, BarChart3, Gauge, Container, Image as ImageIcon, Wrench, ShieldCheck, Inbox, Trash2 } from 'lucide-react';
 import { useNotificationContext } from '@/hooks/useNotificationContext';
 import { useTheme } from '@/hooks/useTheme';
 import { useBranding } from '@/store/BrandingContext';
@@ -60,7 +60,19 @@ export function AppSidebar() {
         })}
       </nav>
 
-      <div className="p-3 border-t border-border">
+      <div className="p-3 border-t border-border space-y-0.5">
+        <NavLink
+          to="/bin"
+          className={cn(
+            'flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] font-medium transition-colors',
+            location.pathname.startsWith('/bin')
+              ? 'bg-accent text-foreground'
+              : 'text-muted-foreground hover:text-foreground hover:bg-accent/50'
+          )}
+        >
+          <Trash2 className="h-4 w-4" />
+          Bin
+        </NavLink>
         <button
           onClick={toggle}
           className="flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors w-full"

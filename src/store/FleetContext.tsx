@@ -48,6 +48,9 @@ import {
   DEFAULT_SHOP_SERVICES,
 } from "@/types";
 
+/** Tables that support soft delete (Bin). */
+export type BinTable = "cases" | "vehicles" | "companies" | "shops" | "attachments";
+
 interface DynamicDropdowns {
   paymentMethods: string[];
   categories: string[];
@@ -721,6 +724,10 @@ interface FleetContextValue {
   addShop: (data: Omit<Shop, "id" | "createdAt">) => Promise<Shop>;
   updateShop: (shop: Shop) => void;
   deleteShop: (id: string) => Promise<void>;
+  /** Restore a soft-deleted row from the Bin. */
+  restoreEntity: (table: BinTable, id: string) => Promise<void>;
+  /** Permanently delete a row already in the Bin (removes its storage files too). */
+  permanentlyDeleteEntity: (table: BinTable, id: string) => Promise<void>;
   toggleShopPin: (id: string) => Promise<void>;
   addCaseShop: (caseId: string, shop: Shop) => void;
   updateCaseShopNote: (id: string, note: string) => void;
@@ -945,14 +952,17 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       supabase
         .from("companies")
         .select("*")
+        .is("deleted_at", null)
         .order("created_at", { ascending: true }),
       supabase
         .from("vehicles")
         .select("*")
+        .is("deleted_at", null)
         .order("created_at", { ascending: true }),
       supabase
         .from("cases")
         .select("*")
+        .is("deleted_at", null)
         .order("created_at", { ascending: true }),
       supabase
         .from("service_stops")
@@ -995,6 +1005,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       supabase
         .from("shops")
         .select("*")
+        .is("deleted_at", null)
         .order("created_at", { ascending: true }),
       supabase
         .from("case_shops")
@@ -1322,22 +1333,20 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     },
     deleteCompany: async (id) => {
       const company = stateRef.current.companies.find((c) => c.id === id);
-      const childVehicles = stateRef.current.vehicles.filter((v) => v.companyId === id);
-      const childCases = stateRef.current.cases.filter((c) => c.companyId === id);
-      const paths = collectPaths(
-        company?.attachments,
-        ...childVehicles.map((v) => v.attachments),
-        ...childCases.map((c) => c.attachments),
-      );
       dispatch({ type: "DELETE_COMPANY", payload: id });
       trackMutation();
       try {
+        const actor = getCurrentActor();
         const { error } = await supabase
           .from("companies")
-          .delete()
+          .update({
+            deleted_at: new Date().toISOString(),
+            deleted_by: actor
+              ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl }
+              : null,
+          })
           .eq("id", id);
         if (error) throw error;
-        await cleanupStorage(paths);
         logActivity({ action: "company.deleted", entityType: "company", entityId: id, metadata: { name: company?.name } });
       } catch (e) {
         logErr("delete company", e);
@@ -1374,20 +1383,20 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     },
     deleteVehicle: async (id) => {
       const vehicle = stateRef.current.vehicles.find((v) => v.id === id);
-      const childCases = stateRef.current.cases.filter((c) => c.vehicleId === id);
-      const paths = collectPaths(
-        vehicle?.attachments,
-        ...childCases.map((c) => c.attachments),
-      );
       dispatch({ type: "DELETE_VEHICLE", payload: id });
       trackMutation();
       try {
+        const actor = getCurrentActor();
         const { error } = await supabase
           .from("vehicles")
-          .delete()
+          .update({
+            deleted_at: new Date().toISOString(),
+            deleted_by: actor
+              ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl }
+              : null,
+          })
           .eq("id", id);
         if (error) throw error;
-        await cleanupStorage(paths);
         logActivity({ action: "vehicle.deleted", entityType: "vehicle", entityId: id, metadata: { unit: vehicle?.unitNumber } });
       } catch (e) {
         logErr("delete vehicle", e);
@@ -1496,16 +1505,20 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     },
     deleteCase: async (id) => {
       const c = stateRef.current.cases.find((x) => x.id === id);
-      const paths = collectPaths(c?.attachments);
       dispatch({ type: "DELETE_CASE", payload: id });
       trackMutation();
       try {
+        const actor = getCurrentActor();
         const { error } = await supabase
           .from("cases")
-          .delete()
+          .update({
+            deleted_at: new Date().toISOString(),
+            deleted_by: actor
+              ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl }
+              : null,
+          })
           .eq("id", id);
         if (error) throw error;
-        await cleanupStorage(paths);
         logActivity({ action: "case.deleted", entityType: "case", entityId: id, metadata: { caseNumber: c?.caseNumber } });
       } catch (e) {
         logErr("delete case", e);
@@ -2374,7 +2387,16 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       });
       trackMutation();
       try {
-        const { error } = await supabase.from("shops").delete().eq("id", id);
+        const actor = getCurrentActor();
+        const { error } = await supabase
+          .from("shops")
+          .update({
+            deleted_at: new Date().toISOString(),
+            deleted_by: actor
+              ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl }
+              : null,
+          })
+          .eq("id", id);
         if (error) throw error;
         logActivity({ action: "shop.deleted", entityType: "shop", entityId: id });
       } catch (e) {
@@ -2390,6 +2412,50 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       } finally {
         completeMutation();
       }
+    },
+    restoreEntity: async (table: BinTable, id: string) => {
+      const { error } = await supabase
+        .from(table)
+        .update({ deleted_at: null, deleted_by: null })
+        .eq("id", id);
+      if (error) {
+        logErr("restore from bin", error);
+        toast.error("Could not restore item");
+        throw error;
+      }
+      logActivity({ action: `${table}.restored`, entityType: table, entityId: id });
+      toast.success("Restored from Bin");
+      await fetchAll();
+    },
+    permanentlyDeleteEntity: async (table: BinTable, id: string) => {
+      // Gather storage paths before the row disappears so files are cleaned up too.
+      let paths: string[] = [];
+      try {
+        const { data: row } = await supabase
+          .from(table)
+          .select(table === "attachments" ? "storage_path" : "attachments")
+          .eq("id", id)
+          .maybeSingle();
+        if (row) {
+          if (table === "attachments") {
+            if (row.storage_path) paths = [row.storage_path];
+          } else {
+            paths = collectPaths(row.attachments);
+          }
+        }
+      } catch (e) {
+        logErr("collect paths before purge", e);
+      }
+      const { error } = await supabase.from(table).delete().eq("id", id);
+      if (error) {
+        logErr("permanent delete", error);
+        toast.error("Could not delete permanently");
+        throw error;
+      }
+      if (paths.length) await cleanupStorage(paths);
+      logActivity({ action: `${table}.purged`, entityType: table, entityId: id });
+      toast.success("Deleted forever");
+      await fetchAll();
     },
     toggleShopPin: async (id: string) => {
       const shop = stateRef.current.shops.find((s) => s.id === id);
@@ -2635,62 +2701,59 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       };
 
       try {
-        // Delete DB rows
+        // Soft-delete DB rows (kept in the Bin until restored or purged)
+        const actor = getCurrentActor();
+        const softDelete = {
+          deleted_at: new Date().toISOString(),
+          deleted_by: actor
+            ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl }
+            : null,
+        };
         if (id) {
           const { error } = await supabase
             .from("attachments")
-            .delete()
+            .update(softDelete)
             .eq("id", id);
 
           if (error) {
             console.error(
-              "[deleteAttachmentEverywhere] DB delete by id failed",
+              "[deleteAttachmentEverywhere] DB soft-delete by id failed",
               error,
             );
           }
         } else if (storagePath) {
           const { error } = await supabase
             .from("attachments")
-            .delete()
+            .update(softDelete)
             .eq("storage_path", storagePath);
 
           if (error) {
             console.error(
-              "[deleteAttachmentEverywhere] DB delete by storage_path failed",
+              "[deleteAttachmentEverywhere] DB soft-delete by storage_path failed",
               error,
             );
           }
         } else if (url) {
           const { error } = await supabase
             .from("attachments")
-            .delete()
+            .update(softDelete)
             .eq("url", url);
 
           if (error) {
             console.error(
-              "[deleteAttachmentEverywhere] DB delete by url failed",
+              "[deleteAttachmentEverywhere] DB soft-delete by url failed",
               error,
             );
           }
         }
       } catch (e) {
         console.error(
-          "[deleteAttachmentEverywhere] attachment row delete crashed",
+          "[deleteAttachmentEverywhere] attachment row soft-delete crashed",
           e,
         );
       }
 
-      // Delete storage object
-      if (storagePath) {
-        try {
-          await deleteFile(storagePath);
-        } catch (e) {
-          console.error(
-            "[deleteAttachmentEverywhere] storage delete failed",
-            e,
-          );
-        }
-      }
+      // Storage object is kept so the file can be restored from the Bin.
 
       // CASES
       for (const c of stateRef.current.cases) {

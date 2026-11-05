@@ -3,7 +3,7 @@ import { NavLink, useLocation } from 'react-router-dom';
 import {
   LayoutDashboard, FolderOpen, Building2, Settings,
   Menu, X, BarChart3, Gauge, Container, Wrench,
-  Image as ImageIcon, ShieldCheck, Inbox, Sun, Moon,
+  Image as ImageIcon, ShieldCheck, Inbox, Sun, Moon, Trash2,
 } from 'lucide-react';
 import { useBranding } from '@/store/BrandingContext';
 import { useTheme } from '@/hooks/useTheme';
@@ -83,7 +83,20 @@ export function MobileNav() {
               })}
             </nav>
 
-            <div className="p-3 border-t border-border">
+            <div className="p-3 border-t border-border space-y-0.5">
+              <NavLink
+                to="/bin"
+                onClick={() => setOpen(false)}
+                className={cn(
+                  'flex items-center gap-2.5 px-3 py-2.5 rounded-md text-sm font-medium transition-colors',
+                  location.pathname.startsWith('/bin')
+                    ? 'bg-accent text-foreground'
+                    : 'text-muted-foreground hover:text-foreground hover:bg-accent/50'
+                )}
+              >
+                <Trash2 className="h-4 w-4 shrink-0" />
+                Bin
+              </NavLink>
               <button
                 onClick={toggle}
                 className="flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-accent/50 transition-colors w-full"

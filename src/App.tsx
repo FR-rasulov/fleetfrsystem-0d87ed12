@@ -36,6 +36,7 @@ const ControlPanel = lazy(() => import("@/pages/ControlPanel"));
 const NotFound = lazy(() => import("@/pages/NotFound"));
 const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
 const Inbox = lazy(() => import("@/pages/Inbox"));
+const Bin = lazy(() => import("@/pages/Bin"));
 const OwnerDashboard = lazy(() => import("@/pages/owner/OwnerDashboard"));
 const OwnerAnnouncements = lazy(() => import("@/pages/owner/OwnerAnnouncements"));
 const OwnerUsers = lazy(() => import("@/pages/owner/OwnerUsers"));
@@ -89,6 +90,7 @@ function ProtectedApp() {
         <Route path="/control-panel" element={<ControlPanel />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="/inbox" element={<Inbox />} />
+        <Route path="/bin" element={<Bin />} />
         <Route path="*" element={<NotFound />} />
       </Routes>
       </Suspense>
