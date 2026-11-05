@@ -48,6 +48,9 @@ import {
   DEFAULT_SHOP_SERVICES,
 } from "@/types";
 
+/** Tables that support soft delete (Bin). */
+export type BinTable = "cases" | "vehicles" | "companies" | "shops" | "attachments";
+
 interface DynamicDropdowns {
   paymentMethods: string[];
   categories: string[];
@@ -721,6 +724,10 @@ interface FleetContextValue {
   addShop: (data: Omit<Shop, "id" | "createdAt">) => Promise<Shop>;
   updateShop: (shop: Shop) => void;
   deleteShop: (id: string) => Promise<void>;
+  /** Restore a soft-deleted row from the Bin. */
+  restoreEntity: (table: BinTable, id: string) => Promise<void>;
+  /** Permanently delete a row already in the Bin (removes its storage files too). */
+  permanentlyDeleteEntity: (table: BinTable, id: string) => Promise<void>;
   toggleShopPin: (id: string) => Promise<void>;
   addCaseShop: (caseId: string, shop: Shop) => void;
   updateCaseShopNote: (id: string, note: string) => void;
@@ -945,14 +952,17 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       supabase
         .from("companies")
         .select("*")
+        .is("deleted_at", null)
         .order("created_at", { ascending: true }),
       supabase
         .from("vehicles")
         .select("*")
+        .is("deleted_at", null)
         .order("created_at", { ascending: true }),
       supabase
         .from("cases")
         .select("*")
+        .is("deleted_at", null)
         .order("created_at", { ascending: true }),
       supabase
         .from("service_stops")
@@ -995,6 +1005,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       supabase
         .from("shops")
         .select("*")
+        .is("deleted_at", null)
         .order("created_at", { ascending: true }),
       supabase
         .from("case_shops")
