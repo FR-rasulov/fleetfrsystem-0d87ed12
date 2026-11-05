@@ -36,6 +36,7 @@ export function useAttachments(entityType: EntityType, entityId: string | null) 
       .select('*')
       .eq('entity_type', entityType)
       .eq('entity_id', entityId)
+      .is('deleted_at', null)
       .order('created_at', { ascending: false });
     if (error) {
       setError(error.message);
@@ -93,12 +94,15 @@ export function useAttachments(entityType: EntityType, entityId: string | null) 
   }, [entityType, entityId, items, refetch]);
 
   const remove = useCallback(async (id: string) => {
-    const target = items.find(i => i.id === id);
-    const { error } = await supabase.from('attachments').delete().eq('id', id);
+    // Soft delete: the row moves to the Bin and the storage file is kept
+    // so the attachment can be restored. Permanent purge happens in the Bin.
+    const { error } = await supabase
+      .from('attachments')
+      .update({ deleted_at: new Date().toISOString() })
+      .eq('id', id);
     if (error) throw error;
-    if (target?.storage_path) await deleteFile(target.storage_path);
     await refetch();
-  }, [items, refetch]);
+  }, [refetch]);
 
   return { items, loading, error, refetch, upload, update, replace, remove };
 }
