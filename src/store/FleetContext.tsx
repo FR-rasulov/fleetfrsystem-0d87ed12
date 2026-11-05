@@ -2413,6 +2413,50 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         completeMutation();
       }
     },
+    restoreEntity: async (table: BinTable, id: string) => {
+      const { error } = await supabase
+        .from(table)
+        .update({ deleted_at: null, deleted_by: null })
+        .eq("id", id);
+      if (error) {
+        logErr("restore from bin", error);
+        toast.error("Could not restore item");
+        throw error;
+      }
+      logActivity({ action: `${table}.restored`, entityType: table, entityId: id });
+      toast.success("Restored from Bin");
+      await fetchAll();
+    },
+    permanentlyDeleteEntity: async (table: BinTable, id: string) => {
+      // Gather storage paths before the row disappears so files are cleaned up too.
+      let paths: string[] = [];
+      try {
+        const { data: row } = await supabase
+          .from(table)
+          .select(table === "attachments" ? "storage_path" : "attachments")
+          .eq("id", id)
+          .maybeSingle();
+        if (row) {
+          if (table === "attachments") {
+            if (row.storage_path) paths = [row.storage_path];
+          } else {
+            paths = collectPaths(row.attachments);
+          }
+        }
+      } catch (e) {
+        logErr("collect paths before purge", e);
+      }
+      const { error } = await supabase.from(table).delete().eq("id", id);
+      if (error) {
+        logErr("permanent delete", error);
+        toast.error("Could not delete permanently");
+        throw error;
+      }
+      if (paths.length) await cleanupStorage(paths);
+      logActivity({ action: `${table}.purged`, entityType: table, entityId: id });
+      toast.success("Deleted forever");
+      await fetchAll();
+    },
     toggleShopPin: async (id: string) => {
       const shop = stateRef.current.shops.find((s) => s.id === id);
       if (!shop) return;
@@ -2657,62 +2701,59 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       };
 
       try {
-        // Delete DB rows
+        // Soft-delete DB rows (kept in the Bin until restored or purged)
+        const actor = getCurrentActor();
+        const softDelete = {
+          deleted_at: new Date().toISOString(),
+          deleted_by: actor
+            ? { id: actor.id, displayName: actor.snapshot.displayName, avatarUrl: actor.snapshot.avatarUrl }
+            : null,
+        };
         if (id) {
           const { error } = await supabase
             .from("attachments")
-            .delete()
+            .update(softDelete)
             .eq("id", id);
 
           if (error) {
             console.error(
-              "[deleteAttachmentEverywhere] DB delete by id failed",
+              "[deleteAttachmentEverywhere] DB soft-delete by id failed",
               error,
             );
           }
         } else if (storagePath) {
           const { error } = await supabase
             .from("attachments")
-            .delete()
+            .update(softDelete)
             .eq("storage_path", storagePath);
 
           if (error) {
             console.error(
-              "[deleteAttachmentEverywhere] DB delete by storage_path failed",
+              "[deleteAttachmentEverywhere] DB soft-delete by storage_path failed",
               error,
             );
           }
         } else if (url) {
           const { error } = await supabase
             .from("attachments")
-            .delete()
+            .update(softDelete)
             .eq("url", url);
 
           if (error) {
             console.error(
-              "[deleteAttachmentEverywhere] DB delete by url failed",
+              "[deleteAttachmentEverywhere] DB soft-delete by url failed",
               error,
             );
           }
         }
       } catch (e) {
         console.error(
-          "[deleteAttachmentEverywhere] attachment row delete crashed",
+          "[deleteAttachmentEverywhere] attachment row soft-delete crashed",
           e,
         );
       }
 
-      // Delete storage object
-      if (storagePath) {
-        try {
-          await deleteFile(storagePath);
-        } catch (e) {
-          console.error(
-            "[deleteAttachmentEverywhere] storage delete failed",
-            e,
-          );
-        }
-      }
+      // Storage object is kept so the file can be restored from the Bin.
 
       // CASES
       for (const c of stateRef.current.cases) {
