@@ -144,14 +144,7 @@ function InlineEdit({
 
   if (!editing) {
     return (
-      <span
-        onClick={() => {
-          setDraft(value);
-          setEditing(true);
-        }}
-        className={`cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 transition-colors ${className}`}
-        title="Click to edit"
-      >
+      <span className={className}>
         {value || <span className="text-muted-foreground italic">—</span>}
       </span>
     );
@@ -204,15 +197,11 @@ function InlineSelectEdit({
   onSave: (v: string) => void;
   renderValue?: React.ReactNode;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editing] = useState(false);
 
   if (!editing) {
     return (
-      <span
-        onClick={() => setEditing(true)}
-        className="cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 transition-colors"
-        title="Click to edit"
-      >
+      <span>
         {renderValue || value || (
           <span className="text-muted-foreground italic">—</span>
         )}
@@ -1041,6 +1030,15 @@ export default function CaseDetail() {
         >
           <ArrowLeft className="h-4 w-4 shrink-0" /> <span className="hidden sm:inline">Back to Cases</span>
         </button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setShowEditCase(true)}
+          className="text-muted-foreground hover:text-foreground ml-auto mr-1"
+        >
+          <Pencil className="h-3.5 w-3.5 mr-1" /> <span className="hidden sm:inline">Edit Info</span>
+        </Button>
+        <CaseFormDialog open={showEditCase} onOpenChange={setShowEditCase} editCase={caseData} />
         <Button
           variant="ghost"
           size="sm"
