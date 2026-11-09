@@ -1027,14 +1027,14 @@ export default function CaseDetail() {
       : parties;
 
   return (
-    <div className="max-w-6xl mx-auto animate-fade-in">
+    <div className="max-w-6xl mx-auto animate-fade-in lg:h-[calc(100dvh-7.5rem)] lg:flex lg:flex-col lg:overflow-hidden">
       {lightbox && (
         <LightboxGallery
           items={lightbox.items}
           startIndex={lightbox.startIndex}
           onClose={() => setLightbox(null)}
         />
-      )}      <div className="flex items-center justify-between mb-4">
+      )}      <div className="flex items-center justify-between mb-4 shrink-0">
         <button
           onClick={() => navigate("/cases")}
           className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
@@ -1096,7 +1096,7 @@ export default function CaseDetail() {
       )}
 
       {/* ── Redesigned Case Header ── */}
-      <div className="mb-6">
+      <div className="mb-6 shrink-0">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground mb-1.5">
           <InlineEdit
             value={caseData.caseNumber}
@@ -1196,9 +1196,9 @@ export default function CaseDetail() {
         </h1>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start lg:items-stretch lg:flex-1 lg:min-h-0">
         {/* Left: Info + Payments + Service Stops + Attachments */}
-        <div className="lg:col-span-1 flex flex-col gap-4 transition-all duration-200 ease-out lg:h-[calc(100dvh-13rem)] lg:min-h-[480px] lg:overflow-y-auto lg:pr-1">
+        <div className="lg:col-span-1 flex flex-col gap-4 transition-all duration-200 ease-out lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1">
           <div className="surface-1 rounded-2xl border border-white/[0.06] p-5">
             <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
               Details
@@ -1989,7 +1989,7 @@ export default function CaseDetail() {
         </div>
 
         {/* Right: Timeline */}
-        <div className="lg:col-span-2 flex lg:sticky lg:top-4 transition-all duration-200 ease-out min-h-[500px] lg:min-h-[480px] lg:h-[calc(100dvh-13rem)] h-[80dvh]">
+        <div className="lg:col-span-2 flex transition-all duration-200 ease-out min-h-[500px] lg:min-h-0 lg:h-full h-[80dvh]">
           <div
             className={`surface-1 rounded-lg border flex flex-col w-full h-full relative ${isDragging ? "border-primary border-2" : "border-border"}`}
             onDrop={handleDrop}
