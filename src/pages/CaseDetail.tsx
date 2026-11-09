@@ -36,7 +36,8 @@ import {
 import type { ActivityLogEntry } from "@/types";
 import { getFileType, openInNewTab, triggerDownload } from "@/lib/fileUtils";
 import { uploadFile } from "@/lib/storage";
-import { FileType2, FileText as FileTextIcon } from "lucide-react";
+import { FileType2, FileText as FileTextIcon, ChevronDown as StatusChevron, Copy as CopyIcon } from "lucide-react";
+import { toast as sonnerToast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import {
   MessageBubble,
@@ -1118,9 +1119,22 @@ export default function CaseDetail() {
                 <span className="text-foreground/80">· {vehicle.year}</span>
               )}
               {vehicle.vin && (
-                <span className="font-mono text-xs text-muted-foreground">
+                <button
+                  type="button"
+                  title="Click to copy VIN"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(vehicle.vin!);
+                      sonnerToast.success("VIN copied", { description: vehicle.vin });
+                    } catch {
+                      sonnerToast.error("Couldn't copy VIN");
+                    }
+                  }}
+                  className="group inline-flex items-center gap-1 rounded px-1 font-mono text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
+                >
                   · VIN {vehicle.vin}
-                </span>
+                  <CopyIcon className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                </button>
               )}
             </span>
           ) : (
@@ -1142,15 +1156,20 @@ export default function CaseDetail() {
             {company?.name || "—"}
           </button>
           <span className="text-border">·</span>
-          {status && (
-            <StatusBadge name={status.name} color={status.color} size="md" />
-          )}
           <Select
             value={caseData.statusId}
             onValueChange={(val) => updateCaseStatus(caseData.id, val)}
           >
-            <SelectTrigger className="h-6 w-6 p-0 border-0 bg-transparent [&>svg]:h-3 [&>svg]:w-3">
-              <span />
+            <SelectTrigger
+              aria-label="Change status"
+              className="h-auto w-auto inline-flex gap-0 p-0 border-0 bg-transparent shadow-none focus:ring-0 focus:ring-offset-0 [&>svg:last-child]:hidden"
+            >
+              <span className="inline-flex items-center gap-1 hover:opacity-90 transition-opacity">
+                {status && (
+                  <StatusBadge name={status.name} color={status.color} size="md" />
+                )}
+                <StatusChevron className="h-3.5 w-3.5 text-muted-foreground" />
+              </span>
             </SelectTrigger>
             <SelectContent>
               {state.statuses
@@ -1179,7 +1198,7 @@ export default function CaseDetail() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start">
         {/* Left: Info + Payments + Service Stops + Attachments */}
-        <div className="lg:col-span-1 flex flex-col gap-4 transition-all duration-200 ease-out">
+        <div className="lg:col-span-1 flex flex-col gap-4 transition-all duration-200 ease-out lg:h-[calc(100dvh-13rem)] lg:min-h-[480px] lg:overflow-y-auto lg:pr-1">
           <div className="surface-1 rounded-2xl border border-white/[0.06] p-5">
             <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
               Details
@@ -1970,7 +1989,7 @@ export default function CaseDetail() {
         </div>
 
         {/* Right: Timeline */}
-        <div className="lg:col-span-2 flex lg:sticky lg:top-4 transition-all duration-200 ease-out min-h-[500px] lg:h-[950px] h-auto">
+        <div className="lg:col-span-2 flex lg:sticky lg:top-4 transition-all duration-200 ease-out min-h-[500px] lg:min-h-[480px] lg:h-[calc(100dvh-13rem)] h-[80dvh]">
           <div
             className={`surface-1 rounded-lg border flex flex-col w-full h-full relative ${isDragging ? "border-primary border-2" : "border-border"}`}
             onDrop={handleDrop}
