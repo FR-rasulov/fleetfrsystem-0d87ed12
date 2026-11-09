@@ -198,7 +198,7 @@ function InlineSelectEdit({
   onSave: (v: string) => void;
   renderValue?: React.ReactNode;
 }) {
-  const [editing] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   if (!editing) {
     return (
