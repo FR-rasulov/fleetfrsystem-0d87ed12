@@ -36,6 +36,7 @@ import {
 import type { ActivityLogEntry } from "@/types";
 import { getFileType, openInNewTab, triggerDownload } from "@/lib/fileUtils";
 import { uploadFile } from "@/lib/storage";
+import { CaseFormDialog } from "@/components/CaseFormDialog";
 import { FileType2, FileText as FileTextIcon, ChevronDown as StatusChevron, Copy as CopyIcon } from "lucide-react";
 import { toast as sonnerToast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -431,6 +432,7 @@ export default function CaseDetail() {
     name: string;
   } | null>(null);
   const [showDeleteCase, setShowDeleteCase] = useState(false);
+  const [showEditCase, setShowEditCase] = useState(false);
   const [note, setNote] = useState("");
   const [replyToId, setReplyToId] = useState<string | null>(null);
   useEffect(() => {
