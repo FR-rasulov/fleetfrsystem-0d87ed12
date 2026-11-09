@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCompanyUsers } from '@/hooks/useCompanyUsers';
 import { toast } from 'sonner';
-import type { Case } from '@/types/fleet';
+import type { Case } from '@/types';
 
 interface CaseFormDialogProps {
   open: boolean;
