@@ -7,14 +7,17 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCompanyUsers } from '@/hooks/useCompanyUsers';
+import { toast } from 'sonner';
+import type { Case } from '@/types';
 
 interface CaseFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  editCase?: Case;
 }
 
-export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
-  const { state, addCase, patchCase } = useFleet();
+export function CaseFormDialog({ open, onOpenChange, editCase }: CaseFormDialogProps) {
+  const { state, addCase, patchCase, updateCase } = useFleet();
   const { users: companyUsers } = useCompanyUsers();
   const [caseNumber, setCaseNumber] = useState('');
   const [companyId, setCompanyId] = useState('');
@@ -42,10 +45,21 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
   }, [responsibleParty, state.resolutionMethods, state.partyMethodMap]);
 
   useEffect(() => {
-    if (!vehicleId) return;
+    if (!open || !editCase) return;
+    setCaseNumber(editCase.caseNumber); setCompanyId(editCase.companyId);
+    setVehicleId(editCase.vehicleId); setDriverName(editCase.driverName);
+    setCategory(editCase.category); setIssueDescription(editCase.issueDescription);
+    setAgentId(editCase.agentId || ''); setAddress(editCase.address || '');
+    setResponsibleParty(editCase.responsibleParty || '');
+    setResolutionMethodId(editCase.resolutionMethodId || '');
+    setOperationalOutcomeId(editCase.operationalOutcomeId || '');
+  }, [open, editCase?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!vehicleId || (editCase && vehicleId === editCase.vehicleId)) return;
     const vehicle = state.vehicles.find(v => v.id === vehicleId);
     if (vehicle?.assignedDriver) setDriverName(vehicle.assignedDriver);
-  }, [vehicleId, state.vehicles]);
+  }, [vehicleId, state.vehicles]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     // Clear method if it's no longer allowed under new party
@@ -61,6 +75,20 @@ export function CaseFormDialog({ open, onOpenChange }: CaseFormDialogProps) {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!companyId || !vehicleId || !driverName || !category || !issueDescription || !defaultStatus || !caseNumber.trim()) return;
+
+    if (editCase) {
+      updateCase({
+        ...editCase,
+        caseNumber: caseNumber.trim(), companyId, vehicleId, driverName, category, issueDescription,
+        agentId: agentId || undefined, address: address || undefined,
+        responsibleParty: responsibleParty || undefined,
+        resolutionMethodId: resolutionMethodId || undefined,
+        operationalOutcomeId: operationalOutcomeId || undefined,
+      });
+      toast.success('Case updated');
+      onOpenChange(false);
+      return;
+    }
 
     const created = await addCase({
       caseNumber: caseNumber.trim(), companyId, vehicleId, driverName,

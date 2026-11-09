@@ -36,6 +36,7 @@ import {
 import type { ActivityLogEntry } from "@/types";
 import { getFileType, openInNewTab, triggerDownload } from "@/lib/fileUtils";
 import { uploadFile } from "@/lib/storage";
+import { CaseFormDialog } from "@/components/CaseFormDialog";
 import { FileType2, FileText as FileTextIcon, ChevronDown as StatusChevron, Copy as CopyIcon } from "lucide-react";
 import { toast as sonnerToast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -144,14 +145,7 @@ function InlineEdit({
 
   if (!editing) {
     return (
-      <span
-        onClick={() => {
-          setDraft(value);
-          setEditing(true);
-        }}
-        className={`cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 transition-colors ${className}`}
-        title="Click to edit"
-      >
+      <span className={className}>
         {value || <span className="text-muted-foreground italic">—</span>}
       </span>
     );
@@ -208,11 +202,7 @@ function InlineSelectEdit({
 
   if (!editing) {
     return (
-      <span
-        onClick={() => setEditing(true)}
-        className="cursor-pointer hover:bg-accent/50 rounded px-1 -mx-1 transition-colors"
-        title="Click to edit"
-      >
+      <span>
         {renderValue || value || (
           <span className="text-muted-foreground italic">—</span>
         )}
@@ -442,6 +432,7 @@ export default function CaseDetail() {
     name: string;
   } | null>(null);
   const [showDeleteCase, setShowDeleteCase] = useState(false);
+  const [showEditCase, setShowEditCase] = useState(false);
   const [note, setNote] = useState("");
   const [replyToId, setReplyToId] = useState<string | null>(null);
   useEffect(() => {
@@ -1041,6 +1032,15 @@ export default function CaseDetail() {
         >
           <ArrowLeft className="h-4 w-4 shrink-0" /> <span className="hidden sm:inline">Back to Cases</span>
         </button>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => setShowEditCase(true)}
+          className="text-muted-foreground hover:text-foreground ml-auto mr-1"
+        >
+          <Pencil className="h-3.5 w-3.5 mr-1" /> <span className="hidden sm:inline">Edit Info</span>
+        </Button>
+        <CaseFormDialog open={showEditCase} onOpenChange={setShowEditCase} editCase={caseData} />
         <Button
           variant="ghost"
           size="sm"
