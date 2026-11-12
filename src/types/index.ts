@@ -115,8 +115,12 @@ export interface VehicleAttachment {
   };
 }
 
+export type ComplianceDocKind = 'dot' | 'registration' | 'insurance';
+
 export interface ComplianceInspection {
   id: string;
+  /** Which compliance document this record covers. Missing = 'dot' (legacy rows). */
+  kind?: ComplianceDocKind;
   performedDate: string;   // ISO
   expirationDate: string;  // ISO (defaults to performedDate + 1 year)
   notes?: string;
@@ -339,8 +343,8 @@ export const US_STATES = [
   'VA','WA','WV','WI','WY','DC'
 ];
 
-export type ShopStatus = 'Active' | 'Preferred' | 'Blocked';
-export const SHOP_STATUSES: ShopStatus[] = ['Active', 'Preferred', 'Blocked'];
+export type ShopStatus = 'Active' | 'Inactive' | 'Preferred' | 'Blocked';
+export const SHOP_STATUSES: ShopStatus[] = ['Active', 'Inactive', 'Preferred', 'Blocked'];
 
 export interface ShopAttachment {
   id: string;

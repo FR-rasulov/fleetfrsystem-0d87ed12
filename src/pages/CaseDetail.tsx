@@ -55,6 +55,7 @@ import { useAttachments } from "@/hooks/useAttachments";
 import { useCompanyUsers } from "@/hooks/useCompanyUsers";
 import { v4 as uuidv4 } from "uuid";
 import { LinkShopModal } from "@/components/shops/LinkShopModal";
+import { useFleetExtras } from "@/lib/fleetExtras";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -448,8 +449,18 @@ export default function CaseDetail() {
       window.removeEventListener("keydown", handleEscape);
     };
   }, []);
+  // Cost split used by the client-ready PDF/CSV expense reports.
+  const { paymentBreakdowns, setPaymentBreakdown } = useFleetExtras();
   const [payAmount, setPayAmount] = useState("");
   const [payMethod, setPayMethod] = useState("");
+  const [payParts, setPayParts] = useState("");
+  const [payLabor, setPayLabor] = useState("");
+  const [payTowing, setPayTowing] = useState("");
+  const [payOther, setPayOther] = useState("");
+  const [editPayParts, setEditPayParts] = useState("");
+  const [editPayLabor, setEditPayLabor] = useState("");
+  const [editPayTowing, setEditPayTowing] = useState("");
+  const [editPayOther, setEditPayOther] = useState("");
   const [payOriginalAmount, setPayOriginalAmount] = useState("");
   const [payPaidAmount, setPayPaidAmount] = useState("");
   const [paySavingsReason, setPaySavingsReason] = useState("");
@@ -729,12 +740,14 @@ export default function CaseDetail() {
     setReplyToId(null);
   };
 
-  const handlePayment = () => {
+  const parseMoneyInput = (v: string) => (v.trim() === "" ? undefined : Number(v));
+
+  const handlePayment = async () => {
     const amount = parseFloat(payAmount);
     if (!amount || !payMethod) return;
     const originalAmount = payOriginalAmount ? parseFloat(payOriginalAmount) : undefined;
     const paidAmount = payPaidAmount ? parseFloat(payPaidAmount) : undefined;
-    addPayment({
+    const created = await addPayment({
       caseId: caseData.id,
       amount,
       method: payMethod,
@@ -742,11 +755,23 @@ export default function CaseDetail() {
       paidAmount,
       savingsReason: paySavingsReason.trim() || undefined,
     });
+    if (created?.id) {
+      setPaymentBreakdown(created.id, {
+        parts: parseMoneyInput(payParts),
+        labor: parseMoneyInput(payLabor),
+        towing: parseMoneyInput(payTowing),
+        other: parseMoneyInput(payOther),
+      });
+    }
     setPayAmount("");
     setPayMethod("");
     setPayOriginalAmount("");
     setPayPaidAmount("");
     setPaySavingsReason("");
+    setPayParts("");
+    setPayLabor("");
+    setPayTowing("");
+    setPayOther("");
     setShowPayment(false);
   };
 
@@ -762,6 +787,12 @@ export default function CaseDetail() {
       originalAmount,
       paidAmount,
       savingsReason: editPaySavingsReason.trim() || undefined,
+    });
+    setPaymentBreakdown(p.id, {
+      parts: parseMoneyInput(editPayParts),
+      labor: parseMoneyInput(editPayLabor),
+      towing: parseMoneyInput(editPayTowing),
+      other: parseMoneyInput(editPayOther),
     });
     setEditingPaymentId(null);
   };
@@ -1457,6 +1488,16 @@ export default function CaseDetail() {
                     className="min-h-[60px] text-sm"
                   />
                 </div>
+                <div className="border-t border-border pt-2 mt-2 space-y-2">
+                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Cost Split</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Input type="number" placeholder="Parts $" value={payParts} onChange={(e) => setPayParts(e.target.value)} />
+                    <Input type="number" placeholder="Labor $" value={payLabor} onChange={(e) => setPayLabor(e.target.value)} />
+                    <Input type="number" placeholder="Towing $" value={payTowing} onChange={(e) => setPayTowing(e.target.value)} />
+                    <Input type="number" placeholder="Other $" value={payOther} onChange={(e) => setPayOther(e.target.value)} />
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">Optional — appears in client expense reports.</p>
+                </div>
                 <Button
                   size="sm"
                   onClick={handlePayment}
@@ -1540,11 +1581,21 @@ export default function CaseDetail() {
                             className="min-h-[50px] text-sm"
                           />
                         </div>
+                                                <div className="border-t border-border pt-2 space-y-2">
+                          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Cost Split</p>
+                          <div className="grid grid-cols-2 gap-2">
+                            <Input type="number" placeholder="Parts $" value={editPayParts} onChange={(e) => setEditPayParts(e.target.value)} className="h-7 text-sm" />
+                            <Input type="number" placeholder="Labor $" value={editPayLabor} onChange={(e) => setEditPayLabor(e.target.value)} className="h-7 text-sm" />
+                            <Input type="number" placeholder="Towing $" value={editPayTowing} onChange={(e) => setEditPayTowing(e.target.value)} className="h-7 text-sm" />
+                            <Input type="number" placeholder="Other $" value={editPayOther} onChange={(e) => setEditPayOther(e.target.value)} className="h-7 text-sm" />
+                          </div>
+                        </div>
                         <div className="flex gap-1">
                           <Button
                             size="sm"
                             variant="ghost"
                             onClick={() => setEditingPaymentId(null)}
+
                             className="h-6 text-xs"
                           >
                             Cancel
@@ -1585,6 +1636,11 @@ export default function CaseDetail() {
                                 setEditPayOriginalAmount(p.originalAmount != null ? String(p.originalAmount) : "");
                                 setEditPayPaidAmount(p.paidAmount != null ? String(p.paidAmount) : "");
                                 setEditPaySavingsReason(p.savingsReason || "");
+                                const bd = paymentBreakdowns[p.id];
+                                setEditPayParts(bd?.parts != null ? String(bd.parts) : "");
+                                setEditPayLabor(bd?.labor != null ? String(bd.labor) : "");
+                                setEditPayTowing(bd?.towing != null ? String(bd.towing) : "");
+                                setEditPayOther(bd?.other != null ? String(bd.other) : "");
                               }}
                               className="text-muted-foreground hover:text-foreground transition-colors"
                             >
@@ -1622,6 +1678,22 @@ export default function CaseDetail() {
                             Original: ${p.originalAmount.toFixed(2)}
                           </div>
                         )}
+                        {(() => {
+                          const b = paymentBreakdowns[p.id];
+                          if (!b) return null;
+                          const bits = [
+                            b.parts != null ? `Parts $${Number(b.parts).toFixed(2)}` : null,
+                            b.labor != null ? `Labor $${Number(b.labor).toFixed(2)}` : null,
+                            b.towing != null ? `Towing $${Number(b.towing).toFixed(2)}` : null,
+                            b.other != null ? `Other $${Number(b.other).toFixed(2)}` : null,
+                          ].filter(Boolean);
+                          if (!bits.length) return null;
+                          return (
+                            <div className="text-[10px] text-muted-foreground/50 mt-0.5">
+                              {bits.join(" · ")}
+                            </div>
+                          );
+                        })()}
                       </div>
                     )}
                 </div>

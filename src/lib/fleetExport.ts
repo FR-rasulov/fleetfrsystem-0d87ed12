@@ -228,6 +228,123 @@ export async function exportFleetToExcel(
   }
 }
 
+function fleetFilenameWithExt(filters: FleetFilterState, ext: string): string {
+  return buildFleetFilename(filters).replace(/\.xlsx$/, ext);
+}
+
+function fleetDataRows(rows: FleetExportRow[]): (string | number)[][] {
+  return rows.map((r) => [
+    r.unitNumber, r.company, r.driver, r.vehicle, r.vin, r.vehicleType,
+    r.pmStatus, r.pmRemaining, r.mileage, r.complianceStatus,
+    r.expirationDate, r.daysLeft, r.recordCategory, r.notes,
+  ]);
+}
+
+function fleetFilterList(filters: FleetFilterState): { label: string; value: string }[] {
+  const out: { label: string; value: string }[] = [];
+  if (filters.companyName) out.push({ label: "Company Filter", value: filters.companyName });
+  if (filters.driver && filters.driver !== 'all') out.push({ label: "Driver Filter", value: filters.driver });
+  if (filters.categoryFilter && filters.categoryFilter !== 'all') {
+    out.push({ label: "Record Type", value: categoryLabelFn(filters.categoryFilter) });
+  }
+  out.push({ label: "Vehicle Type", value: filters.tab === 'Trailer' ? 'Trailers' : 'Trucks' });
+  if (filters.pmFilter !== 'all') out.push({ label: "PM Filter", value: PM_LABEL_MAP[filters.pmFilter] || filters.pmFilter });
+  if (filters.compFilter !== 'all') out.push({ label: "Compliance Filter", value: COMP_LABEL_MAP[filters.compFilter] || filters.compFilter });
+  if (filters.bucketLabel) out.push({ label: "Status Filter", value: filters.bucketLabel });
+  return out;
+}
+
+/** Instant CSV of the current fleet / compliance view. */
+export function exportFleetToCsv(
+  rows: FleetExportRow[],
+  filters: FleetFilterState,
+  creatorName?: string,
+): void {
+  if (rows.length === 0) return;
+  const esc = (v: string | number | null | undefined) => {
+    const raw = v === null || v === undefined ? "" : String(v);
+    return /[",\r\n]/.test(raw) ? `"${raw.replace(/"/g, '""')}"` : raw;
+  };
+  const lines: string[] = [];
+  lines.push(esc(`${creatorName ? `${creatorName} — ` : ""}Fleet Maintenance & Compliance Report`));
+  lines.push(esc(`Generated: ${format(new Date(), "yyyy-MM-dd HH:mm")}`));
+  for (const f of fleetFilterList(filters)) lines.push(esc(`${f.label}: ${f.value}`));
+  lines.push(esc(`Records Exported: ${rows.length}`));
+  lines.push("");
+  lines.push(HEADERS.map(esc).join(","));
+  for (const row of fleetDataRows(rows)) lines.push(row.map(esc).join(","));
+
+  const blob = new Blob(["\ufeff" + lines.join("\r\n")], {
+    type: "text/csv;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = fleetFilenameWithExt(filters, ".csv");
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/** Instant PDF of the current fleet / compliance view. */
+export async function exportFleetToPdf(
+  rows: FleetExportRow[],
+  filters: FleetFilterState,
+  creatorName?: string,
+): Promise<void> {
+  if (rows.length === 0) return;
+
+  const { default: jsPDF } = await import("jspdf");
+  const { default: autoTable } = await import("jspdf-autotable");
+  const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+  const marginX = 40;
+
+  doc.setFontSize(16);
+  doc.setTextColor(27, 58, 92);
+  doc.text(
+    `${creatorName ? `${creatorName} — ` : ""}Fleet Maintenance & Compliance`,
+    marginX,
+    44,
+  );
+
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  let y = 62;
+  doc.text(`Generated: ${format(new Date(), "MMMM d, yyyy HH:mm")}`, marginX, y);
+  y += 13;
+  for (const f of fleetFilterList(filters)) {
+    doc.text(`${f.label}: ${f.value}`, marginX, y);
+    y += 13;
+  }
+  doc.text(`Records: ${rows.length}`, marginX, y);
+
+  autoTable(doc, {
+    startY: y + 14,
+    head: [HEADERS],
+    body: fleetDataRows(rows).map((row) => row.map((v) => String(v ?? ""))),
+    styles: { fontSize: 7, cellPadding: 4, overflow: "linebreak" },
+    headStyles: { fillColor: [27, 58, 92], textColor: 255, fontStyle: "bold", fontSize: 7 },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    margin: { left: marginX, right: marginX },
+  });
+
+  const pageCount = doc.getNumberOfPages();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.setTextColor(148, 163, 184);
+    doc.text(
+      `${creatorName ? `${creatorName} · ` : ""}Page ${i} of ${pageCount}`,
+      marginX,
+      pageHeight - 20,
+    );
+  }
+
+  doc.save(fleetFilenameWithExt(filters, ".pdf"));
+}
+
 /**
  * Basic XLSX fallback if the styled export fails.
  */

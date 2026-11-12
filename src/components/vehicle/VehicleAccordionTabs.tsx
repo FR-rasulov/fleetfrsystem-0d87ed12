@@ -19,9 +19,10 @@ import { UploadingRows } from '@/components/uploads/UploadingRows';
 import { supabase } from '@/integrations/supabase/client';
 import {
   computeComplianceStatus, complianceTone, defaultExpirationFor, getActiveInspection,
+  complianceDocLabel, COMPLIANCE_DOC_KINDS,
 } from '@/lib/compliance';
 import { getCurrentActor } from '@/lib/activity';
-import type { ComplianceInspection, Vehicle, VehicleAttachment, VehicleEvent } from '@/types';
+import type { ComplianceDocKind, ComplianceInspection, Vehicle, VehicleAttachment, VehicleEvent } from '@/types';
 
 interface Props {
   vehicle: Vehicle;
@@ -121,17 +122,30 @@ function CompliancePanel({
   vehicle, onUpdate, onOpenLightbox,
 }: { vehicle: Vehicle; onUpdate: (p: Partial<Vehicle>) => void; onOpenLightbox: (url: string, type: 'image' | 'video', name?: string) => void }) {
   const inspections = vehicle.complianceInspections || [];
-  const active = getActiveInspection(vehicle);
+  const status = computeComplianceStatus(vehicle);
+  /** Worst document on file — shown in the detail card below. */
+  const active = status.active;
+  const tone = complianceTone(status.kind);
+  const [renewingKind, setRenewingKind] = useState<ComplianceDocKind | null>(null);
+  const { writeVehicleEvent } = useFleet();
+
+  const activeFor = (kind: ComplianceDocKind) => getActiveInspection(vehicle, kind);
+
+  const activeIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const kind of COMPLIANCE_DOC_KINDS) {
+      const rec = getActiveInspection(vehicle, kind);
+      if (rec) ids.add(rec.id);
+    }
+    return ids;
+  }, [vehicle]);
+
   const archived = useMemo(
-    () => inspections.filter((i) => i.id !== active?.id).sort(
+    () => inspections.filter((i) => !activeIds.has(i.id)).sort(
       (a, b) => new Date(b.performedDate).getTime() - new Date(a.performedDate).getTime()
     ),
-    [inspections, active?.id]
+    [inspections, activeIds]
   );
-  const status = computeComplianceStatus(vehicle);
-  const tone = complianceTone(status.kind);
-  const [renewing, setRenewing] = useState(false);
-  const { writeVehicleEvent } = useFleet();
 
   const updateActive = (patch: Partial<ComplianceInspection>) => {
     if (!active) return;
@@ -169,13 +183,15 @@ function CompliancePanel({
     }
   };
 
-  const renewSubmit = (data: { performedDate: string; expirationDate: string; notes?: string; attachmentIds: string[] }) => {
+  const renewSubmit = (kind: ComplianceDocKind) => (data: { performedDate: string; expirationDate: string; notes?: string; attachmentIds: string[] }) => {
     const actor = getCurrentActor();
+    const previous = activeFor(kind);
     const next: ComplianceInspection[] = inspections.map((i) =>
-      i.id === active?.id ? { ...i, archived: true } : i
+      i.id === previous?.id ? { ...i, archived: true } : i
     );
     next.push({
       id: crypto.randomUUID(),
+      kind,
       performedDate: data.performedDate,
       expirationDate: data.expirationDate,
       notes: data.notes,
@@ -193,7 +209,8 @@ function CompliancePanel({
       action: 'compliance.renewed',
       metadata: {
         unit: vehicle.unitNumber,
-        detail: `Performed ${format(new Date(data.performedDate), 'PP')} · Expires ${format(new Date(data.expirationDate), 'PP')}`,
+        document: complianceDocLabel(kind),
+        detail: `${complianceDocLabel(kind)} · Performed ${format(new Date(data.performedDate), 'PP')} · Expires ${format(new Date(data.expirationDate), 'PP')}`,
         performedDate: data.performedDate,
         expirationDate: data.expirationDate,
         fileCount: String(data.attachmentIds.length),
@@ -201,11 +218,49 @@ function CompliancePanel({
       },
     });
 
-    setRenewing(false);
+    setRenewingKind(null);
   };
 
   return (
     <div className="space-y-4">
+      {/* Per-document renewal tracking (DOT / registration / insurance) */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+        {status.documents.map((doc) => {
+          const docTone = complianceTone(doc.kind);
+          return (
+            <div
+              key={doc.docKind}
+              className={cn('rounded-lg border p-3 flex flex-col gap-1.5', docTone.cls)}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-semibold">{doc.documentLabel}</span>
+                <span className={cn('h-1.5 w-1.5 rounded-full shrink-0', docTone.dot)} />
+              </div>
+              <div className="flex items-baseline gap-1.5">
+                <span className="font-mono text-base tabular-nums font-semibold">
+                  {doc.daysRemaining !== null ? `${doc.daysRemaining}d` : '—'}
+                </span>
+                <span className="text-[10px] opacity-80">{doc.label}</span>
+              </div>
+              {doc.active && (
+                <div className="text-[10px] opacity-70">
+                  Expires {format(new Date(doc.active.expirationDate), 'PP')}
+                </div>
+              )}
+              <Button
+                size="sm"
+                variant={doc.active ? 'outline' : 'default'}
+                className="mt-1 h-7 text-[11px]"
+                onClick={() => setRenewingKind(doc.docKind)}
+              >
+                <Plus className="h-3 w-3 mr-1" />
+                {doc.active ? 'Renew' : 'Add record'}
+              </Button>
+            </div>
+          );
+        })}
+      </div>
+
       {/* Active inspection card */}
       <div className={cn('rounded-lg border p-4', tone.cls)}>
         <div className="flex items-start justify-between gap-3 flex-wrap">
@@ -214,15 +269,18 @@ function CompliancePanel({
             <h3 className="text-sm font-semibold">Active Inspection</h3>
             <span className={cn('text-[10px] px-2 py-0.5 rounded-full border capitalize', tone.cls)}>{status.kind}</span>
           </div>
-          <Button size="sm" onClick={() => setRenewing(true)}>
-            <Plus className="h-3.5 w-3.5 mr-1" /> Renew Inspection
+          <Button
+            size="sm"
+            onClick={() => setRenewingKind((active?.kind as ComplianceDocKind) || 'dot')}
+          >
+            <Plus className="h-3.5 w-3.5 mr-1" /> Renew {active ? complianceDocLabel(active.kind) : 'Inspection'}
           </Button>
         </div>
 
         {!active ? (
           <div className="mt-4 text-center py-6">
             <ShieldCheck className="h-6 w-6 mx-auto opacity-40 mb-2" />
-            <p className="text-xs opacity-80">No inspection on file. Click <strong>Renew Inspection</strong> to record one.</p>
+            <p className="text-xs opacity-80">No compliance document on file yet. Add the DOT, registration or insurance record above.</p>
           </div>
         ) : (
           <div className="mt-3 grid grid-cols-1 sm:grid-cols-4 gap-3">
@@ -281,6 +339,7 @@ function CompliancePanel({
             {archived.map((i) => (
               <li key={i.id} className="px-4 py-2 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-3">
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground/60">{complianceDocLabel(i.kind)}</span>
                   <span className="font-mono text-muted-foreground">{format(new Date(i.performedDate), 'PP')}</span>
                   <span className="text-muted-foreground">→</span>
                   <span className="font-mono text-muted-foreground">{format(new Date(i.expirationDate), 'PP')}</span>
@@ -292,11 +351,12 @@ function CompliancePanel({
         </div>
       )}
 
-      {renewing && (
+      {renewingKind && (
         <RenewInspectionDialog
           vehicle={vehicle}
-          onCancel={() => setRenewing(false)}
-          onSubmit={renewSubmit}
+          kind={renewingKind}
+          onCancel={() => setRenewingKind(null)}
+          onSubmit={renewSubmit(renewingKind)}
         />
       )}
     </div>
@@ -326,9 +386,10 @@ function ComplianceFileChips({
 }
 
 function RenewInspectionDialog({
-  vehicle, onCancel, onSubmit,
+  vehicle, kind = 'dot', onCancel, onSubmit,
 }: {
   vehicle: Vehicle;
+  kind?: ComplianceDocKind;
   onCancel: () => void;
   onSubmit: (d: { performedDate: string; expirationDate: string; notes?: string; attachmentIds: string[] }) => void;
 }) {
@@ -391,9 +452,9 @@ function RenewInspectionDialog({
       <div className="w-full max-w-md rounded-xl border border-border bg-card p-5 shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 mb-3">
           <ShieldCheck className="h-4 w-4 text-primary" />
-          <h3 className="text-sm font-semibold">Renew Inspection</h3>
+          <h3 className="text-sm font-semibold">Renew {complianceDocLabel(kind)}</h3>
         </div>
-        <p className="text-[11px] text-muted-foreground mb-4">Previous active inspection will be archived automatically.</p>
+        <p className="text-[11px] text-muted-foreground mb-4">The previous {complianceDocLabel(kind)} record will be archived automatically.</p>
 
         <div className="grid grid-cols-2 gap-3">
           <DateField

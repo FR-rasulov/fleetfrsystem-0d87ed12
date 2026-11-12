@@ -17,6 +17,22 @@ type Scope = 'combined' | 'trucks' | 'trailers';
 
 interface DateRange { from: Date; to: Date; }
 
+function aggregateCategory(
+  cases: ReadonlyArray<{ id: string; category?: string }>,
+  paymentsByCase: Record<string, number>,
+) {
+  const map: Record<string, { count: number; cost: number }> = {};
+  cases.forEach(c => {
+    const cat = c.category || 'Uncategorized';
+    if (!map[cat]) map[cat] = { count: 0, cost: 0 };
+    map[cat].count += 1;
+    map[cat].cost += paymentsByCase[c.id] || 0;
+  });
+  return Object.entries(map)
+    .map(([category, v]) => ({ category, ...v }))
+    .sort((a, b) => b.count - a.count);
+}
+
 function computeRange(key: RangeKey, custom: DateRange): DateRange {
   const now = new Date();
   if (key === 'this-month') return { from: startOfMonth(now), to: endOfMonth(now) };
@@ -56,28 +72,33 @@ export default function Reports() {
     });
   }, [state.cases, state.statuses, range, companyId]);
 
-  // Scope helpers
-  const isTruckCase = (caseId: string) => {
-    const c = state.cases.find(x => x.id === caseId);
-    if (!c) return false;
-    const v = state.vehicles.find(x => x.id === c.vehicleId);
-    return !!v && (v.type === 'Truck' || v.type === 'Truck&Trailer');
-  };
-  const isTrailerCase = (caseId: string) => {
-    const c = state.cases.find(x => x.id === caseId);
-    if (!c) return false;
-    const v = state.vehicles.find(x => x.id === c.vehicleId);
-    return !!v && v.type === 'Trailer';
-  };
-
+  // Scope helpers — keyed by vehicle id so every derived list recomputes when
+  // vehicles load/change instead of holding a stale scope mid-render.
+  const vehicleTypeById = useMemo(
+    () => new Map(state.vehicles.map(v => [v.id, v.type])),
+    [state.vehicles],
+  );
   const scopedCases = useMemo(() => {
     if (scope === 'combined') return completedInRange;
-    return completedInRange.filter(c => scope === 'trucks' ? isTruckCase(c.id) : isTrailerCase(c.id));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [completedInRange, scope]);
+    return completedInRange.filter(c => {
+      const t = c.vehicleId ? vehicleTypeById.get(c.vehicleId) : undefined;
+      return scope === 'trucks' ? t === 'Truck' || t === 'Truck&Trailer' : t === 'Trailer';
+    });
+  }, [completedInRange, scope, vehicleTypeById]);
 
-  const truckCases = useMemo(() => completedInRange.filter(c => isTruckCase(c.id)), [completedInRange]);
-  const trailerCases = useMemo(() => completedInRange.filter(c => isTrailerCase(c.id)), [completedInRange]);
+  const truckCases = useMemo(
+    () => completedInRange.filter(c => {
+      const t = c.vehicleId ? vehicleTypeById.get(c.vehicleId) : undefined;
+      return t === 'Truck' || t === 'Truck&Trailer';
+    }),
+    [completedInRange, vehicleTypeById],
+  );
+  const trailerCases = useMemo(
+    () => completedInRange.filter(c =>
+      (c.vehicleId ? vehicleTypeById.get(c.vehicleId) : undefined) === 'Trailer',
+    ),
+    [completedInRange, vehicleTypeById],
+  );
 
   // Payments: use paidAmount (operational actuals) when available, fallback to amount
   const paymentsByCase = useMemo(() => {
@@ -97,23 +118,20 @@ export default function Reports() {
     return m;
   }, [state.payments]);
 
-  // Category aggregation (count + cost) for a given case set
-  const aggregateCategory = (cases: typeof scopedCases) => {
-    const map: Record<string, { count: number; cost: number }> = {};
-    cases.forEach(c => {
-      const cat = c.category || 'Uncategorized';
-      if (!map[cat]) map[cat] = { count: 0, cost: 0 };
-      map[cat].count += 1;
-      map[cat].cost += paymentsByCase[c.id] || 0;
-    });
-    return Object.entries(map)
-      .map(([category, v]) => ({ category, ...v }))
-      .sort((a, b) => b.count - a.count);
-  };
-
-  const catCombined = useMemo(() => aggregateCategory(completedInRange), [completedInRange, paymentsByCase]);
-  const catTrucks = useMemo(() => aggregateCategory(truckCases), [truckCases, paymentsByCase]);
-  const catTrailers = useMemo(() => aggregateCategory(trailerCases), [trailerCases, paymentsByCase]);
+  // Category aggregation (count + cost) — payment totals are an explicit input so
+  // rapid range switches can never render costs against the previous range.
+  const catCombined = useMemo(
+    () => aggregateCategory(completedInRange, paymentsByCase),
+    [completedInRange, paymentsByCase],
+  );
+  const catTrucks = useMemo(
+    () => aggregateCategory(truckCases, paymentsByCase),
+    [truckCases, paymentsByCase],
+  );
+  const catTrailers = useMemo(
+    () => aggregateCategory(trailerCases, paymentsByCase),
+    [trailerCases, paymentsByCase],
+  );
 
   const activeCatList = scope === 'trucks' ? catTrucks : scope === 'trailers' ? catTrailers : catCombined;
   const costByCategoryChart = useMemo(

@@ -2,7 +2,11 @@ import { useMemo, useState } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { TrendingUp, TrendingDown, Minus, Trophy, Circle, Loader2 } from 'lucide-react';
+import { TrendingUp, TrendingDown, Minus, Trophy, Circle, Loader2, Pin, PinOff, Trash2, Send } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { getCurrentActor } from '@/lib/activity';
+import { useShiftHandovers } from '@/hooks/useShiftHandovers';
 import { Timetable } from '@/components/Timetable';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
@@ -20,6 +24,16 @@ export default function ControlPanel() {
   const { users, loading: usersLoading } = useCompanyUsers();
   const [tab, setTab] = useState('overview');
   const [heatmapDays, setHeatmapDays] = useState<7 | 30>(7);
+  const [handoverText, setHandoverText] = useState('');
+
+  /** Shared, pinnable handovers so the next shift starts with the same context. */
+  const {
+    handovers,
+    loading: handoversLoading,
+    add: addHandover,
+    togglePin: toggleHandoverPin,
+    remove: removeHandover,
+  } = useShiftHandovers(getCurrentActor()?.snapshot.displayName || 'Dispatcher');
 
   /** Real registered users, oldest account first (RPC already orders by created_at). */
   const roster = useMemo(() => users.map(u => ({ id: u.id, name: u.name })), [users]);
@@ -104,6 +118,32 @@ export default function ControlPanel() {
       .slice(0, 3);
   }, [roster, state.cases, doneStatus, heatmapDays]);
 
+  /** Open (non-final) incidents each agent currently owns. */
+  const activeLoadByAgent = useMemo(
+    () => new Map(agentRows.map(r => [r.agent.id, r.active])),
+    [agentRows],
+  );
+
+  /** Open incidents nobody owns yet — the real triage queue for a shift. */
+  const unassignedActive = useMemo(
+    () => state.cases.filter(c => !c.agentId && !finalIds.has(c.statusId)).length,
+    [state.cases, finalIds],
+  );
+
+  const sortedHandovers = useMemo(
+    () => [...handovers].sort((a, b) => {
+      if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+      return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+    }),
+    [handovers],
+  );
+
+  const submitHandover = () => {
+    if (!handoverText.trim()) return;
+    addHandover(handoverText);
+    setHandoverText('');
+  };
+
   // ==== Who's online now (real presence from user_last_seen, shift context) ====
   const onlineAgents = useMemo(() => {
     const now = new Date();
@@ -151,11 +191,16 @@ export default function ControlPanel() {
 
         {/* OVERVIEW */}
         <TabsContent value="overview" className="space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
             <MetricCard label="Total Cases" value={metrics.total} />
             <MetricCard label="Done" value={metrics.done} accent="#22c55e" />
             <MetricCard label="Cancelled" value={metrics.cancelled} accent="#ef4444" />
             <MetricCard label="Active" value={metrics.active} accent="#3b82f6" />
+            <MetricCard
+              label="Unassigned"
+              value={unassignedActive}
+              accent={unassignedActive > 0 ? '#f59e0b' : undefined}
+            />
           </div>
 
           {metrics.hasPrev && metrics.change !== null && (
@@ -188,26 +233,124 @@ export default function ControlPanel() {
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2">
-                  {onlineAgents.map(({ user, online, currentShift, nextShift }) => (
-                    <div key={user.id} className="flex items-center gap-2 p-2 rounded-md border border-border bg-card">
-                      <Circle className={cn('h-2.5 w-2.5 shrink-0', online ? 'fill-emerald-500 text-emerald-500' : 'fill-muted-foreground/30 text-muted-foreground/30')} />
-                      <CompanyAvatar name={user.name} size="xs" />
-                      <div className="min-w-0 flex-1">
-                        <div className="text-sm font-medium truncate">{user.name}</div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {online && currentShift ? `Online · until ${currentShift.end}` :
-                            nextShift ? `Offline · next ${nextShift.start}` : 'Offline'}
-                          {user.lastSeenAt && (
-                            <span className="ml-1.5 text-muted-foreground/60">· <RelativeTime date={user.lastSeenAt} /></span>
-                          )}
+                  {onlineAgents.map(({ user, online, currentShift, nextShift }) => {
+                    const load = activeLoadByAgent.get(user.id) || 0;
+                    return (
+                      <div key={user.id} className="flex items-center gap-2 p-2 rounded-md border border-border bg-card">
+                        <Circle className={cn('h-2.5 w-2.5 shrink-0', online ? 'fill-emerald-500 text-emerald-500' : 'fill-muted-foreground/30 text-muted-foreground/30')} />
+                        <CompanyAvatar name={user.name} size="xs" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-sm font-medium truncate">{user.name}</span>
+                            <span
+                              className={cn(
+                                'shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums border',
+                                load > 0
+                                  ? 'border-primary/20 bg-primary/10 text-primary'
+                                  : 'border-border bg-muted/40 text-muted-foreground',
+                              )}
+                              title={`${load} active incident${load === 1 ? '' : 's'}`}
+                            >
+                              {load} active
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-muted-foreground">
+                            {online && currentShift ? `Online · until ${currentShift.end}` :
+                              nextShift ? `Offline · next ${nextShift.start}` : 'Offline'}
+                            {user.lastSeenAt && (
+                              <span className="ml-1.5 text-muted-foreground/60">· <RelativeTime date={user.lastSeenAt} /></span>
+                            )}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </CardContent>
             </Card>
           )}
+
+          {/* Shift handovers */}
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium flex items-center gap-2">
+                <Pin className="h-4 w-4 text-primary" /> Shift handovers
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              <div className="flex gap-2">
+                <Input
+                  value={handoverText}
+                  onChange={(e) => setHandoverText(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      submitHandover();
+                    }
+                  }}
+                  placeholder="Add a note for the next shift…"
+                  className="h-8 text-xs"
+                  aria-label="New shift handover note"
+                />
+                <Button
+                  size="sm"
+                  className="h-8 shrink-0 gap-1"
+                  onClick={submitHandover}
+                  disabled={!handoverText.trim()}
+                >
+                  <Send className="h-3.5 w-3.5" /> Add
+                </Button>
+              </div>
+
+              {handoversLoading ? (
+                <div className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" /> Loading handovers…
+                </div>
+              ) : sortedHandovers.length === 0 ? (
+                <p className="text-xs text-muted-foreground italic py-1">
+                  No handovers yet — pin anything the next dispatcher must know.
+                </p>
+              ) : (
+                <div className="divide-y divide-border rounded-md border border-border">
+                  {sortedHandovers.map((note) => (
+                    <div key={note.id} className="group flex items-start gap-2 px-2.5 py-2">
+                      <button
+                        onClick={() => toggleHandoverPin(note.id)}
+                        className={cn(
+                          'mt-0.5 shrink-0 transition-colors',
+                          note.pinned
+                            ? 'text-primary'
+                            : 'text-muted-foreground/40 hover:text-foreground',
+                        )}
+                        title={note.pinned ? 'Unpin handover' : 'Pin handover'}
+                        aria-label={note.pinned ? 'Unpin handover' : 'Pin handover'}
+                      >
+                        {note.pinned ? (
+                          <Pin className="h-3.5 w-3.5 fill-primary/40" />
+                        ) : (
+                          <PinOff className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">{note.text}</p>
+                        <p className="text-[10px] text-muted-foreground/60 mt-0.5">
+                          {note.author} · <RelativeTime date={note.createdAt} />
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => removeHandover(note.id)}
+                        className="shrink-0 text-muted-foreground/40 hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                        title="Delete handover"
+                        aria-label="Delete handover"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
 
           {/* Period selector + Heatmap + Top agents */}
           {roster.length > 0 && (

@@ -3,6 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import {
   ShieldCheck, Wrench, Search, ArrowUp, ArrowDown, AlertTriangle, X,
   ChevronsUpDown, RefreshCw, Upload, ExternalLink, FilterX, FileDown,
+  FileSpreadsheet, FileText, Check, Pencil,
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -25,7 +26,12 @@ import { Lightbox } from '@/components/Lightbox';
 import type { Vehicle } from '@/types';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
-import { exportFleetToExcel, buildFleetExportRows, categoryLabelFn } from '@/lib/fleetExport';
+import { exportFleetToExcel, exportFleetToCsv, exportFleetToPdf, buildFleetExportRows, categoryLabelFn } from '@/lib/fleetExport';
+import { exportComplianceAuditCsv, exportComplianceAuditPdf } from '@/lib/complianceAudit';
+import { useFleetExtras, pmItemRemaining, type PmItem } from '@/lib/fleetExtras';
+import {
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 
 type PmKind = 'valid' | 'warning' | 'critical' | 'overdue' | 'disabled';
 type SortKey = 'unit' | 'company' | 'driver' | 'mileage' | 'pmRemaining' | 'compExp' | 'daysRemaining';
@@ -42,14 +48,125 @@ interface RowData {
   buckets: Set<StatusBucket>;
 }
 
-function pmStatusFor(v: Vehicle): { kind: PmKind; remaining: number | null } {
-  if (!v.maintenanceEnabled) return { kind: 'disabled', remaining: null };
-  const m = computeMaintenance(v);
-  if (!m) return { kind: 'disabled', remaining: null };
-  if (m.remaining < 0) return { kind: 'overdue', remaining: m.remaining };
-  if (m.remaining <= 1000) return { kind: 'critical', remaining: m.remaining };
-  if (m.remaining <= 5000) return { kind: 'warning', remaining: m.remaining };
-  return { kind: 'valid', remaining: m.remaining };
+/** Inline odometer editor — lets a dispatcher log mileage from the row itself. */
+function InlineMileage({ value, onSave }: { value?: number; onSave: (mileage: number) => void }) {
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState('');
+
+  if (!editing) {
+    return (
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          setDraft(value ? String(value) : '');
+          setEditing(true);
+        }}
+        className="group/odo inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground hover:text-foreground rounded px-1 -mx-1 hover:bg-accent/40 transition-colors"
+        title="Update odometer"
+        aria-label="Update odometer"
+      >
+        {value ? value.toLocaleString() : '—'}
+        <Pencil className="h-2.5 w-2.5 opacity-0 group-hover/odo:opacity-70" />
+      </button>
+    );
+  }
+
+  const commit = () => {
+    const n = Number(draft.replace(/[^\d]/g, ''));
+    if (!Number.isFinite(n) || n <= 0) {
+      setEditing(false);
+      return;
+    }
+    setEditing(false);
+    onSave(n);
+  };
+
+  return (
+    <span className="inline-flex items-center gap-0.5" onClick={(e) => e.stopPropagation()}>
+      <Input
+        autoFocus
+        inputMode="numeric"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') commit();
+          if (e.key === 'Escape') setEditing(false);
+        }}
+        onBlur={commit}
+        aria-label="Odometer miles"
+        className="h-6 w-20 px-1 text-xs text-right tabular-nums"
+      />
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={commit}
+        className="p-0.5 text-emerald-500"
+        aria-label="Save odometer"
+      >
+        <Check className="h-3 w-3" />
+      </button>
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setEditing(false)}
+        className="p-0.5 text-muted-foreground"
+        aria-label="Cancel odometer edit"
+      >
+        <X className="h-3 w-3" />
+      </button>
+    </span>
+  );
+}
+
+const PM_RANK: Record<PmKind, number> = {
+  overdue: 4, critical: 3, warning: 2, valid: 1, disabled: 0,
+};
+
+function pmKindForRemaining(remaining: number): PmKind {
+  if (remaining < 0) return 'overdue';
+  if (remaining <= 1000) return 'critical';
+  if (remaining <= 5000) return 'warning';
+  return 'valid';
+}
+
+/**
+ * Worst PM signal for a unit: oil interval plus every scheduled brake/fluid
+ * item. Items with only a day interval use days, mileage items use miles.
+ */
+function pmStatusFor(
+  v: Vehicle,
+  items: PmItem[] = [],
+): { kind: PmKind; remaining: number | null } {
+  let kind: PmKind = 'disabled';
+  let remaining: number | null = null;
+
+  if (v.maintenanceEnabled) {
+    const m = computeMaintenance(v);
+    if (m) {
+      kind = pmKindForRemaining(m.remaining);
+      remaining = m.remaining;
+    }
+  }
+
+  for (const item of items) {
+    const rem = pmItemRemaining(item, v.currentMileage);
+    let candidate: PmKind | null = null;
+    let candidateValue: number | null = null;
+    if (rem.miles !== null) {
+      candidate = pmKindForRemaining(rem.miles);
+      candidateValue = rem.miles;
+    } else if (rem.days !== null) {
+      candidate =
+        rem.days < 0 ? 'overdue' : rem.days <= 7 ? 'critical' : rem.days <= 30 ? 'warning' : 'valid';
+    }
+    if (candidate && PM_RANK[candidate] > PM_RANK[kind]) {
+      kind = candidate;
+      remaining = candidateValue;
+    }
+  }
+
+  return { kind, remaining };
 }
 
 function pmTone(k: PmKind): string {
@@ -79,6 +196,7 @@ function bucketsFor(comp: ReturnType<typeof computeComplianceStatus>, pm: PmKind
 export default function MaintenanceCompliance() {
   const { state, updateVehicle } = useFleet();
   const { branding } = useBranding();
+  const { pmItems } = useFleetExtras();
   const [params, setParams] = useSearchParams();
   const navigate = useNavigate();
 
@@ -115,7 +233,7 @@ export default function MaintenanceCompliance() {
       .filter((v) => (tab === 'Truck' ? v.type !== 'Trailer' : v.type === 'Trailer'))
       .map((v) => {
         const comp = computeComplianceStatus(v);
-        const pm = pmStatusFor(v);
+        const pm = pmStatusFor(v, pmItems[v.id] || []);
         return {
           v,
           companyName: companyMap.get(v.companyId) || '—',
@@ -125,7 +243,7 @@ export default function MaintenanceCompliance() {
           buckets: bucketsFor(comp, pm.kind),
         };
       });
-  }, [state.vehicles, companyMap, tab]);
+  }, [state.vehicles, companyMap, tab, pmItems]);
 
   const drivers = useMemo(() => {
     const set = new Set<string>();
@@ -222,7 +340,7 @@ export default function MaintenanceCompliance() {
     bucketLabel: bucket || undefined,
   }), [tab, companyId, companyMap, driver, pmFilter, compFilter, recordCategory, bucket]);
 
-  const handleExport = useCallback(async () => {
+  const handleExport = useCallback(async (format: 'xlsx' | 'csv' | 'pdf' = 'xlsx') => {
     if (sorted.length === 0) {
       toast.error('No records available to export.');
       return;
@@ -233,9 +351,15 @@ export default function MaintenanceCompliance() {
 
     try {
       const exportRows = buildFleetExportRows(sorted as Parameters<typeof buildFleetExportRows>[0]);
-      await exportFleetToExcel(exportRows, fleetExportFilters, branding.name);
+      if (format === 'csv') {
+        exportFleetToCsv(exportRows, fleetExportFilters, branding.name);
+      } else if (format === 'pdf') {
+        await exportFleetToPdf(exportRows, fleetExportFilters, branding.name);
+      } else {
+        await exportFleetToExcel(exportRows, fleetExportFilters, branding.name);
+      }
       toast.success(
-        `Exported ${exportRows.length} record${exportRows.length === 1 ? '' : 's'} to Excel`,
+        `Exported ${exportRows.length} record${exportRows.length === 1 ? '' : 's'} to ${format === 'csv' ? 'CSV' : format === 'pdf' ? 'PDF' : 'Excel'}`,
       );
     } catch (err) {
       console.error('Fleet export failed:', err);
@@ -244,6 +368,33 @@ export default function MaintenanceCompliance() {
       setExporting(false);
     }
   }, [sorted, fleetExportFilters, branding.name]);
+
+  /** 1-click DOT audit pack: every vehicle + recent weekly inspections. */
+  const runAudit = useCallback(async (fmt: 'csv' | 'pdf') => {
+    if (state.vehicles.length === 0) {
+      toast.error('No vehicles available to audit.');
+      return;
+    }
+    setExporting(true);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    try {
+      const input = {
+        vehicles: state.vehicles,
+        companies: state.companies,
+        inspections: state.inspections,
+        inspectionStatuses: state.inspectionStatuses,
+        creatorName: branding.name,
+      };
+      if (fmt === 'csv') exportComplianceAuditCsv(input);
+      else await exportComplianceAuditPdf(input);
+      toast.success(fmt === 'csv' ? 'Audit CSV downloaded' : 'Audit PDF downloaded');
+    } catch (err) {
+      console.error('Audit export failed', err);
+      toast.error('Audit export failed.');
+    } finally {
+      setExporting(false);
+    }
+  }, [state.vehicles, state.companies, state.inspections, state.inspectionStatuses, branding.name]);
 
   // Sync key filters into URL (shareable + dashboard deep-links)
   useEffect(() => {
@@ -317,6 +468,52 @@ export default function MaintenanceCompliance() {
           <p className="text-xs text-muted-foreground mt-0.5">
             Operational control center for PM services and compliance inspections
           </p>
+        </div>
+
+        {/* DOT quick filters — one tap, applied across DOT, registration & insurance */}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mr-1">DOT quick filters</span>
+          <button
+            type="button"
+            onClick={() => {
+              if (bucket === 'expired') setBucket(null);
+              else applyQuickFilter('expired');
+            }}
+            aria-pressed={bucket === 'expired'}
+            className={cn(
+              'text-[11px] px-2.5 py-1 rounded-full border transition-colors inline-flex items-center gap-1.5',
+              bucket === 'expired'
+                ? 'border-rose-500/50 bg-rose-500/10 text-rose-500 font-medium'
+                : 'border-border text-muted-foreground hover:text-foreground hover:bg-accent/40',
+            )}
+          >
+            <ShieldCheck className="h-3 w-3" /> Expired
+            <span className="tabular-nums opacity-70">{summary.expired}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (dueWindow === '30') {
+                setDueWindow('all');
+                return;
+              }
+              setBucket(null);
+              setPmFilter('all');
+              setCompFilter('all');
+              setRecordCategory('all');
+              setDueWindow('30');
+            }}
+            aria-pressed={dueWindow === '30'}
+            className={cn(
+              'text-[11px] px-2.5 py-1 rounded-full border transition-colors inline-flex items-center gap-1.5',
+              dueWindow === '30'
+                ? 'border-amber-500/50 bg-amber-500/10 text-amber-500 font-medium'
+                : 'border-border text-muted-foreground hover:text-foreground hover:bg-accent/40',
+            )}
+          >
+            <ShieldCheck className="h-3 w-3" /> Expiring ≤ 30 days
+            <span className="tabular-nums opacity-70">{summary.critical + summary.dueSoon}</span>
+          </button>
         </div>
 
         {/* Summary strip — unified operational buckets */}
@@ -431,17 +628,37 @@ export default function MaintenanceCompliance() {
                 <SelectItem value="expired">Expired only</SelectItem>
               </SelectContent>
             </Select>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExport}
-              disabled={exporting || sorted.length === 0}
-              className="h-8 shrink-0 gap-1.5 text-xs"
-              title={sorted.length === 0 ? 'No records available to export' : 'Export to Excel'}
-            >
-              <FileDown className="h-3.5 w-3.5" />
-              {exporting ? 'Exporting…' : 'Export'}
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={exporting || sorted.length === 0}
+                  className="h-8 shrink-0 gap-1.5 text-xs"
+                  title={sorted.length === 0 ? 'No records available to export' : 'Export records'}
+                >
+                  <FileDown className="h-3.5 w-3.5" />
+                  {exporting ? 'Exporting…' : 'Export'}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => handleExport('pdf')} className="gap-2 text-xs">
+                  <FileText className="h-3.5 w-3.5" /> PDF report
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleExport('csv')} className="gap-2 text-xs">
+                  <FileSpreadsheet className="h-3.5 w-3.5" /> CSV report
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleExport('xlsx')} className="gap-2 text-xs">
+                  <FileSpreadsheet className="h-3.5 w-3.5" /> Excel workbook
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => runAudit('pdf')} className="gap-2 text-xs">
+                  <ShieldCheck className="h-3.5 w-3.5" /> DOT audit PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => runAudit('csv')} className="gap-2 text-xs">
+                  <ShieldCheck className="h-3.5 w-3.5" /> DOT audit CSV
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
           {/* Mobile filter overflow: scrollable row */}
           <div className="flex md:hidden gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
@@ -499,17 +716,37 @@ export default function MaintenanceCompliance() {
                 <SelectItem value="expired">Expired only</SelectItem>
               </SelectContent>
             </Select>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleExport}
-              disabled={exporting || sorted.length === 0}
-              className="h-8 shrink-0 gap-1.5 text-xs"
-              title={sorted.length === 0 ? 'No records available to export' : 'Export to Excel'}
-            >
-              <FileDown className="h-3.5 w-3.5" />
-              {exporting ? 'Exporting…' : 'Export'}
-            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={exporting || sorted.length === 0}
+                  className="h-8 shrink-0 gap-1.5 text-xs"
+                  title={sorted.length === 0 ? 'No records available to export' : 'Export records'}
+                >
+                  <FileDown className="h-3.5 w-3.5" />
+                  {exporting ? 'Exporting…' : 'Export'}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => handleExport('pdf')} className="gap-2 text-xs">
+                  <FileText className="h-3.5 w-3.5" /> PDF report
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleExport('csv')} className="gap-2 text-xs">
+                  <FileSpreadsheet className="h-3.5 w-3.5" /> CSV report
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => handleExport('xlsx')} className="gap-2 text-xs">
+                  <FileSpreadsheet className="h-3.5 w-3.5" /> Excel workbook
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => runAudit('pdf')} className="gap-2 text-xs">
+                  <ShieldCheck className="h-3.5 w-3.5" /> DOT audit PDF
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => runAudit('csv')} className="gap-2 text-xs">
+                  <ShieldCheck className="h-3.5 w-3.5" /> DOT audit CSV
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
           {(chips.length > 0 || sort?.key !== 'daysRemaining' || sort?.dir !== 'asc') && (
@@ -578,6 +815,17 @@ export default function MaintenanceCompliance() {
                     {r.comp.daysRemaining !== null && (
                       <span className="text-[10px] tabular-nums">{r.comp.daysRemaining}d</span>
                     )}
+                    <span className="text-[10px] text-muted-foreground inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                      Odo
+                      <InlineMileage
+                        value={r.v.currentMileage}
+                        onSave={(mileage) => {
+                          const latest = state.vehicles.find((x) => x.id === r.v.id) ?? r.v;
+                          updateVehicle({ ...latest, currentMileage: mileage, currentMileageDate: new Date().toISOString() });
+                          toast.success('Odometer updated', { description: `${mileage.toLocaleString()} mi` });
+                        }}
+                      />
+                    </span>
                   </div>
                   <div className="flex items-center justify-between text-xs text-muted-foreground">
                     <span>{r.v.assignedDriver || '—'} · {[r.v.model, r.v.year].filter(Boolean).join(' • ') || '—'}</span>
@@ -662,8 +910,15 @@ export default function MaintenanceCompliance() {
                     <td className="px-3 py-2 text-right text-xs tabular-nums">
                       {r.pmRemaining === null ? '—' : `${r.pmRemaining.toLocaleString()} mi`}
                     </td>
-                    <td className="px-3 py-2 text-right text-xs tabular-nums text-muted-foreground">
-                      {r.v.currentMileage ? r.v.currentMileage.toLocaleString() : '—'}
+                    <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                      <InlineMileage
+                        value={r.v.currentMileage}
+                        onSave={(mileage) => {
+                          const latest = state.vehicles.find((x) => x.id === r.v.id) ?? r.v;
+                          updateVehicle({ ...latest, currentMileage: mileage, currentMileageDate: new Date().toISOString() });
+                          toast.success('Odometer updated', { description: `${mileage.toLocaleString()} mi` });
+                        }}
+                      />
                     </td>
                     <td className="px-3 py-2">
                       <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 whitespace-nowrap', ct.cls)}>

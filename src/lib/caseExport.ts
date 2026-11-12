@@ -17,6 +17,11 @@ interface ExportCaseRow {
   status: string;
   paidAmount: number;
   savedAmount: number;
+  /** Cost split for client billing. */
+  partsAmount: number;
+  laborAmount: number;
+  towingAmount: number;
+  otherAmount: number;
   dateCreated: string;
 }
 
@@ -91,47 +96,8 @@ export async function exportCasesToExcel(
   summary.push({ label: "Total Paid", value: totalPaid });
   summary.push({ label: "Total Saved", value: totalSaved });
 
-  // Headers
-  const headers = [
-    "Case #",
-    "Vehicle Unit #",
-    "Vehicle Model",
-    "Vehicle Year",
-    "VIN",
-    "Driver",
-    "Company",
-    "Issue Description",
-    "Category",
-    "Address",
-    "Responsible Party",
-    "Status",
-    "Paid Amount",
-    "Saved Amount",
-    "Date Created",
-  ];
-
-  // Build data rows
-  const rows: (string | number | null | undefined)[][] = [];
-
-  for (const c of filteredCases) {
-    rows.push([
-      c.caseNumber,
-      c.vehicleUnitNumber || "—",
-      c.vehicleModel || "—",
-      c.vehicleYear ?? "—",
-      c.vin || "—",
-      c.driver || "—",
-      c.company || "—",
-      c.issueDescription || "—",
-      c.category || "—",
-      c.address || "—",
-      c.responsibleParty || "—",
-      c.status || "—",
-      c.paidAmount,
-      c.savedAmount,
-      c.dateCreated,
-    ]);
-  }
+  const headers = CASE_EXPORT_HEADERS;
+  const rows = buildCaseTableRows(filteredCases);
 
   const filename = buildFilename(filters);
 
@@ -156,6 +122,223 @@ export async function exportCasesToExcel(
     // Fallback to basic XLSX export
     await fallbackExport(rows, headers, filename);
   }
+}
+
+// ── Shared table shape (Excel / CSV / PDF) ──
+
+const CASE_EXPORT_HEADERS = [
+  "Case #",
+  "Vehicle Unit #",
+  "Vehicle Model",
+  "Vehicle Year",
+  "VIN",
+  "Driver",
+  "Company",
+  "Issue Description",
+  "Category",
+  "Address",
+  "Responsible Party",
+  "Status",
+  "Paid Amount",
+  "Saved Amount",
+  "Parts",
+  "Labor",
+  "Towing",
+  "Other",
+  "Date Created",
+];
+
+/** Column indexes that hold money, used for currency formatting in every format. */
+const CASE_CURRENCY_COLUMNS = [12, 13, 14, 15, 16, 17];
+const CASE_STATUS_COLUMN = 11;
+
+function buildCaseTableRows(
+  filteredCases: ExportCaseRow[],
+): (string | number | null | undefined)[][] {
+  return filteredCases.map((c) => [
+    c.caseNumber,
+    c.vehicleUnitNumber || "—",
+    c.vehicleModel || "—",
+    c.vehicleYear ?? "—",
+    c.vin || "—",
+    c.driver || "—",
+    c.company || "—",
+    c.issueDescription || "—",
+    c.category || "—",
+    c.address || "—",
+    c.responsibleParty || "—",
+    c.status || "—",
+    c.paidAmount,
+    c.savedAmount,
+    c.partsAmount,
+    c.laborAmount,
+    c.towingAmount,
+    c.otherAmount,
+    c.dateCreated,
+  ]);
+}
+
+function buildCaseFilters(filters: FilterState): { label: string; value: string }[] {
+  const out: { label: string; value: string }[] = [];
+  if (filters.companyName) out.push({ label: "Company Filter", value: filters.companyName });
+  if (filters.statusName) out.push({ label: "Status Filter", value: filters.statusName });
+  if (filters.search) out.push({ label: "Search", value: filters.search });
+  return out;
+}
+
+function downloadBlobFile(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+function csvCell(value: string | number | null | undefined): string {
+  const raw = value === null || value === undefined ? "" : String(value);
+  return /[",\r\n]/.test(raw) ? `"${raw.replace(/"/g, '""')}"` : raw;
+}
+
+/**
+ * Instant CSV expense report for the currently filtered cases.
+ * Opens in Excel / Google Sheets and can be attached straight to a client invoice.
+ */
+export function exportCasesToCsv(
+  filteredCases: ExportCaseRow[],
+  filters: FilterState,
+  creatorName?: string,
+): void {
+  if (filteredCases.length === 0) return;
+
+  const rows = buildCaseTableRows(filteredCases);
+  const currency = (n: number) => n.toFixed(2);
+
+  const lines: string[] = [];
+  lines.push(csvCell(`${creatorName ? `${creatorName} — ` : ""}Cases Report`));
+  lines.push(csvCell(`Generated: ${format(new Date(), "yyyy-MM-dd HH:mm")}`));
+  for (const f of buildCaseFilters(filters)) {
+    lines.push(csvCell(`${f.label}: ${f.value}`));
+  }
+  lines.push(csvCell(`Records Exported: ${rows.length}`));
+  lines.push("");
+  lines.push(CASE_EXPORT_HEADERS.map(csvCell).join(","));
+
+  for (const row of rows) {
+    lines.push(
+      row
+        .map((value, idx) =>
+          CASE_CURRENCY_COLUMNS.includes(idx) && typeof value === "number"
+            ? currency(value)
+            : csvCell(value),
+        )
+        .join(","),
+    );
+  }
+
+  const filename = buildFilename(filters).replace(/\.xlsx$/, ".csv");
+  downloadBlobFile(
+    new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }),
+    filename,
+  );
+}
+
+/**
+ * Instant PDF expense report for the currently filtered cases.
+ * Branded header, applied filters, cost totals and a full case table.
+ */
+export async function exportCasesToPdf(
+  filteredCases: ExportCaseRow[],
+  filters: FilterState,
+  statusCounts: { name: string; count: number }[],
+  totalPaid: number,
+  totalSaved: number,
+  creatorName?: string,
+): Promise<void> {
+  if (filteredCases.length === 0) return;
+
+  const { default: jsPDF } = await import("jspdf");
+  const { default: autoTable } = await import("jspdf-autotable");
+
+  const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
+  const marginX = 40;
+  const money = (n: number) =>
+    `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  doc.setFontSize(16);
+  doc.setTextColor(27, 58, 92);
+  doc.text(`${creatorName ? `${creatorName} — ` : ""}Cases Report`, marginX, 44);
+
+  doc.setFontSize(9);
+  doc.setTextColor(100, 116, 139);
+  let y = 62;
+  doc.text(`Generated: ${format(new Date(), "MMMM d, yyyy HH:mm")}`, marginX, y);
+  y += 13;
+  for (const f of buildCaseFilters(filters)) {
+    doc.text(`${f.label}: ${f.value}`, marginX, y);
+    y += 13;
+  }
+  doc.text(`Records: ${filteredCases.length}`, marginX, y);
+  y += 13;
+  const sumOf = (pick: (c: ExportCaseRow) => number) =>
+    filteredCases.reduce((n, c) => n + pick(c), 0);
+  doc.text(`Total paid: ${money(totalPaid)}   ·   Total saved: ${money(totalSaved)}`, marginX, y);
+  y += 13;
+  doc.text(
+    `Parts: ${money(sumOf((c) => c.partsAmount))}   ·   Labor: ${money(sumOf((c) => c.laborAmount))}   ·   Towing: ${money(sumOf((c) => c.towingAmount))}   ·   Other: ${money(sumOf((c) => c.otherAmount))}`,
+    marginX,
+    y,
+  );
+  y += 10;
+
+  if (statusCounts.length > 0) {
+    doc.setFontSize(8);
+    doc.text(
+      statusCounts.map((s) => `${s.name}: ${s.count}`).join("   ·   "),
+      marginX,
+      y + 12,
+    );
+    y += 12;
+  }
+
+  autoTable(doc, {
+    startY: y + 14,
+    head: [CASE_EXPORT_HEADERS],
+    body: buildCaseTableRows(filteredCases).map((row) =>
+      row.map((value, idx) =>
+        CASE_CURRENCY_COLUMNS.includes(idx) && typeof value === "number"
+          ? money(value)
+          : value === null || value === undefined
+            ? ""
+            : String(value),
+      ),
+    ),
+    styles: { fontSize: 7, cellPadding: 4, overflow: "linebreak" },
+    headStyles: { fillColor: [27, 58, 92], textColor: 255, fontStyle: "bold", fontSize: 7 },
+    alternateRowStyles: { fillColor: [248, 250, 252] },
+    columnStyles: {
+      12: { halign: "right" },
+      13: { halign: "right" },
+    },
+    margin: { left: marginX, right: marginX },
+  });
+
+  const pageCount = doc.getNumberOfPages();
+  const pageHeight = doc.internal.pageSize.getHeight();
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i);
+    doc.setFontSize(8);
+    doc.setTextColor(148, 163, 184);
+    doc.text(
+      `${creatorName ? `${creatorName} · ` : ""}Page ${i} of ${pageCount}`,
+      marginX,
+      pageHeight - 20,
+    );
+  }
+
+  doc.save(buildFilename(filters).replace(/\.xlsx$/, ".pdf"));
 }
 
 /**
@@ -195,6 +378,13 @@ async function fallbackExport(
 /**
  * Build the export data rows by joining cases with their related entities.
  */
+export interface CaseCostSplit {
+  parts: number;
+  labor: number;
+  towing: number;
+  other: number;
+}
+
 export function buildExportRows(
   cases: any[],
   companies: any[],
@@ -202,6 +392,7 @@ export function buildExportRows(
   statuses: any[],
   paymentsByCase: Map<string, number>,
   savingsByCase: Map<string, { total: number }>,
+  costSplitsByCase?: Map<string, CaseCostSplit>,
 ): ExportCaseRow[] {
   const companyMap = new Map(companies.map((c: any) => [c.id, c]));
   const vehicleMap = new Map(vehicles.map((v: any) => [v.id, v]));
@@ -214,6 +405,7 @@ export function buildExportRows(
     const paidTotal = paymentsByCase.get(c.id) || 0;
     const savingsEntry = savingsByCase.get(c.id);
     const savedTotal = savingsEntry?.total || 0;
+    const split = costSplitsByCase?.get(c.id);
 
     return {
       caseNumber: c.caseNumber || "",
@@ -230,6 +422,10 @@ export function buildExportRows(
       status: status?.name || "",
       paidAmount: paidTotal,
       savedAmount: savedTotal,
+      partsAmount: split?.parts || 0,
+      laborAmount: split?.labor || 0,
+      towingAmount: split?.towing || 0,
+      otherAmount: split?.other || 0,
       dateCreated: c.createdAt
         ? format(new Date(c.createdAt), "MMM d, yyyy")
         : "",

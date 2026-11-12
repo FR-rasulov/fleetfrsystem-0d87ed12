@@ -1079,23 +1079,38 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       ? (oos.data as any[]).map((r: any) => ({ id: r.id, name: r.name }))
       : DEFAULT_OPERATIONAL_OUTCOMES;
 
+    // Tenant isolation: records whose carrier account is no longer active (for
+    // example a soft-deleted company) must not resurface as orphaned trucks,
+    // drivers, cases or payments in the shared workspace.
+    const activeCompanyIds = new Set((comps.data || []).map((r: any) => r.id));
+    const vehicleRows = (vehs.data || []).filter(
+      (r: any) => !r.company_id || activeCompanyIds.has(r.company_id),
+    );
+    const caseRows = (cs.data || []).filter(
+      (r: any) => !r.company_id || activeCompanyIds.has(r.company_id),
+    );
+    const activeCaseIds = new Set(caseRows.map((r: any) => r.id));
+    const paymentRows = (pays.data || []).filter((r: any) =>
+      activeCaseIds.has(r.case_id),
+    );
+
     dispatch({
       type: "SET_COMPANIES",
       payload: (comps.data || []).map(companyFromRow),
     });
     dispatch({
       type: "SET_VEHICLES",
-      payload: (vehs.data || []).map(vehicleFromRow),
+      payload: vehicleRows.map(vehicleFromRow),
     });
     dispatch({
       type: "SET_CASES",
-      payload: (cs.data || []).map((r: any) =>
+      payload: caseRows.map((r: any) =>
         caseFromRow(r, stopsByCase[r.id] || []),
       ),
     });
     dispatch({
       type: "SET_PAYMENTS",
-      payload: (pays.data || []).map(paymentFromRow),
+      payload: paymentRows.map(paymentFromRow),
     });
     dispatch({ type: "SET_LOGS", payload: (logs.data || []).map(logFromRow) });
     dispatch({
@@ -1113,8 +1128,11 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         resolutionMethods,
         operationalOutcomes,
         partyMethodMap: partyMap,
-        shops:            (shopsRes.data || []).length > 0
-            ? (shopsRes.data || []).map((r: any) => ({
+        // Never fall back to the in-memory list: when every shop has been
+        // deleted or binned, the database is the source of truth (empty here).
+        shops: shopsRes.error
+          ? state.shops
+          : (shopsRes.data || []).map((r: any) => ({
                 id: r.id,
                 name: r.name,
                 logoUrl: r.logo_url || undefined,
@@ -1135,8 +1153,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
                 updatedAt: r.updated_at,
                 createdBy: r.created_by || undefined,
                 updatedBy: r.updated_by || undefined,
-              }))
-            : state.shops,
+              })),
         caseShops: (csRes.data || []).map((r: any) => ({
           id: r.id,
           caseId: r.case_id,

@@ -22,6 +22,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { Lightbox } from "@/components/Lightbox";
 import { AttachmentTile } from "@/components/AttachmentTile";
 import { NotesPreview } from "@/components/NotesPreview";
+import { VinDisplay } from "@/components/VinDisplay";
 import { NotesEditPopover } from "@/components/NotesEditPopover";
 import { FilesTab } from "@/components/FilesTab";
 import { WeeklyInspections } from "@/components/WeeklyInspections";
@@ -309,16 +310,9 @@ function VehicleRow({
   </div>
 </div>
 
-        {/* VIN */}
-        <div
-          className={`${CELL} text-xs font-mono text-muted-foreground truncate flex items-center group/vin`}
-          title={v.vin}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (v.vin) navigator.clipboard?.writeText(v.vin);
-          }}
-        >
-          {v.vin || "—"}
+        {/* VIN — hover-to-copy with toast feedback */}
+        <div className={`${CELL} flex items-center min-w-0 group`}>
+          <VinDisplay vin={v.vin} tail={8} />
         </div>
 
         {/* STATE */}
@@ -494,7 +488,9 @@ export default function Companies() {
   const focusVehicleId = searchParams.get("vehicle");
   useEffect(() => {
     const cid = searchParams.get("company");
-    if (cid && cid !== selectedCompanyId) setSelectedCompanyId(cid);
+    // Mirror the URL in BOTH directions: browser Back/Forward clears or swaps
+    // the company, so the view can never show a stale company detail.
+    if (cid !== selectedCompanyId) setSelectedCompanyId(cid);
     const t = searchParams.get("tab") as TabKey | null;
     if (t && ["overview", "trucks", "trailers", "files", "cases", "inspections"].includes(t)) {
       setActiveTab(t);
@@ -502,7 +498,7 @@ export default function Companies() {
       // default to trucks tab on deep link; will be overridden by trailer match below via row defaultExpanded
       setActiveTab("trucks");
     }
-  }, [searchParams]);
+  }, [searchParams, selectedCompanyId]);
 
   // Auto-pick correct tab when a vehicle deep-link points to a trailer
   useEffect(() => {
@@ -511,7 +507,7 @@ export default function Companies() {
     if (v && v.type === "Trailer" && !searchParams.get("tab")) {
       setActiveTab("trailers");
     }
-  }, [focusVehicleId, state.vehicles]);
+  }, [focusVehicleId, state.vehicles, searchParams]);
 
   const filtered = state.companies.filter((c) =>
     c.name.toLowerCase().includes(search.toLowerCase()),

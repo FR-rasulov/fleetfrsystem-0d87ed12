@@ -26,8 +26,16 @@ const SHIFT_GRADIENTS = [
   'from-cyan-500/80 to-cyan-600/80',
 ];
 
+/** Company shifts are stored as wall-clock times in the operating timezone. */
 const BASE_TZ = 'America/New_York';
-const TARGET_TZ = 'Asia/Tashkent';
+/** Second grid converts the same shifts into the viewer's own timezone. */
+const VIEWER_TZ = (() => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  } catch {
+    return 'UTC';
+  }
+})();
 
 /** Compute timezone offset (minutes east of UTC) for a tz on a given UTC instant. DST-aware. */
 function tzOffsetMinutes(tz: string, date: Date): number {
@@ -73,7 +81,7 @@ function convertShift(shift: Shift): Array<{ day: WeekDay; start: string; end: s
   const endInstant = buildInstant(eh, em);
 
   const fmt = (instant: Date) => {
-    const off = tzOffsetMinutes(TARGET_TZ, instant);
+    const off = tzOffsetMinutes(VIEWER_TZ, instant);
     const local = new Date(instant.getTime() + off * 60000);
     return {
       day: local.getUTCDay(), // 0=Sun..6=Sat
@@ -144,8 +152,8 @@ export function Timetable({ agents: agentsProp }: { agents?: { id: string; name:
     <>
       <div className="space-y-6">
         <ScheduleTable
-          title="Eastern Time"
-          subtitle="America/New_York · DST-aware"
+          title="Company schedule"
+          subtitle={`${BASE_TZ} · DST-aware`}
           editable
           agents={agents}
           getShifts={(aid, d) => shiftsFor(aid, d).map((s, i) => ({ id: s.id, start: s.start, end: s.end, idx: i }))}
@@ -153,8 +161,8 @@ export function Timetable({ agents: agentsProp }: { agents?: { id: string; name:
         />
 
         <ScheduleTable
-          title="Uzbekistan Time"
-          subtitle="Asia/Tashkent · auto-converted, read-only"
+          title="Your local time"
+          subtitle={`${VIEWER_TZ} · auto-converted, read-only`}
           editable={false}
           agents={agents}
           getShifts={(aid, d) => {

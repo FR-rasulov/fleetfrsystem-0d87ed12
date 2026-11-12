@@ -2,7 +2,7 @@ import { useMemo, useState, useCallback, useEffect, useRef } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { useBranding } from '@/store/BrandingContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { Plus, Search, FolderOpen, FileDown, X, UserPlus, Keyboard } from 'lucide-react';
+import { Plus, Search, FolderOpen, FileDown, FileSpreadsheet, FileText, X, UserPlus, Keyboard } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { EmptyState } from '@/components/common/EmptyState';
 import { useCompanyUsers } from '@/hooks/useCompanyUsers';
@@ -16,7 +16,14 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CaseFormDialog } from '@/components/CaseFormDialog';
 import { cn } from '@/lib/utils';
-import { exportCasesToExcel, buildExportRows } from '@/lib/caseExport';
+import { exportCasesToExcel, exportCasesToCsv, exportCasesToPdf, buildExportRows, type CaseCostSplit } from '@/lib/caseExport';
+import { useFleetExtras } from '@/lib/fleetExtras';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 
 export default function Cases() {
@@ -32,6 +39,7 @@ export default function Cases() {
   const [companyFilter, setCompanyFilter] = useState('all');
   const [showCreate, setShowCreate] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const { paymentBreakdowns } = useFleetExtras();
 
   // "Add first case" buttons elsewhere link here with ?new=1
   useEffect(() => {
@@ -119,7 +127,8 @@ export default function Cases() {
   const toggleOne = (id: string) =>
     setSelected(prev => {
       const n = new Set(prev);
-      n.has(id) ? n.delete(id) : n.add(id);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
       return n;
     });
   const toggleAll = () => setSelected(allSelected ? new Set() : new Set(filteredIds));
@@ -196,7 +205,7 @@ export default function Cases() {
     return { totalPaid: tp, totalSaved: ts };
   }, [filtered, paymentsByCase, savingsByCase]);
 
-  const handleExport = useCallback(async () => {
+  const handleExport = useCallback(async (format: 'xlsx' | 'csv' | 'pdf' = 'xlsx') => {
     if (filtered.length === 0) {
       toast.error('No cases available to export.');
       return;
@@ -208,6 +217,19 @@ export default function Cases() {
     await new Promise(resolve => setTimeout(resolve, 100));
 
     try {
+      // Aggregate the optional parts/labor/towing split per case for the report.
+      const costSplitsByCase = new Map<string, CaseCostSplit>();
+      for (const p of state.payments) {
+        const b = paymentBreakdowns[p.id];
+        if (!b) continue;
+        const entry = costSplitsByCase.get(p.caseId) || { parts: 0, labor: 0, towing: 0, other: 0 };
+        entry.parts += Number(b.parts) || 0;
+        entry.labor += Number(b.labor) || 0;
+        entry.towing += Number(b.towing) || 0;
+        entry.other += Number(b.other) || 0;
+        costSplitsByCase.set(p.caseId, entry);
+      }
+
       const exportRows = buildExportRows(
         filtered,
         state.companies,
@@ -215,6 +237,7 @@ export default function Cases() {
         state.statuses,
         paymentsByCase,
         savingsByCase,
+        costSplitsByCase,
       );
 
       // Build status counts for the export
@@ -225,9 +248,22 @@ export default function Cases() {
         }))
         .filter(sc => sc.count > 0);
 
-      await exportCasesToExcel(exportRows, activeFilters, exportStatusCounts, totalPaid, totalSaved, branding.name);
+      if (format === 'csv') {
+        exportCasesToCsv(exportRows, activeFilters, branding.name);
+      } else if (format === 'pdf') {
+        await exportCasesToPdf(
+          exportRows,
+          activeFilters,
+          exportStatusCounts,
+          totalPaid,
+          totalSaved,
+          branding.name,
+        );
+      } else {
+        await exportCasesToExcel(exportRows, activeFilters, exportStatusCounts, totalPaid, totalSaved, branding.name);
+      }
       toast.success(
-        `Exported ${exportRows.length} case${exportRows.length === 1 ? '' : 's'} to Excel`,
+        `Exported ${exportRows.length} case${exportRows.length === 1 ? '' : 's'} to ${format === 'csv' ? 'CSV' : format === 'pdf' ? 'PDF' : 'Excel'}`,
       );
     } catch (err) {
       console.error('Export failed:', err);
@@ -235,7 +271,7 @@ export default function Cases() {
     } finally {
       setExporting(false);
     }
-  }, [filtered, state.companies, state.vehicles, state.statuses, paymentsByCase, savingsByCase, activeFilters, totalPaid, totalSaved, branding.name]);
+  }, [filtered, state.companies, state.vehicles, state.statuses, state.payments, paymentsByCase, savingsByCase, paymentBreakdowns, activeFilters, totalPaid, totalSaved, branding.name]);
 
   return (
     <div className="max-w-6xl mx-auto animate-fade-in">
@@ -337,17 +373,31 @@ export default function Cases() {
             ))}
           </SelectContent>
         </Select>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleExport}
-          disabled={exporting || filtered.length === 0}
-          className="shrink-0 gap-1.5"
-          title={filtered.length === 0 ? 'No cases available to export' : 'Export cases to Excel'}
-        >
-          <FileDown className="h-4 w-4" />
-          {exporting ? 'Exporting…' : 'Export'}
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={exporting || filtered.length === 0}
+              className="shrink-0 gap-1.5"
+              title={filtered.length === 0 ? 'No cases available to export' : 'Export the filtered cases'}
+            >
+              <FileDown className="h-4 w-4" />
+              {exporting ? 'Exporting…' : 'Export'}
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => handleExport('pdf')} className="gap-2">
+              <FileText className="h-4 w-4" /> PDF report
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => handleExport('csv')} className="gap-2">
+              <FileSpreadsheet className="h-4 w-4" /> CSV report
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => handleExport('xlsx')} className="gap-2">
+              <FileSpreadsheet className="h-4 w-4" /> Excel workbook
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {someSelected && (

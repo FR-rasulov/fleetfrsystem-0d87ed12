@@ -1,8 +1,14 @@
-import { useMemo, useState, useRef } from 'react';
+import { useEffect, useMemo, useState, useRef } from 'react';
 import { v4 as uuid } from 'uuid';
 import { useFleet } from '@/store/FleetContext';
 import { uploadFile } from '@/lib/storage';
 import { usePremiumUploads } from '@/hooks/usePremiumUploads';
+import {
+  useFleetExtras,
+  DEFAULT_INSPECTION_POINTS,
+  inspectionCheckKey,
+  type InspectionCheckItem,
+} from '@/lib/fleetExtras';
 import { UploadingRows } from '@/components/uploads/UploadingRows';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -34,6 +40,13 @@ function toYMD(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+/** Parse a YYYY-MM-DD key as a LOCAL date (new Date('YYYY-MM-DD') is parsed as UTC
+ *  and renders as the previous day for US timezones). */
+function parseYMD(iso: string): Date {
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y, (m || 1) - 1, d || 1);
+}
+
 function normalizeWeekStart(raw: string): string {
   // If already YYYY-MM-DD (10 chars), return as-is
   if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
@@ -42,7 +55,7 @@ function normalizeWeekStart(raw: string): string {
 }
 
 function fmtWeekShort(iso: string): string {
-  const d = new Date(iso);
+  const d = parseYMD(iso);
   return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
@@ -60,6 +73,7 @@ type RangeKey = '6w' | '3m' | 'all';
 
 export function WeeklyInspections({ companyId }: { companyId: string }) {
   const { state, upsertInspection, deleteInspection, setInspectionStatuses } = useFleet();
+  const { inspectionChecks } = useFleetExtras();
   const [range, setRange] = useState<RangeKey>('6w');
   const [editorCell, setEditorCell] = useState<{ vehicleId: string; weekStart: string } | null>(null);
   const [showStatusMgr, setShowStatusMgr] = useState(false);
@@ -76,7 +90,7 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
     const earliest = state.inspections
       .filter(i => vehicles.some(v => v.id === i.vehicleId))
       .reduce<number | null>((min, i) => {
-        const t = new Date(i.weekStart).getTime();
+        const t = parseYMD(normalizeWeekStart(i.weekStart)).getTime();
         return min === null || t < min ? t : min;
       }, null);
     const start = earliest ? mondayOf(new Date(earliest)) : mondayOf(new Date(Date.now() - 6 * MS_WEEK));
@@ -107,7 +121,7 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
     const normalizedWeek = normalizeWeekStart(weekStart);
     const existing = inspMap.get(`${vehicleId}::${normalizedWeek}`);
     const now = Date.now();
-    const weekEnd = new Date(weekStart).getTime() + MS_WEEK;
+    const weekEnd = parseYMD(normalizedWeek).getTime() + MS_WEEK;
     if (existing) {
       // Auto-promote to Missed if pending and week passed
       if (
@@ -252,6 +266,8 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
                     const status = state.inspectionStatuses.find(s => s.id === effectiveStatusId);
                     const hasAttach = insp.attachments.length > 0;
                     const isReal = !insp.id.startsWith('synthetic-');
+                    const cellChecks = inspectionChecks[inspectionCheckKey(v.id, w)];
+                    const issueCount = cellChecks?.filter(c => c.result === 'issue').length ?? 0;
                     return (
                       <td key={w} className="px-1.5 py-1.5 text-center align-middle">
                         <button
@@ -268,6 +284,11 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
                             <span>{status?.name || '—'}</span>
                             {hasAttach && <Paperclip className="h-2.5 w-2.5 opacity-70" />}
                           </div>
+                          {issueCount > 0 && (
+                            <div className="mt-0.5 inline-flex items-center gap-0.5 text-[9px] font-semibold text-rose-500">
+                              <AlertTriangle className="h-2.5 w-2.5" />{issueCount} issue{issueCount === 1 ? '' : 's'}
+                            </div>
+                          )}
                           {isReal && insp.createdBy && (
                             <div className="text-[9px] text-muted-foreground/50 mt-0.5 truncate max-w-full leading-tight">
                               by {insp.createdBy.displayName}
@@ -334,6 +355,30 @@ function InspectionEditor({
   const [atts, setAtts] = useState<InspectionAttachment[]>(existing?.attachments || []);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // Multi-point DOT walk-around. Defaults to the standard template until the
+  // inspector records results.
+  const { inspectionChecks, setInspectionChecks } = useFleetExtras();
+  const checkKey = inspectionCheckKey(vehicle.id, weekStart);
+  const [checks, setChecks] = useState<InspectionCheckItem[]>(() => {
+    const stored = inspectionChecks[checkKey];
+    if (stored?.length) return stored;
+    return DEFAULT_INSPECTION_POINTS.map((label, i) => ({
+      id: `pt-${i}`,
+      label,
+      result: 'na' as const,
+    }));
+  });
+  useEffect(() => {
+    const stored = inspectionChecks[checkKey];
+    if (stored?.length) setChecks(stored);
+  }, [inspectionChecks, checkKey]);
+
+  const setResult = (idx: number, result: InspectionCheckItem['result']) => {
+    setChecks(prev => prev.map((c, i) => (i === idx ? { ...c, result } : c)));
+  };
+  const okCount = checks.filter(c => c.result === 'ok').length;
+  const issueCount = checks.filter(c => c.result === 'issue').length;
+
   const { pendingUploads, upload: runUpload, uploading } = usePremiumUploads({
     scope: 'companies',
     ownerId: companyId,
@@ -357,6 +402,7 @@ function InspectionEditor({
   const save = () => {
     const finalStatus = statuses.find(s => s.id === statusId);
     const now = new Date().toISOString();
+    setInspectionChecks(vehicle.id, weekStart, checks);
     onSave({
       id: existing?.id || uuid(),
       vehicleId: vehicle.id,
@@ -404,6 +450,48 @@ function InspectionEditor({
           <div>
             <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Notes</label>
             <Textarea value={notes} onChange={e => setNotes(e.target.value)} className="mt-1 min-h-[80px]" spellCheck />
+          </div>
+
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
+                Multi-point checklist
+              </label>
+              <span className="text-[10px] text-muted-foreground tabular-nums">
+                {okCount} ok · <span className={issueCount ? 'text-rose-500 font-semibold' : ''}>{issueCount} issue{issueCount === 1 ? '' : 's'}</span>
+              </span>
+            </div>
+            <div className="max-h-56 overflow-y-auto rounded-md border border-border divide-y divide-border">
+              {checks.map((c, idx) => (
+                <div key={c.id} className="flex items-center justify-between gap-2 px-2.5 py-1.5">
+                  <span className="text-[11px] min-w-0 truncate" title={c.label}>{c.label}</span>
+                  <div className="flex gap-1 shrink-0">
+                    {(['ok', 'issue', 'na'] as const).map((r) => {
+                      const active = c.result === r;
+                      const label = r === 'ok' ? 'OK' : r === 'issue' ? 'Issue' : 'N/A';
+                      return (
+                        <button
+                          key={r}
+                          type="button"
+                          onClick={() => setResult(idx, r)}
+                          className={`text-[10px] px-1.5 py-0.5 rounded border transition-colors ${
+                            active
+                              ? r === 'ok'
+                                ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-500 font-semibold'
+                                : r === 'issue'
+                                  ? 'border-rose-500/40 bg-rose-500/15 text-rose-500 font-semibold'
+                                  : 'border-border bg-muted text-muted-foreground font-semibold'
+                              : 'border-border text-muted-foreground hover:bg-accent'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
           <div>

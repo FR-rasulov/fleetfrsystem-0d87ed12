@@ -96,7 +96,7 @@ export function usePremiumUploads({ scope, ownerId, onUploaded, entityType }: Op
         }
       }),
     );
-  }, [scope, ownerId, onUploaded]);
+  }, [scope, ownerId, onUploaded, entityType]);
 
   return { pendingUploads, upload, uploading: pendingUploads.length > 0 };
 }

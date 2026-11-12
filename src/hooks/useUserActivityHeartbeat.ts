@@ -30,6 +30,38 @@ export function useUserActivityHeartbeat(userId: string | null) {
 
     // Then every 60 seconds
     const interval = setInterval(heartbeat, 60_000);
-    return () => clearInterval(interval);
+
+    // Drop presence as soon as the dispatcher closes the tab / hides the app for
+    // good, so the control panel doesn't show them online for the grace period.
+    const markOffline = () => {
+      try {
+        void supabase
+          .from("user_last_seen")
+          .upsert(
+            {
+              user_id: userId,
+              last_seen_at: new Date().toISOString(),
+              online_status: "offline",
+            },
+            { onConflict: "user_id", ignoreDuplicates: false },
+          );
+      } catch {
+        // Non-critical.
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === "hidden") markOffline();
+      else heartbeat();
+    };
+
+    window.addEventListener("pagehide", markOffline);
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("pagehide", markOffline);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, [userId]);
 }

@@ -16,12 +16,15 @@ import {
   FileText,
   Pin,
   PinOff,
+  MapPin,
+  type LucideIcon,
 } from "lucide-react";
 
 import { useFleet } from "@/store/FleetContext";
 import { Link } from "react-router-dom";
+import { useFleetExtras, type ShopExtra } from "@/lib/fleetExtras";
 
-import type { Shop } from "@/types";
+import { SHOP_STATUSES, type Shop, type ShopAttachment } from "@/types";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -52,14 +55,14 @@ import { openInNewTab, getFileType, isLegacyUrl, triggerDownload, attachmentAlt 
 import { toast } from "@/hooks/use-toast";
 
 /** Resolve attachment kind regardless of whether `type` is short ('image') or a mime ('image/png'). */
-const attachmentKind = (a: any): 'image' | 'video' | 'pdf' | 'other' => {
+const attachmentKind = (a: ShopAttachment): 'image' | 'video' | 'pdf' | 'other' => {
   if (a?.type === 'image' || a?.type === 'video') return a.type;
   const ft = getFileType({ url: a?.url, name: a?.name, mimeType: a?.mimeType || a?.type });
   return ft;
 };
 
 /** Open a non-media shop attachment safely. Legacy blob:/data: URLs from old sessions are dead — warn instead of crashing. */
-const openShopFile = (a: any) => {
+const openShopFile = (a: ShopAttachment) => {
   if (!a?.url) return;
   if (isLegacyUrl(a.url)) {
     toast({
@@ -76,6 +79,7 @@ const openShopFile = (a: any) => {
 
 export default function Shops() {
   const { shops, addShop, updateShop, deleteShop, toggleShopPin, dropdowns, state } = useFleet();
+  const { shopExtras, setShopExtra } = useFleetExtras();
   const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; startIndex: number } | null>(null);
 
   const [query, setQuery] = useState("");
@@ -154,15 +158,23 @@ export default function Shops() {
     const stateShops = selectedState === 'all'
       ? shops
       : shops.filter(s => s.state === selectedState);
-    const total = stateShops.reduce((acc, s) => acc + (s.hourlyRate || 0), 0);
-    const count = stateShops.filter(s => s.hourlyRate != null).length;
+    // Average only shops that actually saved a labor rate — unrated shops must
+    // not be counted in the denominator or the average collapses toward zero.
+    const rated = stateShops.filter(
+      (s) => s.hourlyRate != null && Number(s.hourlyRate) > 0,
+    );
+    const total = rated.reduce((acc, s) => acc + Number(s.hourlyRate), 0);
+    const count = rated.length;
     const avg = count > 0 ? Math.round(total / count) : 0;
     return { avg, count, state: selectedState };
   }, [shops, selectedState]);
 
   const totalServices = new Set(shops.flatMap((s) => s.services || [])).size;
 
-  const activeShops = shops.filter((s) => s.status === "Active").length;
+  // Any shop that can still be dispatched work (preferred vendors included).
+  const activeShops = shops.filter(
+    (s) => s.status === "Active" || s.status === "Preferred",
+  ).length;
 
   // Shop usage analytics — count linked cases per shop id (via case_shops)
   const shopUsage = useMemo(() => {
@@ -174,6 +186,22 @@ export default function Shops() {
     return map;
   }, [state.caseShops]);
   const selectedShopUsage = selectedShop ? shopUsage.get(selectedShop.id) || 0 : 0;
+  const selectedShopExtra = selectedShop ? shopExtras[selectedShop.id] : undefined;
+
+  const saveShopExtra = (patch: Partial<ShopExtra>) => {
+    if (!selectedShop) return;
+    setShopExtra(selectedShop.id, { ...(shopExtras[selectedShop.id] || {}), ...patch });
+  };
+
+  const saveServiceRate = (service: string, raw: string) => {
+    if (!selectedShop) return;
+    const current = shopExtras[selectedShop.id]?.serviceRates || [];
+    const rate = Number(raw);
+    const next = raw.trim() === "" || !Number.isFinite(rate) || rate <= 0
+      ? current.filter((r) => r.service !== service)
+      : [...current.filter((r) => r.service !== service), { service, rate }];
+    saveShopExtra({ serviceRates: next });
+  };
   const selectedShopCases = useMemo(() => {
     if (!selectedShop) return [];
     return state.caseShops
@@ -235,10 +263,9 @@ export default function Shops() {
           <SelectTrigger className="w-full sm:w-[130px] h-9"><SelectValue placeholder="Status" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Status</SelectItem>
-            <SelectItem value="Active">Active</SelectItem>
-            <SelectItem value="Inactive">Inactive</SelectItem>
-            <SelectItem value="Preferred">Preferred</SelectItem>
-            <SelectItem value="Blocked">Blocked</SelectItem>
+            {SHOP_STATUSES.map((status) => (
+              <SelectItem key={status} value={status}>{status}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
         <Select value={selectedService} onValueChange={setSelectedService}>
@@ -250,6 +277,41 @@ export default function Shops() {
             ))}
           </SelectContent>
         </Select>
+      </div>
+
+      {/* SERVICE CAPABILITY FILTER — one tap to isolate roadside specialties */}
+      <div className="flex flex-wrap items-center gap-1.5 mb-3">
+        <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mr-1">Capability</span>
+        {dropdowns.shopServices.map((service) => {
+          const on = selectedService === service;
+          const count = shops.filter(s => (s.services || []).includes(service)).length;
+          return (
+            <button
+              key={service}
+              type="button"
+              onClick={() => setSelectedService(on ? "all" : service)}
+              className={cn(
+                "text-[11px] px-2 py-1 rounded-full border transition-colors inline-flex items-center gap-1",
+                on
+                  ? "border-primary bg-primary/10 text-primary font-medium"
+                  : "border-border text-muted-foreground hover:text-foreground hover:bg-accent/40",
+              )}
+              aria-pressed={on}
+            >
+              {service}
+              <span className={cn("tabular-nums", on ? "text-primary/70" : "text-muted-foreground/60")}>{count}</span>
+            </button>
+          );
+        })}
+        {selectedService !== "all" && (
+          <button
+            type="button"
+            onClick={() => setSelectedService("all")}
+            className="text-[11px] px-2 py-1 rounded-full text-muted-foreground hover:text-foreground underline underline-offset-2"
+          >
+            Clear
+          </button>
+        )}
       </div>
 
       {/* TABLE */}
@@ -302,11 +364,27 @@ export default function Shops() {
                       <div className="flex flex-col gap-0.5">
                         <span className="flex items-center gap-1.5">
                           <Phone className="h-3 w-3 shrink-0" />
-                          <span>{shop.phone || "—"}</span>
+                          {shop.phone ? (
+                            <a
+                              href={`tel:${shop.phone.replace(/[^\d+]/g, "")}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="hover:text-primary hover:underline"
+                            >
+                              {shop.phone}
+                            </a>
+                          ) : <span>—</span>}
                         </span>
                         <span className="flex items-center gap-1.5">
                           <Mail className="h-3 w-3 shrink-0" />
-                          <span className="truncate max-w-[160px]">{shop.email || "—"}</span>
+                          {shop.email ? (
+                            <a
+                              href={`mailto:${shop.email}`}
+                              onClick={(e) => e.stopPropagation()}
+                              className="truncate max-w-[160px] hover:text-primary hover:underline"
+                            >
+                              {shop.email}
+                            </a>
+                          ) : <span>—</span>}
                         </span>
                       </div>
                     </td>
@@ -520,17 +598,47 @@ export default function Shops() {
                   <div className="space-y-2.5">
                     <div>
                       <p className="text-[11px] text-muted-foreground mb-0.5">Phone</p>
-                      <p className="text-sm font-medium">{selectedShop.phone || "—"}</p>
+                      {selectedShop.phone ? (
+                        <a
+                          href={`tel:${selectedShop.phone.replace(/[^\d+]/g, "")}`}
+                          className="text-sm font-medium text-primary inline-flex items-center gap-1.5 hover:underline"
+                        >
+                          <Phone className="h-3.5 w-3.5" /> {selectedShop.phone}
+                        </a>
+                      ) : (
+                        <p className="text-sm font-medium">—</p>
+                      )}
                     </div>
                     <div>
                       <p className="text-[11px] text-muted-foreground mb-0.5">Email</p>
-                      <p className="text-sm text-muted-foreground break-all">{selectedShop.email || "—"}</p>
+                      {selectedShop.email ? (
+                        <a
+                          href={`mailto:${selectedShop.email}`}
+                          className="text-sm text-primary break-all inline-flex items-center gap-1.5 hover:underline"
+                        >
+                          <Mail className="h-3.5 w-3.5 shrink-0" /> {selectedShop.email}
+                        </a>
+                      ) : (
+                        <p className="text-sm text-muted-foreground">—</p>
+                      )}
                     </div>
                   </div>
                   <div className="space-y-2.5">
                     <div>
                       <p className="text-[11px] text-muted-foreground mb-0.5">Address</p>
                       <p className="text-sm font-medium">{selectedShop.address || "—"}</p>
+                      {(selectedShop.address || selectedShop.city || selectedShop.state) && (
+                        <a
+                          href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                            [selectedShop.address, selectedShop.city, selectedShop.state].filter(Boolean).join(", "),
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-1 text-xs text-primary inline-flex items-center gap-1 hover:underline"
+                        >
+                          <MapPin className="h-3 w-3" /> Open in Maps
+                        </a>
+                      )}
                     </div>
                     <div>
                       <p className="text-[11px] text-muted-foreground mb-0.5">City / State</p>
@@ -551,6 +659,89 @@ export default function Shops() {
                   ) : (
                     <p className="text-xs text-muted-foreground">No services listed</p>
                   )}
+                </div>
+              </div>
+
+              {/* VETTING & PER-SERVICE RATES */}
+              <div className="surface-1 border border-border rounded-lg p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Vetting &amp; Rates</p>
+                  {(() => {
+                    const exp = selectedShopExtra?.insuranceExpiresAt;
+                    if (!exp) {
+                      return (
+                        <span className="text-[10px] px-2 py-0.5 rounded-full border border-amber-500/20 bg-amber-500/10 text-amber-500 font-medium">
+                          Insurance not on file
+                        </span>
+                      );
+                    }
+                    const days = Math.ceil((new Date(exp).getTime() - Date.now()) / 86400000);
+                    const expired = days < 0;
+                    return (
+                      <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${
+                        expired
+                          ? "border-rose-500/20 bg-rose-500/10 text-rose-500"
+                          : "border-emerald-500/20 bg-emerald-500/10 text-emerald-500"
+                      }`}>
+                        {expired ? "Insurance expired" : `Insurance ${days}d left`}
+                      </span>
+                    );
+                  })()}
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <p className="text-[11px] text-muted-foreground mb-1">Insurance expires</p>
+                    <Input
+                      type="date"
+                      value={selectedShopExtra?.insuranceExpiresAt?.slice(0, 10) || ""}
+                      onChange={(e) => saveShopExtra({ insuranceExpiresAt: e.target.value || undefined })}
+                      className="h-8 text-xs"
+                      aria-label="Insurance expiry date"
+                    />
+                  </div>
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground self-end pb-1.5 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={!!selectedShopExtra?.w9OnFile}
+                      onChange={(e) => saveShopExtra({ w9OnFile: e.target.checked })}
+                      className="h-3.5 w-3.5"
+                    />
+                    W-9 on file
+                  </label>
+                </div>
+
+                {(selectedShop.services || []).length > 0 && (
+                  <div>
+                    <p className="text-[11px] text-muted-foreground mb-1.5">Service labor rates ($/hr)</p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {selectedShop.services.map((service) => {
+                        const rate = selectedShopExtra?.serviceRates?.find((r) => r.service === service)?.rate;
+                        return (
+                          <div key={service}>
+                            <p className="text-[10px] text-muted-foreground truncate" title={service}>{service}</p>
+                            <Input
+                              type="number"
+                              defaultValue={rate != null ? String(rate) : ""}
+                              placeholder={selectedShop.hourlyRate ? `$${selectedShop.hourlyRate}` : "Rate"}
+                              onBlur={(e) => saveServiceRate(service, e.target.value)}
+                              className="h-7 text-xs"
+                            />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <p className="text-[11px] text-muted-foreground mb-1">Vetting notes</p>
+                  <textarea
+                    defaultValue={selectedShopExtra?.vettingNotes || ""}
+                    onBlur={(e) => saveShopExtra({ vettingNotes: e.target.value || undefined })}
+                    placeholder="Insurance carrier, W-9, certifications, tow agreement…"
+                    className="w-full min-h-[60px] rounded-md border border-border bg-background px-2.5 py-1.5 text-xs"
+                  />
                 </div>
               </div>
 
@@ -588,14 +779,14 @@ export default function Shops() {
                   </span>
                 </div>
                 {(() => {
-                  const atts = (selectedShop.attachments || []).filter((a: any) => a?.url);
-                  const media = atts.filter((a: any) => {
+                  const atts = (selectedShop.attachments || []).filter((a) => a.url);
+                  const media = atts.filter((a) => {
                     const k = attachmentKind(a);
                     return (k === 'image' || k === 'video') && !isLegacyUrl(a.url);
                   });
-                  const files = atts.filter((a: any) => !media.includes(a));
-                  const lightboxItems: LightboxItem[] = media.map((m: any) => ({
-                    url: m.url!,
+                  const files = atts.filter((a) => !media.includes(a));
+                  const lightboxItems: LightboxItem[] = media.map((m) => ({
+                    url: m.url,
                     type: attachmentKind(m) === 'video' ? 'video' : 'image',
                     name: m.name,
                   }));
@@ -606,7 +797,7 @@ export default function Shops() {
                     <div className="space-y-3">
                       {media.length > 0 && (
                         <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                          {media.map((m: any, idx: number) => (
+                          {media.map((m, idx) => (
                             <button
                               key={m.id}
                               type="button"
@@ -624,7 +815,7 @@ export default function Shops() {
                       )}
                       {files.length > 0 && (
                         <div className="space-y-1.5">
-                          {files.map((f: any) => (
+                          {files.map((f) => (
                             <button
                               key={f.id}
                               type="button"
@@ -757,7 +948,7 @@ export default function Shops() {
   );
 }
 
-function SummaryCard({ icon: Icon, label, value, description }: { icon: any; label: string; value: string | number; description?: string }) {
+function SummaryCard({ icon: Icon, label, value, description }: { icon: LucideIcon; label: string; value: string | number; description?: string }) {
   return (
     <div className="surface-1 border border-border rounded-lg px-4 py-3 hover:border-primary/30 transition-colors">
       <div className="flex items-center justify-between">

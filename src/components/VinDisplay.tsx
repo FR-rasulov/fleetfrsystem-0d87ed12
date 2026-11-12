@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Copy, Check } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 
 interface VinDisplayProps {
   vin?: string;
@@ -25,6 +26,7 @@ export function VinDisplay({ vin, tail = 6, className, emptyText = '—' }: VinD
     try {
       await navigator.clipboard.writeText(vin);
       setCopied(true);
+      toast.success('VIN copied', { description: vin });
       setTimeout(() => setCopied(false), 1200);
     } catch {
       /* ignore */
@@ -43,7 +45,7 @@ export function VinDisplay({ vin, tail = 6, className, emptyText = '—' }: VinD
           )}
         >
           <span>{short}</span>
-          {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />}
+          {copied ? <Check className="h-3 w-3 text-emerald-500" /> : <Copy className="h-3 w-3 opacity-50 group-hover:opacity-100 transition-opacity" />}
         </button>
       </TooltipTrigger>
       <TooltipContent side="top" className="font-mono text-xs">
