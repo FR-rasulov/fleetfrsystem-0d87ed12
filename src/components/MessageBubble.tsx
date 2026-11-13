@@ -1,3 +1,4 @@
+import { UploadProgressOverlay } from "@/components/uploads/UploadProgressBar";
 import { useState } from "react";
 import { formatActivityTimestamp } from "@/lib/utils";
 import {
@@ -392,11 +393,7 @@ export function MessageBubble({
                             </div>
                           </div>
                         )}
-                        {isUploading && (
-                          <div className="absolute inset-0 flex items-center justify-center bg-background/40">
-                            <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                          </div>
-                        )}
+                        <UploadProgressOverlay active={isUploading} />
                         {a.status === "error" && (
                           <div className="absolute inset-0 flex flex-col items-center justify-center bg-destructive/20 gap-1">
                             <AlertTriangle className="h-4 w-4 text-destructive" />

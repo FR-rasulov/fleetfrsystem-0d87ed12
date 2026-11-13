@@ -1,3 +1,4 @@
+import { UploadProgressBar } from "@/components/uploads/UploadProgressBar";
 import { useRef, useState } from 'react';
 import { FileText, Play, Download, Pencil, RefreshCw, Trash2, ExternalLink, Check, X, FileType2 } from 'lucide-react';
 import { openInNewTab, triggerDownload, isLegacyUrl, getFileType, attachmentAlt } from '@/lib/fileUtils';
@@ -45,15 +46,18 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
 
   const ext = (file.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 5);
 
+  const [replacing, setReplacing] = useState(false);
   const handleReplace = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f) return;
+    setReplacing(true);
     try {
       const u = await uploadFile(scope, ownerId, f);
       onUpdate({ ...file, name: u.name, url: u.url, storagePath: u.path, type: u.type });
     } catch (err) {
       console.error('Replace failed', err);
     }
+    setReplacing(false);
     if (replaceRef.current) replaceRef.current.value = '';
   };
 
@@ -177,6 +181,7 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
         <button onClick={onDelete} title="Delete" className="bg-background/90 border border-border rounded p-1 hover:bg-destructive/10 text-destructive">
           <Trash2 className="h-3 w-3" />
         </button>
+        <UploadProgressBar active={replacing} label="Replacing…" className="mt-1" />
         <input ref={replaceRef} type="file" accept="*/*" className="hidden" onChange={handleReplace} />
       </div>
     </div>
