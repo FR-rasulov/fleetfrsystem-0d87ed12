@@ -1,3 +1,4 @@
+import { UploadProgressBar } from "@/components/uploads/UploadProgressBar";
 import { useState, useRef } from 'react';
 import { Download, Pencil, Trash2, Check, X, RefreshCw, FileText, ExternalLink, AlertTriangle } from 'lucide-react';
 import { openInNewTab, isLegacyUrl, triggerDownload, attachmentAlt } from '@/lib/fileUtils';
@@ -45,6 +46,7 @@ export function AttachmentTile({ attachment, onOpenLightbox, onRename, onDelete,
     }
   };
 
+  const [replacing, setReplacing] = useState(false);
   const handleReplace = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
     if (!f || !onReplace) return;
@@ -52,12 +54,14 @@ export function AttachmentTile({ attachment, onOpenLightbox, onRename, onDelete,
       console.error('AttachmentTile.replace: scope/ownerId required for Supabase upload');
       return;
     }
+    setReplacing(true);
     try {
       const u = await uploadFile(scope, ownerId, f);
       onReplace(attachment.id, { name: u.name, url: u.url, type: u.type, storagePath: u.path });
     } catch (err) {
       console.error('Replace failed', err);
     }
+    setReplacing(false);
     if (fileRef.current) fileRef.current.value = '';
   };
 
@@ -130,7 +134,8 @@ export function AttachmentTile({ attachment, onOpenLightbox, onRename, onDelete,
             <button type="button" onClick={e => { e.stopPropagation(); fileRef.current?.click(); }} className="bg-background/90 border border-border rounded p-1 hover:bg-accent" title="Replace">
               <RefreshCw className="h-3 w-3" />
             </button>
-            <input ref={fileRef} type="file" accept="*/*" className="hidden" onChange={handleReplace} />
+            <UploadProgressBar active={replacing} label="Replacing…" className="mt-1" />
+        <input ref={fileRef} type="file" accept="*/*" className="hidden" onChange={handleReplace} />
           </>
         )}
         {onDelete && (

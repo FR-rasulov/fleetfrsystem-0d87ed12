@@ -1,3 +1,4 @@
+import { UploadProgressBar } from "@/components/uploads/UploadProgressBar";
 import { useRef } from 'react';
 import { FileText, Play, Plus, FileType2 } from 'lucide-react';
 import { openInNewTab, triggerDownload, isLegacyUrl, getFileType, attachmentAlt } from '@/lib/fileUtils';
@@ -19,6 +20,7 @@ interface FileStripProps {
  */
 export function FileStrip({ files, ownerId, scope, onChange, onOpenLightbox }: FileStripProps) {
   const addRef = useRef<HTMLInputElement>(null);
+  const [adding, setAdding] = useState(false);
 
   const first = files[0];
   const remaining = Math.max(files.length - 1, 0);
@@ -27,6 +29,7 @@ export function FileStrip({ files, ownerId, scope, onChange, onOpenLightbox }: F
     const list = e.target.files;
     if (!list || list.length === 0) return;
     const uploaded: VehicleAttachment[] = [];
+    setAdding(true);
     for (const file of Array.from(list)) {
       try {
         const u = await uploadFile(scope, ownerId, file);
@@ -42,6 +45,7 @@ export function FileStrip({ files, ownerId, scope, onChange, onOpenLightbox }: F
         console.error('Upload failed', err);
       }
     }
+    setAdding(false);
     if (uploaded.length) onChange([...files, ...uploaded]);
     if (addRef.current) addRef.current.value = '';
   };
@@ -94,6 +98,7 @@ export function FileStrip({ files, ownerId, scope, onChange, onOpenLightbox }: F
       >
         <Plus className="h-3.5 w-3.5" />
       </button>
+      <UploadProgressBar active={adding} className="w-24" />
       <input ref={addRef} type="file" multiple accept="*/*" className="hidden" onChange={handleAdd} />
     </div>
   );
