@@ -519,7 +519,7 @@ export default function CaseDetail() {
         name: string;
         mimeType?: string;
         type: "image" | "video" | "file";
-        status: "uploading" | "error";
+        status: "uploading" | "done" | "error";
       }
     >
   >({});
@@ -533,7 +533,7 @@ export default function CaseDetail() {
       name: string;
       mimeType?: string;
       type: "image" | "video" | "file";
-      status?: "uploading" | "error";
+      status?: "uploading" | "done" | "error";
     }> = dbAttachments.map((a) => ({
       id: a.id,
       url: a.url,
