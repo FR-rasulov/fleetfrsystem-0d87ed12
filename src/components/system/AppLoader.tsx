@@ -1,11 +1,21 @@
-import { motion } from "framer-motion";
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+
+// Intro animation plays once per page load; later mounts continue silently.
+let introPlayed = false;
 import { Truck } from "lucide-react";
 import { useBranding } from "@/store/BrandingContext";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 
 export default function AppLoader() {
   const { branding } = useBranding();
+  const [skipIntro] = useState(() => {
+    const skip = introPlayed || !!localStorage.getItem("app_loaded_once");
+    introPlayed = true;
+    return skip;
+  });
   return (
+    <AnimatePresence initial={!skipIntro}>
     <motion.div
       initial={{ opacity: 1 }}
       exit={{
@@ -149,5 +159,6 @@ export default function AppLoader() {
         </motion.p>
       </div>
     </motion.div>
+    </AnimatePresence>
   );
 }
