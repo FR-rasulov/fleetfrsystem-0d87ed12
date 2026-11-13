@@ -1,5 +1,5 @@
 import { UploadProgressBar } from "@/components/uploads/UploadProgressBar";
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { FileText, Play, Plus, FileType2 } from 'lucide-react';
 import { openInNewTab, triggerDownload, isLegacyUrl, getFileType, attachmentAlt } from '@/lib/fileUtils';
 import { uploadFile } from '@/lib/storage';
