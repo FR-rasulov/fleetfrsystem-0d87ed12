@@ -9,7 +9,7 @@ export interface BrowserAttachment {
   url: string;
   name: string;
   mimeType?: string;
-  status?: 'uploading' | 'error';
+  status?: 'uploading' | 'done' | 'error';
 }
 
 interface Props {

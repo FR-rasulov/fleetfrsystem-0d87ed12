@@ -519,7 +519,7 @@ export default function CaseDetail() {
         name: string;
         mimeType?: string;
         type: "image" | "video" | "file";
-        status: "uploading" | "error";
+        status: "uploading" | "done" | "error";
       }
     >
   >({});
@@ -533,7 +533,7 @@ export default function CaseDetail() {
       name: string;
       mimeType?: string;
       type: "image" | "video" | "file";
-      status?: "uploading" | "error";
+      status?: "uploading" | "done" | "error";
     }> = dbAttachments.map((a) => ({
       id: a.id,
       url: a.url,
@@ -902,7 +902,9 @@ export default function CaseDetail() {
     setOptimisticAtts((prev) => {
       const next = { ...prev };
       ids.forEach((i) => {
-        delete next[i];
+        // Keep successful uploads as "done" so the bubble never unmounts;
+        // DB rows take precedence by id once they arrive.
+        if (next[i] && next[i].status !== "error") next[i] = { ...next[i], status: "done" };
       });
       return next;
     });

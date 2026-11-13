@@ -61,12 +61,12 @@ function ProtectedApp() {
   const { loading: authLoading } = useAuth();
 
   const [showLoader, setShowLoader] = useState(() => {
-    return !sessionStorage.getItem("app_loaded_once");
+    return !localStorage.getItem("app_loaded_once");
   });
 
   useEffect(() => {
     if (!fleetLoading && !authLoading) {
-      sessionStorage.setItem("app_loaded_once", "true");
+      localStorage.setItem("app_loaded_once", "true");
       const t = setTimeout(() => setShowLoader(false), 120);
       return () => clearTimeout(t);
     }
