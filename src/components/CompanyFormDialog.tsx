@@ -1,3 +1,4 @@
+import { UploadProgressBar } from '@/components/uploads/UploadProgressBar';
 import { useState, useEffect, useRef } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -158,6 +159,7 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
                   <Upload className="h-4 w-4" />
                 </span>
               </button>
+              <UploadProgressBar active={uploadingLogo} label="Uploading logo…" className="w-full mt-2" />
               <input ref={logoRef} type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
               <p className="text-[10px] text-muted-foreground text-center mt-1">{uploadingLogo ? 'Uploading…' : 'Logo'}</p>
             </div>
