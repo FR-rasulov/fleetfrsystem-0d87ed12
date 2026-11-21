@@ -45,7 +45,15 @@ export type Database = {
           status?: string
           user_id?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "access_requests_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       activity_events: {
         Row: {
@@ -381,7 +389,7 @@ export type Database = {
           mc?: string | null
           name: string
           notes?: string | null
-          slug?: string
+          slug: string
           state?: string
           supported_payment_methods?: Json
         }
@@ -435,6 +443,13 @@ export type Database = {
           updated_by?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "company_branding_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "company_branding_updated_by_fkey"
             columns: ["updated_by"]
@@ -524,6 +539,7 @@ export type Database = {
           must_change_password: boolean
           password_hash: string
           security_word_hash: string | null
+          security_word_required: boolean
           totp_enabled: boolean
           totp_pending_secret: string | null
           totp_secret: string | null
@@ -537,6 +553,7 @@ export type Database = {
           must_change_password?: boolean
           password_hash: string
           security_word_hash?: string | null
+          security_word_required?: boolean
           totp_enabled?: boolean
           totp_pending_secret?: string | null
           totp_secret?: string | null
@@ -550,13 +567,22 @@ export type Database = {
           must_change_password?: boolean
           password_hash?: string
           security_word_hash?: string | null
+          security_word_required?: boolean
           totp_enabled?: boolean
           totp_pending_secret?: string | null
           totp_secret?: string | null
           updated_at?: string
           username?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "owner_accounts_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       owner_announcement_recipients: {
         Row: {
@@ -1271,8 +1297,101 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      admin_company_directory: {
+        Args: never
+        Returns: {
+          active_workers: number
+          address: string
+          created_at: string
+          dot: string
+          id: string
+          mc: string
+          name: string
+          owner_health: string
+          owner_id: string
+          owner_must_change: boolean
+          owner_security_word_set: boolean
+          owner_username: string
+          payment_volume: number
+          pending_requests: number
+          resolved_cases: number
+          slug: string
+          state: string
+          total_cases: number
+          trailers: number
+          trucks: number
+        }[]
+      }
+      admin_owner_accounts: {
+        Args: never
+        Returns: {
+          active_sessions: number
+          company_id: string
+          company_name: string
+          company_slug: string
+          created_at: string
+          failed_attempts: number
+          health: string
+          id: string
+          last_seen_at: string
+          must_change_password: boolean
+          security_word_required: boolean
+          security_word_set: boolean
+          updated_at: string
+          username: string
+        }[]
+      }
+      admin_provision_company: {
+        Args: {
+          p_address: string
+          p_dot: string
+          p_mc: string
+          p_name: string
+          p_security_word_required?: boolean
+          p_state: string
+          p_temp_password: string
+          p_username: string
+        }
+        Returns: {
+          company_id: string
+          company_slug: string
+          owner_id: string
+        }[]
+      }
+      admin_reset_security_word: {
+        Args: { p_owner_id: string }
+        Returns: undefined
+      }
+      admin_set_owner_password: {
+        Args: {
+          p_force_change?: boolean
+          p_new_password: string
+          p_owner_id: string
+        }
+        Returns: undefined
+      }
+      admin_unlock_owner: { Args: { p_owner_id: string }; Returns: undefined }
+      admin_update_company: {
+        Args: {
+          p_address: string
+          p_company_id: string
+          p_dot: string
+          p_mc: string
+          p_name: string
+          p_state: string
+        }
+        Returns: {
+          address: string
+          dot: string
+          id: string
+          mc: string
+          name: string
+          slug: string
+          state: string
+        }[]
+      }
       claim_company_access: {
-        Args: { p_company_slug?: string | null }
+        Args: { p_company_slug?: string }
         Returns: {
           company_id: string
           company_name: string
@@ -1295,6 +1414,7 @@ export type Database = {
         Args: { p_new_password: string; p_token: string }
         Returns: undefined
       }
+      owner_company_id: { Args: { p_token: string }; Returns: string }
       owner_complete_security_word: {
         Args: { p_token: string; p_word: string }
         Returns: boolean
@@ -1326,6 +1446,7 @@ export type Database = {
       }
       owner_security_word_status: { Args: { p_token: string }; Returns: string }
       owner_verify_session: { Args: { p_token: string }; Returns: string }
+      slugify_company_name: { Args: { p_name: string }; Returns: string }
     }
     Enums: {
       app_role: "admin" | "worker"
