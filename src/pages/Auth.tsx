@@ -1,44 +1,88 @@
-import { useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { motion } from "framer-motion";
-import { Loader2 } from "lucide-react";
+import { Building2, Loader2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable";
 import { useAuth } from "@/hooks/useAuth";
 import { useBranding } from "@/store/BrandingContext";
+import { notifyBrandingChanged } from "@/lib/brandingEvents";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "@/hooks/use-toast";
+import { claimCompanyAccess, lookupCompany } from "@/lib/ownerApi";
+
+type CompanyStatus = "idle" | "loading" | "valid" | "missing";
 
 export default function AuthPage() {
   const { session, loading } = useAuth();
-  const { branding } = useBranding();
+  const { branding, setCompany } = useBranding();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const companySlug = searchParams.get("company")?.trim().toLowerCase() || null;
+
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
+  const [companyStatus, setCompanyStatus] = useState<CompanyStatus>("idle");
+
+  // Brand the page for the tenant behind the invite link.
+  useEffect(() => {
+    setCompany(companySlug);
+    if (!companySlug) {
+      setCompanyStatus("idle");
+      return;
+    }
+    let alive = true;
+    setCompanyStatus("loading");
+    lookupCompany(companySlug).then((res) => {
+      if (alive) setCompanyStatus(res.found ? "valid" : "missing");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [companySlug, setCompany]);
+
+  // Covers the Google OAuth return, where the session exists on mount.
+  useEffect(() => {
+    if (!session) return;
+    void claimCompanyAccess(companySlug)
+      .catch(() => null)
+      .then(() => notifyBrandingChanged());
+  }, [session?.user?.id, companySlug]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (loading) return null;
   if (session) return <Navigate to="/" replace />;
+
+  const finishSignIn = async () => {
+    try {
+      await claimCompanyAccess(companySlug);
+    } catch (err) {
+      // Existing workers may already be attached elsewhere; sign-in still works.
+      console.warn("company claim failed", err);
+    }
+    notifyBrandingChanged();
+    navigate("/", { replace: true });
+  };
 
   const handleGoogle = async () => {
     setBusy(true);
     try {
       const res = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin });
       if (res.error) {
-        toast({ title: "Google sign-in failed", description: String((res.error as any)?.message ?? res.error), variant: "destructive" });
+        toast({ title: "Google sign-in failed", description: String((res.error as { message?: string })?.message ?? res.error), variant: "destructive" });
         setBusy(false);
         return;
       }
       if (res.redirected) return; // browser navigates to Google
-      navigate("/", { replace: true });
-    } catch (err: any) {
-      toast({ title: "Google sign-in failed", description: err?.message ?? String(err), variant: "destructive" });
+      await finishSignIn();
+    } catch (err) {
+      toast({ title: "Google sign-in failed", description: (err as { message?: string })?.message ?? String(err), variant: "destructive" });
       setBusy(false);
     }
   };
@@ -58,17 +102,17 @@ export default function AuthPage() {
         });
         if (error) throw error;
         if (data.session) {
-          navigate("/", { replace: true });
+          await finishSignIn();
         } else {
           toast({ title: "Check your email", description: "Confirm your address to finish signing up." });
         }
       } else {
         const { error } = await supabase.auth.signInWithPassword({ email, password });
         if (error) throw error;
-        navigate("/", { replace: true });
+        await finishSignIn();
       }
-    } catch (err: any) {
-      toast({ title: "Authentication failed", description: err.message ?? String(err), variant: "destructive" });
+    } catch (err) {
+      toast({ title: "Authentication failed", description: (err as { message?: string })?.message ?? String(err), variant: "destructive" });
     } finally {
       setBusy(false);
     }
@@ -90,28 +134,47 @@ export default function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background px-4">
+    <div className="min-h-screen flex items-center justify-center bg-background px-4 py-10">
       <motion.div
         initial={{ opacity: 0, y: 8 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.25 }}
         className="w-full max-w-sm"
       >
-        <div className="flex items-center gap-2 mb-8 justify-center">
-          <div className="h-9 w-9 rounded-md bg-primary/10 flex items-center justify-center">
-            <BrandLogo className="h-5 w-5 object-contain" iconClassName="h-5 w-5 text-primary" />
+        <div className="flex items-center gap-2 mb-6 justify-center">
+          <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center overflow-hidden">
+            <BrandLogo className="h-6 w-6 object-contain" iconClassName="h-5 w-5 text-primary" />
           </div>
           <span className="text-lg font-semibold tracking-tight">{branding.name}</span>
         </div>
 
-        <div className="rounded-xl border border-border/60 bg-card/40 backdrop-blur p-6 shadow-2xl">
+        {companySlug && (
+          <div className="mb-4 rounded-lg border border-border/60 bg-muted/30 px-3 py-2.5 text-center">
+            {companyStatus === "missing" ? (
+              <p className="text-xs text-destructive">
+                This company link is invalid. Sign in to continue with the default workspace.
+              </p>
+            ) : companyStatus === "valid" ? (
+              <p className="text-xs text-muted-foreground flex items-center justify-center gap-1.5">
+                <Building2 className="h-3.5 w-3.5 text-primary" />
+                Joining <span className="font-medium text-foreground">{branding.name}</span>
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground flex items-center justify-center gap-1.5">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking company link…
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="rounded-xl border border-border/60 bg-card/40 backdrop-blur p-5 sm:p-6 shadow-2xl">
           <h1 className="text-xl font-semibold mb-1">Sign in to your workspace</h1>
           <p className="text-sm text-muted-foreground mb-5">Operational control for your fleet.</p>
 
           <Button
             type="button"
             variant="outline"
-            className="w-full mb-4"
+            className="w-full mb-4 h-11"
             onClick={handleGoogle}
             disabled={busy}
           >
@@ -126,29 +189,29 @@ export default function AuthPage() {
             <span className="relative bg-card/40 px-2 text-[11px] uppercase tracking-wider text-muted-foreground">or</span>
           </div>
 
-          <Tabs value={mode} onValueChange={(v) => setMode(v as any)}>
+          <Tabs value={mode} onValueChange={(v) => setMode(v as "signin" | "signup")}>
             <TabsList className="grid grid-cols-2 mb-4 w-full">
-              <TabsTrigger value="signin">Sign in</TabsTrigger>
-              <TabsTrigger value="signup">Register</TabsTrigger>
+              <TabsTrigger value="signin" className="min-h-[40px]">Sign in</TabsTrigger>
+              <TabsTrigger value="signup" className="min-h-[40px]">Register</TabsTrigger>
             </TabsList>
 
             <form onSubmit={handleEmail} className="space-y-3">
               {mode === "signup" && (
                 <div className="space-y-1.5">
                   <Label htmlFor="name" className="text-xs">Name</Label>
-                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" />
+                  <Input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="h-11" />
                 </div>
               )}
               <div className="space-y-1.5">
                 <Label htmlFor="email" className="text-xs">Email</Label>
-                <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" />
+                <Input id="email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" className="h-11" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="password" className="text-xs">Password</Label>
-                <Input id="password" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
+                <Input id="password" type="password" required minLength={6} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" className="h-11" />
               </div>
 
-              <Button type="submit" className="w-full" disabled={busy}>
+              <Button type="submit" className="w-full h-11" disabled={busy || companyStatus === "missing"}>
                 {busy && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                 {mode === "signup" ? "Create account" : "Sign in"}
               </Button>

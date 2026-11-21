@@ -2,3 +2,7 @@ project_id = "bjzhylzyfkszwpdmapnf"
 
 [functions.owner-portal]
 verify_jwt = false
+
+# Access is gated by the DEV_ADMIN_SECRET shared secret inside the function.
+[functions.dev-admin]
+verify_jwt = false

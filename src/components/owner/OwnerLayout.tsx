@@ -1,5 +1,5 @@
-import { ReactNode, useState } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Suspense, useState } from "react";
+import { Navigate, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   LogOut,
@@ -7,6 +7,7 @@ import {
   Bell,
   ChevronLeft,
   ChevronRight,
+  Loader2,
   Menu,
   X,
   Megaphone,
@@ -17,6 +18,11 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useOwnerAuth } from "@/hooks/useOwnerAuth";
+import {
+  useOwnerAnnouncements,
+  useOwnerOverview,
+  useOwnerRequests,
+} from "@/hooks/useOwnerData";
 import { useBranding } from "@/store/BrandingContext";
 import { BrandLogo } from "@/components/brand/BrandLogo";
 
@@ -28,18 +34,52 @@ const navItems = [
   { to: "/owner/branding", icon: Palette, label: "Branding" },
 ];
 
-export function OwnerLayout({ children }: { children: ReactNode }) {
-  const { username, logout } = useOwnerAuth();
+function OwnerPageFallback() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center">
+      <Loader2 className="h-5 w-5 animate-spin text-white/20" />
+    </div>
+  );
+}
+
+/**
+ * Persistent owner shell.
+ *
+ * Rendered by the layout route in App.tsx and never unmounted between owner
+ * pages: the sidebar, collapse state and top bar survive every navigation.
+ * Lazy pages suspend inside <main>, so only the content area shows a loader.
+ */
+export function OwnerLayout() {
+  const { username, logout, isAuthenticated, loading } = useOwnerAuth();
   const { branding } = useBranding();
   const navigate = useNavigate();
   const location = useLocation();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  // Warm every shared owner query in the persistent shell, not in each page.
+  // The first visit to any tab is instant and no page owns a loading state.
+  useOwnerOverview();
+  useOwnerRequests();
+  useOwnerAnnouncements();
+
   const handleLogout = async () => {
     await logout();
     navigate("/owner/login", { replace: true });
   };
+
+  // Central auth guard for every owner page. /owner/login is outside this
+  // layout, so unauthenticated visitors never see the shell.
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-[#0a0a0b] flex items-center justify-center">
+        <Loader2 className="h-6 w-6 animate-spin text-white/25" />
+      </div>
+    );
+  }
+  if (!isAuthenticated) {
+    return <Navigate to="/owner/login" replace />;
+  }
 
   const NavItem = ({ item }: { item: typeof navItems[number] }) => {
     const isActive = location.pathname === item.to || location.pathname.startsWith(item.to + "/");
@@ -77,7 +117,7 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed md:static inset-y-0 left-0 z-50 flex flex-col bg-[#0d0d0e] border-r border-white/[0.06] transition-all duration-200",
+          "fixed md:sticky md:top-0 md:h-screen inset-y-0 left-0 z-50 flex flex-col bg-[#0d0d0e] border-r border-white/[0.06] transition-all duration-200",
           collapsed && !mobileOpen ? "w-[60px]" : "w-[220px]",
           mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         )}
@@ -92,6 +132,15 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
           </div>
           {(!collapsed || mobileOpen) && (
             <span className="text-sm font-semibold text-white/80 tracking-tight truncate">{branding.name}</span>
+          )}
+          {mobileOpen && (
+            <button
+              onClick={() => setMobileOpen(false)}
+              className="ml-auto h-9 w-9 shrink-0 rounded-lg text-white/40 hover:text-white/80 hover:bg-white/[0.06] flex items-center justify-center md:hidden"
+              aria-label="Close navigation"
+            >
+              <X className="h-4 w-4" />
+            </button>
           )}
         </div>
 
@@ -170,9 +219,11 @@ export function OwnerLayout({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        {/* Page content */}
+        {/* Page content — only this area suspends while a lazy page loads. */}
         <main className="flex-1 overflow-auto">
-          {children}
+          <Suspense fallback={<OwnerPageFallback />}>
+            <Outlet />
+          </Suspense>
         </main>
       </div>
     </div>

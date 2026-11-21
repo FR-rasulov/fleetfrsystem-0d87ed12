@@ -2,12 +2,25 @@ import { supabase } from "@/integrations/supabase/client";
 
 const OWNER_TOKEN_KEY = "fleetops_owner_token";
 
-/** Default company branding (used until the Owner customizes it). */
+/** Default company branding (used until a tenant customizes it). */
 export const DEFAULT_BRAND_NAME = "FleetOps";
 
 export interface CompanyBranding {
   name: string;
   logoUrl: string | null;
+}
+
+export interface CompanyIdentity {
+  id: string;
+  name: string;
+  slug: string;
+  logo_url: string | null;
+}
+
+export interface CompanyLookup {
+  found: boolean;
+  company: CompanyIdentity | null;
+  branding: { name: string; logo_url: string | null } | null;
 }
 
 export const DEFAULT_BRANDING: CompanyBranding = {
@@ -16,16 +29,50 @@ export const DEFAULT_BRANDING: CompanyBranding = {
 };
 
 /**
- * Read the owner-configured company branding.
- * Public action — works for anonymous visitors (login pages, favicon)
- * as well as regular users and the owner.
+ * Read company branding.
+ * Public action — works for anonymous visitors (login pages, invite links),
+ * signed-in workers (their own company) and the owner (their company).
  */
-export async function getBranding(): Promise<CompanyBranding> {
-  const res = await ownerCall<{ name?: string; logo_url?: string | null }>("get_branding");
+export async function getBranding(options?: {
+  company?: string | null;
+}): Promise<CompanyBranding> {
+  const res = await ownerCall<{ name?: string; logo_url?: string | null }>(
+    "get_branding",
+    options?.company ? { company: options.company } : {},
+  );
   return {
     name: res.name || DEFAULT_BRAND_NAME,
     logoUrl: res.logo_url ?? null,
   };
+}
+
+/** Resolve the company behind `/auth?company=<slug>` (public). */
+export async function lookupCompany(slug: string): Promise<CompanyLookup> {
+  try {
+    const res = await ownerCall<CompanyLookup>("company_lookup", { company: slug });
+    return {
+      found: !!res.found,
+      company: res.company ?? null,
+      branding: res.branding ?? null,
+    };
+  } catch {
+    return { found: false, company: null, branding: null };
+  }
+}
+
+/**
+ * Attach the signed-in worker to the company behind their invite link.
+ * Idempotent and safe to call on every sign-in / OAuth return.
+ */
+export async function claimCompanyAccess(
+  companySlug?: string | null,
+): Promise<{ company_id: string; company_name: string; company_slug: string; status: string } | null> {
+  const { data, error } = await supabase.rpc("claim_company_access", {
+    p_company_slug: companySlug?.trim() || null,
+  });
+  if (error) throw error;
+  const row = Array.isArray(data) ? data[0] : data;
+  return row ?? null;
 }
 
 /** Owner-only: persist branding changes (name + optional new logo). */
@@ -33,11 +80,14 @@ export async function updateBranding(payload: {
   name: string;
   logo_data_url?: string;
 }): Promise<CompanyBranding> {
-  const res = await ownerCall<{ branding?: CompanyBranding }>("update_branding", payload);
+  const res = await ownerCall<{ branding?: CompanyBranding }>(
+    "update_branding",
+    payload,
+  );
   return res.branding ?? { name: payload.name, logoUrl: null };
 }
 
-/** Owner-only: reset branding back to the default FleetOps branding. */
+/** Owner-only: reset branding back to the tenant's default identity. */
 export async function resetBranding(): Promise<CompanyBranding> {
   const res = await ownerCall<{ branding?: CompanyBranding }>("reset_branding");
   return res.branding ?? DEFAULT_BRANDING;
@@ -45,9 +95,10 @@ export async function resetBranding(): Promise<CompanyBranding> {
 
 /**
  * Single entry point for the Owner Portal.
- * All owner-privileged data now goes through the `owner-portal` edge function,
- * which validates the owner session server-side. Nothing owner-related is
- * reachable directly from the browser via the Data API.
+ * All owner-privileged data goes through the `owner-portal` edge function,
+ * which validates the owner session server-side and scopes every query to the
+ * owner's company. Nothing owner-related is reachable directly from the
+ * browser via the Data API.
  */
 export async function ownerCall<T = unknown>(
   action: string,

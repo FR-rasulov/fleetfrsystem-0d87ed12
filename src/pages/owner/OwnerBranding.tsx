@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Navigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Palette,
@@ -11,8 +10,6 @@ import {
   Image as ImageIcon,
   CheckCircle2,
 } from "lucide-react";
-import { OwnerLayout } from "@/components/owner/OwnerLayout";
-import { useOwnerAuth } from "@/hooks/useOwnerAuth";
 import { useBranding } from "@/store/BrandingContext";
 import { DEFAULT_BRAND_NAME } from "@/lib/ownerApi";
 import { fileToDataUrl } from "@/lib/fileUtils";
@@ -22,7 +19,6 @@ const MAX_LOGO_BYTES = 3 * 1024 * 1024; // 3 MB
 const ALLOWED_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif", "image/svg+xml"];
 
 export default function OwnerBranding() {
-  const { isAuthenticated } = useOwnerAuth();
   const { branding, update, reset } = useBranding();
 
   const [name, setName] = useState(branding.name);
@@ -36,8 +32,6 @@ export default function OwnerBranding() {
   useEffect(() => {
     setName(branding.name);
   }, [branding.name]);
-
-  if (!isAuthenticated) return <Navigate to="/owner/login" replace />;
 
   const displayedLogo = logoPreview ?? branding.logoUrl;
   const hasChanges = name.trim() !== branding.name || logoPreview !== null;
@@ -101,8 +95,7 @@ export default function OwnerBranding() {
   };
 
   return (
-    <OwnerLayout>
-      <div className="p-4 sm:p-6 lg:p-8 max-w-3xl mx-auto">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-3xl mx-auto">
         {/* Header */}
         <div className="flex items-center gap-3 mb-8">
           <div className="h-9 w-9 rounded-lg bg-violet-500/10 border border-violet-500/20 flex items-center justify-center">
@@ -137,7 +130,7 @@ export default function OwnerBranding() {
             Used in the sidebar, headers, login screens, the app loader and as the browser favicon.
           </p>
 
-          <div className="flex items-center gap-5">
+          <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
             <div className="h-20 w-20 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center overflow-hidden shrink-0">
               {displayedLogo ? (
                 <img src={displayedLogo} alt="Company logo preview" className="h-full w-full object-contain p-2" />
@@ -146,8 +139,8 @@ export default function OwnerBranding() {
               )}
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-center gap-2">
+            <div className="space-y-2 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => fileRef.current?.click()}
                   disabled={busy}
@@ -252,7 +245,6 @@ export default function OwnerBranding() {
             </motion.div>
           </div>
         )}
-      </div>
-    </OwnerLayout>
+    </div>
   );
 }

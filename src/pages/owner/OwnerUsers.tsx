@@ -1,5 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
-import { Navigate } from "react-router-dom";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import {
   Users,
@@ -13,13 +12,19 @@ import {
   Eye,
   EyeOff,
   ArrowUpDown,
+  X,
 } from "lucide-react";
 import { ownerCall } from "@/lib/ownerApi";
 import { RelativeTime } from "@/components/common/RelativeTime";
-import { OwnerLayout } from "@/components/owner/OwnerLayout";
-import { useOwnerAuth } from "@/hooks/useOwnerAuth";
 import { CompanyAvatar } from "@/components/profile/CompanyAvatar";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+import {
+  useOwnerOverview,
+  useSetOwnerUserRole,
+  type OwnerLastSeen,
+  type OwnerOverview,
+} from "@/hooks/useOwnerData";
 
 interface ProfileWithActivity {
   id: string;
@@ -38,111 +43,117 @@ interface ProfileWithActivity {
 type SortField = "name" | "email" | "created_at" | "lastSeen" | "activityCount";
 type SortDir = "asc" | "desc";
 
+interface UserActivityRow {
+  id: string;
+  activity_type: string;
+  created_at: string;
+  entity_type: string | null;
+  entity_id: string | null;
+}
+
+interface UserAnnouncementRow {
+  id: string;
+  is_read: boolean;
+  created_at: string;
+  owner_announcements?: { title: string; message: string } | null;
+}
+
+function mapProfiles(res: OwnerOverview | undefined): ProfileWithActivity[] {
+  const lastSeenMap = new Map<string, OwnerLastSeen>();
+  (res?.lastSeen ?? []).forEach((u) => lastSeenMap.set(u.user_id, u));
+
+  const roleMap = new Map<string, string>();
+  (res?.roles ?? []).forEach((r) => roleMap.set(r.user_id, r.role));
+
+  const activityMap = new Map<string, { count: number; last: string; lastType: string }>();
+  (res?.activity ?? []).forEach((a) => {
+    if (!a.actor_id) return;
+    const existing = activityMap.get(a.actor_id) || {
+      count: 0,
+      last: a.created_at,
+      lastType: a.action,
+    };
+    existing.count++;
+    if (a.created_at > existing.last) {
+      existing.last = a.created_at;
+      existing.lastType = a.action;
+    }
+    activityMap.set(a.actor_id, existing);
+  });
+
+  return (res?.profiles ?? []).map((p) => {
+    const ls = lastSeenMap.get(p.id);
+    const act = activityMap.get(p.id);
+    return {
+      id: p.id,
+      email: p.email,
+      display_name: p.display_name || "Unknown",
+      avatar_url: p.avatar_url,
+      created_at: p.created_at,
+      lastSeen: ls?.last_seen_at || act?.last || null,
+      onlineStatus: ls?.online_status || "offline",
+      activityCount: act?.count || 0,
+      lastActivity: act?.last || null,
+      lastActivityType: act?.lastType || null,
+      role: roleMap.get(p.id) ?? null,
+    };
+  });
+}
+
 export default function OwnerUsers() {
-  const { isAuthenticated } = useOwnerAuth();
-  const [profiles, setProfiles] = useState<ProfileWithActivity[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { data, isLoading, isFetching, error: queryError, refetch } = useOwnerOverview();
+  const setRoleMutation = useSetOwnerUserRole();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedUser, setSelectedUser] = useState<ProfileWithActivity | null>(null);
-  const [userActivity, setUserActivity] = useState<any[]>([]);
-  const [userAnnouncements, setUserAnnouncements] = useState<any[]>([]);
+  const [userActivity, setUserActivity] = useState<UserActivityRow[]>([]);
+  const [userAnnouncements, setUserAnnouncements] = useState<UserAnnouncementRow[]>([]);
   const [detailLoading, setDetailLoading] = useState(false);
   const [sortField, setSortField] = useState<SortField>("created_at");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [statusFilter, setStatusFilter] = useState<"all" | "online" | "offline">("all");
 
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    loadUsers();
-  }, [isAuthenticated]);
+  // Instant from the shared cache. Role changes patch that same cache, so a
+  // change survives navigation instead of living in local component state.
+  const profiles = useMemo(() => mapProfiles(data), [data]);
+  const loading = isLoading;
+  const error = queryError ? "Failed to load users" : null;
 
-  const loadUsers = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await ownerCall<{
-        profiles: any[]; lastSeen: any[]; activity: any[]; roles: { user_id: string; role: string }[];
-      }>("overview");
-
-      const lastSeenMap = new Map<string, any>();
-      (res.lastSeen || []).forEach((u: any) => lastSeenMap.set(u.user_id, u));
-
-      const roleMap = new Map<string, string>();
-      (res.roles || []).forEach((r) => roleMap.set(r.user_id, r.role));
-
-      // Count activity per user from activity_events
-      const activityMap = new Map<string, { count: number; last: string; lastType: string }>();
-      (res.activity || []).forEach((a: any) => {
-        if (!a.actor_id) return;
-        const existing = activityMap.get(a.actor_id) || { count: 0, last: a.created_at, lastType: a.action };
-        existing.count++;
-        if (a.created_at > existing.last) {
-          existing.last = a.created_at;
-          existing.lastType = a.action;
-        }
-        activityMap.set(a.actor_id, existing);
-      });
-
-      const mapped: ProfileWithActivity[] = (res.profiles || []).map((p: any) => {
-        const ls = lastSeenMap.get(p.id);
-        const act = activityMap.get(p.id);
-        return {
-          id: p.id,
-          email: p.email,
-          display_name: p.display_name || "Unknown",
-          avatar_url: p.avatar_url,
-          created_at: p.created_at,
-          lastSeen: ls?.last_seen_at || act?.last || null,
-          onlineStatus: ls?.online_status || "offline",
-          activityCount: act?.count || 0,
-          lastActivity: act?.last || null,
-          lastActivityType: act?.lastType || null,
-          role: roleMap.get(p.id) ?? null,
-        };
-      });
-
-      setProfiles(mapped);
-    } catch (err) {
-      setError("Failed to load users");
-    } finally {
-      setLoading(false);
-    }
+  const loadUsers = () => {
+    void refetch();
   };
 
   const setUserRole = async (userId: string, role: "admin" | "worker" | "none") => {
     try {
-      await ownerCall("set_user_role", { user_id: userId, role });
-      setProfiles((prev) =>
-        prev.map((p) => (p.id === userId ? { ...p, role: role === "none" ? null : role } : p))
-      );
+      await setRoleMutation.mutateAsync({ userId, role });
+      const next = role === "none" ? null : role;
       setSelectedUser((prev) =>
-        prev && prev.id === userId ? { ...prev, role: role === "none" ? null : role } : prev
+        prev && prev.id === userId ? { ...prev, role: next } : prev,
       );
     } catch {
-      setError("Failed to update access level");
+      toast.error("Could not update access level");
     }
   };
 
   const loadUserDetail = async (userId: string) => {
     setDetailLoading(true);
     try {
-      const res = await ownerCall<{ activity: any[]; announcements: any[] }>("user_detail", {
-        user_id: userId,
-      });
+      const res = await ownerCall<{
+        activity: { id: string; action: string; created_at: string; entity_type: string | null; entity_id: string | null }[];
+        announcements: { id: string; is_read: boolean; created_at: string; owner_announcements?: { title: string; message: string } | null }[];
+      }>("user_detail", { user_id: userId });
 
       setUserActivity(
-        (res.activity || []).slice(0, 20).map((e: any) => ({
+        (res.activity || []).slice(0, 20).map((e) => ({
           id: e.id,
           activity_type: e.action,
           created_at: e.created_at,
           entity_type: e.entity_type,
           entity_id: e.entity_id,
-        }))
+        })),
       );
       setUserAnnouncements((res.announcements || []).slice(0, 10));
-    } catch (err) {
-      console.error("Failed to load user detail");
+    } catch {
+      toast.error("Could not load this user's details");
     } finally {
       setDetailLoading(false);
     }
@@ -208,16 +219,11 @@ export default function OwnerUsers() {
 
   const onlineCount = profiles.filter((p) => p.onlineStatus === "online").length;
 
-  if (!isAuthenticated) {
-    return <Navigate to="/owner/login" replace />;
-  }
-
   return (
-    <OwnerLayout>
-      <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+          <div className="flex items-center gap-3 min-w-0">
             <div className="h-9 w-9 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
               <Users className="h-4 w-4 text-blue-400" />
             </div>
@@ -230,10 +236,10 @@ export default function OwnerUsers() {
           </div>
           <button
             onClick={loadUsers}
-            disabled={loading}
-            className="h-9 px-4 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white/40 hover:text-white/60 hover:bg-white/[0.06] transition-all flex items-center gap-2 disabled:opacity-50"
+            disabled={isFetching}
+            className="h-10 sm:h-9 shrink-0 px-4 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white/40 hover:text-white/60 hover:bg-white/[0.06] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
           >
-            <Activity className="h-3.5 w-3.5" />
+            <Activity className={cn("h-3.5 w-3.5", isFetching && "animate-pulse")} />
             Refresh
           </button>
         </div>
@@ -375,9 +381,10 @@ export default function OwnerUsers() {
                   {/* Close button */}
                   <button
                     onClick={() => setSelectedUser(null)}
-                    className="lg:hidden absolute top-4 right-4 h-8 w-8 rounded-lg bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-white/40 hover:text-white/70"
+                    className="lg:hidden absolute top-4 right-4 h-9 w-9 rounded-lg bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-white/40 hover:text-white/70"
+                    aria-label="Close user details"
                   >
-                    X
+                    <X className="h-4 w-4" />
                   </button>
 
                   {/* User profile card */}
@@ -441,8 +448,9 @@ export default function OwnerUsers() {
                           <button
                             key={r}
                             onClick={() => setUserRole(selectedUser.id, r)}
+                            disabled={setRoleMutation.isPending}
                             className={cn(
-                              "flex-1 rounded-md border px-2 py-1.5 text-[11px] font-medium capitalize transition-colors",
+                              "flex-1 rounded-md border px-2 py-1.5 text-[11px] font-medium capitalize transition-colors disabled:opacity-50 disabled:cursor-wait",
                               current
                                 ? "border-violet-500/40 bg-violet-500/15 text-violet-200"
                                 : "border-white/[0.06] bg-white/[0.02] text-white/40 hover:text-white/70 hover:bg-white/[0.05]"
@@ -472,12 +480,12 @@ export default function OwnerUsers() {
                       <p className="text-xs text-white/20 text-center py-4">No activity recorded</p>
                     ) : (
                       <div className="space-y-1 max-h-[240px] overflow-y-auto">
-                        {userActivity.map((a: any) => (
+                        {userActivity.map((a) => (
                           <div key={a.id} className="flex items-start gap-2 px-2 py-1.5 rounded-md hover:bg-white/[0.02]">
                             <Activity className="h-3 w-3 text-white/20 mt-0.5 shrink-0" />
                             <div className="min-w-0">
                               <p className="text-[11px] text-white/50 truncate">
-                                {a.activity_type?.replace(/\./g, " ") || a.action?.replace(/\./g, " ") || "Unknown action"}
+                                {a.activity_type?.replace(/\./g, " ") || "Unknown action"}
                               </p>
                               <span className="text-[9px] text-white/20">
                                 <RelativeTime date={a.created_at} />
@@ -503,7 +511,7 @@ export default function OwnerUsers() {
                       <p className="text-xs text-white/20 text-center py-4">No announcements received</p>
                     ) : (
                       <div className="space-y-1 max-h-[200px] overflow-y-auto">
-                        {userAnnouncements.map((r: any) => (
+                        {userAnnouncements.map((r) => (
                           <div key={r.id} className="flex items-start gap-2 px-2 py-1.5 rounded-md hover:bg-white/[0.02]">
                             <div className="mt-0.5 shrink-0">
                               {r.is_read ? (
@@ -534,8 +542,7 @@ export default function OwnerUsers() {
             )}
           </div>
         )}
-      </div>
-    </OwnerLayout>
+    </div>
   );
 }
 

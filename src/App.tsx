@@ -20,6 +20,7 @@ import { OfflineOverlay } from "@/components/OfflineOverlay";
 import Dashboard from "@/pages/Dashboard";
 import AuthPage from "@/pages/Auth";
 import OwnerLogin from "@/pages/owner/OwnerLogin";
+import { OwnerLayout } from "@/components/owner/OwnerLayout";
 import { lazy, Suspense } from "react";
 
 // Heavy pages load on demand so the first screen opens fast.
@@ -42,6 +43,7 @@ const OwnerAnnouncements = lazy(() => import("@/pages/owner/OwnerAnnouncements")
 const OwnerUsers = lazy(() => import("@/pages/owner/OwnerUsers"));
 const OwnerRequests = lazy(() => import("@/pages/owner/OwnerRequests"));
 const OwnerBranding = lazy(() => import("@/pages/owner/OwnerBranding"));
+const DevAdmin = lazy(() => import("@/pages/DevAdmin"));
 
 const PageFallback = () => (
   <div className="flex min-h-[40vh] items-center justify-center">
@@ -121,12 +123,18 @@ function AppContent() {
                 <Route path="/owner" element={<OwnerAuthProvider><Outlet /></OwnerAuthProvider>}>
                   <Route index element={<Navigate to="/owner/login" replace />} />
                   <Route path="login" element={<OwnerLogin />} />
-                  <Route path="dashboard" element={<OwnerDashboard />} />
-                  <Route path="announcements" element={<OwnerAnnouncements />} />
-                  <Route path="users" element={<OwnerUsers />} />
-                  <Route path="requests" element={<OwnerRequests />} />
-                  <Route path="branding" element={<OwnerBranding />} />
+                  {/* Persistent shell: sidebar/topbar never unmount between pages. */}
+                  <Route element={<OwnerLayout />}>
+                    <Route path="dashboard" element={<OwnerDashboard />} />
+                    <Route path="announcements" element={<OwnerAnnouncements />} />
+                    <Route path="users" element={<OwnerUsers />} />
+                    <Route path="requests" element={<OwnerRequests />} />
+                    <Route path="branding" element={<OwnerBranding />} />
+                  </Route>
                 </Route>
+
+              {/* Dev-team command center (secret-gated, isolated from worker + owner auth) */}
+              <Route path="/dev-admin" element={<DevAdmin />} />
 
               {/* Worker routes */}
               <Route path="/auth" element={<AuthPage />} />

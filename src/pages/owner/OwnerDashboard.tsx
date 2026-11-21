@@ -1,5 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
-import { Navigate } from "react-router-dom";
+import { useState, useMemo } from "react";
 import { motion } from "framer-motion";
 import {
   Users,
@@ -21,14 +20,12 @@ import {
   DollarSign,
   ExternalLink,
 } from "lucide-react";
-import { ownerCall } from "@/lib/ownerApi";
 import { RelativeTime } from "@/components/common/RelativeTime";
-import { OwnerLayout } from "@/components/owner/OwnerLayout";
-import { useOwnerAuth } from "@/hooks/useOwnerAuth";
 import { CompanyAvatar } from "@/components/profile/CompanyAvatar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { AuditExportDialog } from "@/components/owner/AuditExportDialog";
+import { useOwnerOverview, type OwnerOverview } from "@/hooks/useOwnerData";
 
 interface UserLastSeen {
   user_id: string;
@@ -85,137 +82,125 @@ const defaultStats: DashboardStats = {
   shopCounts: 0, activeShopCount: 0,
 };
 
-export default function OwnerDashboard() {
-  const { isAuthenticated } = useOwnerAuth();
-  const [profiles, setProfiles] = useState<ProfileSummary[]>([]);
-  const [lastSeenMap, setLastSeenMap] = useState<Map<string, UserLastSeen>>(new Map());
-  const [activityLog, setActivityLog] = useState<UserActivityLog[]>([]);
-  const [lastActivityMap, setLastActivityMap] = useState<Map<string, string>>(new Map());
-  const [stats, setStats] = useState<DashboardStats>(defaultStats);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [showAllActivity, setShowAllActivity] = useState(false);
+/** Pure derivation from the cached overview payload (no fetching here). */
+function buildDashboardData(res?: OwnerOverview) {
+  const profilesData = (res?.profiles ?? []) as ProfileSummary[];
+  const lastSeenData = res?.lastSeen ?? [];
+  const activityData = (res?.activity ?? []).slice(0, 100).map((e) => ({
+    id: e.id,
+    user_id: e.actor_id,
+    user_name: e.actor_snapshot?.displayName || null,
+    activity_type: e.action,
+    entity_type: e.entity_type,
+    entity_id: e.entity_id,
+    message: e.action?.replace(/\./g, " ") + (e.entity_type ? ` ${e.entity_type}` : ""),
+    metadata: e.metadata || {},
+    created_at: e.created_at,
+  })) as UserActivityLog[];
+  const casesData = res?.cases ?? [];
+  const vehiclesData = res?.vehicles ?? [];
+  const companiesData = res?.companies ?? [];
+  const shopsData = res?.shops ?? [];
+  const paymentsData = res?.payments ?? [];
 
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    loadData();
-  }, [isAuthenticated]);
+  const map = new Map<string, UserLastSeen>();
+  lastSeenData.forEach((u) => map.set(u.user_id, u));
 
-  const loadData = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await ownerCall<{
-        profiles: any[]; lastSeen: any[]; activity: any[]; cases: any[];
-        vehicles: any[]; companies: any[]; shops: any[]; payments: any[];
-      }>("overview");
-
-      const profilesData = (res.profiles || []) as ProfileSummary[];
-      const lastSeenData = res.lastSeen || [];
-      const activityData = (res.activity || []).slice(0, 100).map((e: any) => ({
-        id: e.id,
-        user_id: e.actor_id,
-        user_name: e.actor_snapshot?.displayName || null,
-        activity_type: e.action,
-        entity_type: e.entity_type,
-        entity_id: e.entity_id,
-        message: e.action?.replace(/\./g, " ") + (e.entity_type ? ` ${e.entity_type}` : ""),
-        metadata: e.metadata || {},
-        created_at: e.created_at,
-      }));
-      const casesData = res.cases || [];
-      const vehiclesData = res.vehicles || [];
-      const companiesData = res.companies || [];
-      const shopsData = res.shops || [];
-      const paymentsData = res.payments || [];
-
-
-
-      setProfiles(profilesData);
-      const map = new Map<string, UserLastSeen>();
-      (lastSeenData as UserLastSeen[]).forEach((u) => map.set(u.user_id, u));
-      setLastSeenMap(map);
-      setActivityLog(activityData as UserActivityLog[]);
-
-      // Build fallback last activity map from activity_events
-      const lastActMap = new Map<string, string>();
-      (activityData as UserActivityLog[]).forEach((a) => {
-        if (a.user_id && (!lastActMap.has(a.user_id) || a.created_at > lastActMap.get(a.user_id)!)) {
-          lastActMap.set(a.user_id, a.created_at);
-        }
-      });
-      setLastActivityMap(lastActMap);
-
-      // Compute stats
-      const now = Date.now();
-      const fiveMin = new Date(now - 5 * 60 * 1000).toISOString();
-      const thirtyMin = new Date(now - 30 * 60 * 1000).toISOString();
-
-      let activeCount = 0;
-      let recentCount = 0;
-      profilesData.forEach((p: ProfileSummary) => {
-        const ls = map.get(p.id);
-        if (ls) {
-          if (ls.last_seen_at >= thirtyMin) activeCount++;
-          if (ls.last_seen_at >= fiveMin) recentCount++;
-        }
-      });
-
-      const allCases = casesData as any[];
-      const completed = allCases.filter((c: any) => c.done_date);
-
-      // Category frequency
-      const catCount: Record<string, number> = {};
-      allCases.forEach((c: any) => {
-        const cat = c.category || "Uncategorized";
-        catCount[cat] = (catCount[cat] || 0) + 1;
-      });
-      const catEntries = Object.entries(catCount).sort((a, b) => b[1] - a[1]);
-      const topCategory = catEntries.length > 0 ? { name: catEntries[0][0], count: catEntries[0][1] } : null;
-
-      // Avg completion time
-      const dated = completed.filter((c: any) => c.open_date);
-      let avgTime = "—";
-      if (dated.length > 0) {
-        const totalMs = dated.reduce((sum: number, c: any) =>
-          sum + (new Date(c.done_date).getTime() - new Date(c.open_date).getTime()), 0);
-        const hrs = Math.round(totalMs / dated.length / (1000 * 60 * 60));
-        avgTime = hrs < 24 ? `${hrs}h` : `${Math.round(hrs / 24)}d`;
-      }
-
-      // This month payments
-      const nowDate = new Date();
-      const monthStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), 1);
-      const monthPayments = (paymentsData as any[]).filter((p: any) =>
-        new Date(p.created_at) >= monthStart);
-      const totalPaid = monthPayments.reduce((s: number, p: any) => s + (p.paid_amount ?? p.amount ?? 0), 0);
-      const totalSaved = monthPayments.reduce((s: number, p: any) => s + (p.savings_amount ?? 0), 0);
-      const activeShops = (shopsData as any[]).filter((s: any) => s.status === "Active" || !s.status).length;
-
-      setStats({
-        totalUsers: profilesData.length,
-        activeUsers: activeCount,
-        inactiveUsers: profilesData.length - activeCount,
-        recentlyActive: recentCount,
-        totalCases: allCases.length,
-        openCases: allCases.length - completed.length,
-        completedCases: completed.length,
-        totalVehicles: vehiclesData.length,
-        totalCompanies: companiesData.length,
-        totalShops: shopsData.length,
-        totalPaymentsThisMonth: monthPayments.length,
-        totalPaidThisMonth: totalPaid,
-        totalSavedThisMonth: totalSaved,
-        avgCompletionTime: avgTime,
-        mostCommonCategory: topCategory,
-        shopCounts: shopsData.length,
-        activeShopCount: activeShops,
-      });
-    } catch (err: any) {
-      setError(err.message || "Failed to load dashboard data");
-    } finally {
-      setLoading(false);
+  const lastActMap = new Map<string, string>();
+  activityData.forEach((a) => {
+    if (a.user_id && (!lastActMap.has(a.user_id) || a.created_at > lastActMap.get(a.user_id)!)) {
+      lastActMap.set(a.user_id, a.created_at);
     }
+  });
+
+  const now = Date.now();
+  const fiveMin = new Date(now - 5 * 60 * 1000).toISOString();
+  const thirtyMin = new Date(now - 30 * 60 * 1000).toISOString();
+
+  let activeCount = 0;
+  let recentCount = 0;
+  profilesData.forEach((p) => {
+    const ls = map.get(p.id);
+    if (ls) {
+      if (ls.last_seen_at >= thirtyMin) activeCount++;
+      if (ls.last_seen_at >= fiveMin) recentCount++;
+    }
+  });
+
+  const completed = casesData.filter((c) => c.done_date);
+  const catCount: Record<string, number> = {};
+  casesData.forEach((c) => {
+    const cat = c.category || "Uncategorized";
+    catCount[cat] = (catCount[cat] || 0) + 1;
+  });
+  const catEntries = Object.entries(catCount).sort((a, b) => b[1] - a[1]);
+  const topCategory = catEntries.length > 0 ? { name: catEntries[0][0], count: catEntries[0][1] } : null;
+
+  const dated = completed.filter((c) => c.open_date);
+  let avgTime = "—";
+  if (dated.length > 0) {
+    const totalMs = dated.reduce(
+      (sum, c) => sum + (new Date(c.done_date!).getTime() - new Date(c.open_date!).getTime()),
+      0,
+    );
+    const hrs = Math.round(totalMs / dated.length / (1000 * 60 * 60));
+    avgTime = hrs < 24 ? `${hrs}h` : `${Math.round(hrs / 24)}d`;
+  }
+
+  const nowDate = new Date();
+  const monthStart = new Date(nowDate.getFullYear(), nowDate.getMonth(), 1);
+  const monthPayments = paymentsData.filter((p) => new Date(p.created_at) >= monthStart);
+  const totalPaid = monthPayments.reduce((s, p) => s + (p.paid_amount ?? p.amount ?? 0), 0);
+  const totalSaved = monthPayments.reduce((s, p) => s + (p.savings_amount ?? 0), 0);
+  const activeShops = shopsData.filter((s) => s.status === "Active" || !s.status).length;
+
+  const stats: DashboardStats = {
+    totalUsers: profilesData.length,
+    activeUsers: activeCount,
+    inactiveUsers: profilesData.length - activeCount,
+    recentlyActive: recentCount,
+    totalCases: casesData.length,
+    openCases: casesData.length - completed.length,
+    completedCases: completed.length,
+    totalVehicles: vehiclesData.length,
+    totalCompanies: companiesData.length,
+    totalShops: shopsData.length,
+    totalPaymentsThisMonth: monthPayments.length,
+    totalPaidThisMonth: totalPaid,
+    totalSavedThisMonth: totalSaved,
+    avgCompletionTime: avgTime,
+    mostCommonCategory: topCategory,
+    shopCounts: shopsData.length,
+    activeShopCount: activeShops,
+  };
+
+  return {
+    profiles: profilesData,
+    lastSeenMap: map,
+    activityLog: activityData,
+    lastActivityMap: lastActMap,
+    stats,
+  };
+}
+
+export default function OwnerDashboard() {
+  const { data, isLoading, isFetching, error: queryError, refetch } = useOwnerOverview();
+  const [showAllActivity, setShowAllActivity] = useState(false);
+  const [userSearch, setUserSearch] = useState("");
+
+  // Read the shared, already-cached overview. Navigating back to the
+  // dashboard renders immediately with zero skeletons.
+  const { profiles, lastSeenMap, activityLog, lastActivityMap, stats } = useMemo(
+    () => buildDashboardData(data),
+    [data],
+  );
+
+  const loading = isLoading;
+  const error = queryError
+    ? (queryError as Error).message || "Failed to load dashboard data"
+    : null;
+  const loadData = () => {
+    void refetch();
   };
 
   // Engagement distribution
@@ -236,19 +221,30 @@ export default function OwnerDashboard() {
     return buckets;
   }, [profiles, lastSeenMap]);
 
-  if (!isAuthenticated) return <Navigate to="/owner/login" replace />;
+  const filteredProfiles = useMemo(() => {
+    const q = userSearch.trim().toLowerCase();
+    if (!q) return profiles;
+    return profiles.filter(
+      (p) =>
+        (p.display_name || "").toLowerCase().includes(q) ||
+        (p.email || "").toLowerCase().includes(q),
+    );
+  }, [profiles, userSearch]);
 
   return (
-    <OwnerLayout>
-      <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+        <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 mb-6 sm:mb-8">
           <div>
             <h1 className="text-xl font-semibold text-white/90 tracking-tight">Dashboard</h1>
             <p className="text-sm text-white/40 mt-1">System overview and operational intelligence</p>
           </div>
-          <button onClick={loadData} className="h-9 px-4 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white/40 hover:text-white/60 hover:bg-white/[0.06] transition-all flex items-center gap-2">
-            <Activity className="h-3.5 w-3.5" />
+          <button
+            onClick={loadData}
+            disabled={isFetching}
+            className="h-10 sm:h-9 shrink-0 px-4 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white/40 hover:text-white/60 hover:bg-white/[0.06] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            <Activity className={cn("h-3.5 w-3.5", isFetching && "animate-pulse")} />
             Refresh
           </button>
         </div>
@@ -407,35 +403,42 @@ export default function OwnerDashboard() {
 
             {/* All Users Table */}
             <div className="rounded-xl border border-white/[0.06] bg-white/[0.02]">
-              <div className="flex items-center justify-between px-5 py-3.5 border-b border-white/[0.06]">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 px-4 sm:px-5 py-3.5 border-b border-white/[0.06]">
                 <div className="flex items-center gap-2">
                   <Users className="h-4 w-4 text-emerald-400" />
                   <h2 className="text-sm font-semibold text-white/70">All Users</h2>
                 </div>
-                <div className="relative">
+                <div className="relative w-full sm:w-48">
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/20" />
-                  <input type="text" placeholder="Search users..." className="h-8 w-40 bg-white/[0.04] border border-white/[0.06] rounded-lg pl-8 pr-3 text-xs text-white/60 placeholder:text-white/20 outline-none focus:border-emerald-500/20 transition-all" />
+                  <input
+                    type="text"
+                    value={userSearch}
+                    onChange={(e) => setUserSearch(e.target.value)}
+                    placeholder="Search users..."
+                    aria-label="Search users"
+                    className="h-10 sm:h-8 w-full bg-white/[0.04] border border-white/[0.06] rounded-lg pl-8 pr-3 text-xs text-white/60 placeholder:text-white/20 outline-none focus:border-emerald-500/20 transition-all"
+                  />
                 </div>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-white/[0.04]">
-                      <th className="text-left px-5 py-3 text-[10px] uppercase tracking-wider text-white/20 font-medium">User</th>
-                      <th className="text-left px-5 py-3 text-[10px] uppercase tracking-wider text-white/20 font-medium">Last Seen</th>
-                      <th className="text-left px-5 py-3 text-[10px] uppercase tracking-wider text-white/20 font-medium">Status</th>
-                      <th className="text-left px-5 py-3 text-[10px] uppercase tracking-wider text-white/20 font-medium">Joined</th>
+                      <th className="text-left px-3 sm:px-5 py-3 text-[10px] uppercase tracking-wider text-white/20 font-medium">User</th>
+                      <th className="text-left px-3 sm:px-5 py-3 text-[10px] uppercase tracking-wider text-white/20 font-medium">Last Seen</th>
+                      <th className="text-left px-3 sm:px-5 py-3 text-[10px] uppercase tracking-wider text-white/20 font-medium">Status</th>
+                      <th className="hidden sm:table-cell text-left px-5 py-3 text-[10px] uppercase tracking-wider text-white/20 font-medium">Joined</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.04]">
-                    {profiles.map((p) => {
+                    {filteredProfiles.map((p) => {
                       const ls = lastSeenMap.get(p.id);
                       const status = ls?.online_status || "offline";
                       const lastSeen = ls?.last_seen_at || lastActivityMap.get(p.id) || null;
                       return (
                         <tr key={p.id} className="hover:bg-white/[0.02] transition-colors">
-                          <td className="px-5 py-3">
-                            <div className="flex items-center gap-3">
+                          <td className="px-3 sm:px-5 py-3">
+                            <div className="flex items-center gap-3 min-w-0">
                               <div className="relative shrink-0">
                                 <CompanyAvatar name={p.display_name || 'User'} size="sm" />
                                 <span
@@ -445,28 +448,32 @@ export default function OwnerDashboard() {
                                   )}
                                 />
                               </div>
-                              <div>
-                                <p className="text-sm font-medium text-white/70">{p.display_name || "Unknown"}</p>
-                                <p className="text-[11px] text-white/30">{p.email}</p>
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-white/70 truncate">{p.display_name || "Unknown"}</p>
+                                <p className="text-[11px] text-white/30 truncate">{p.email}</p>
                               </div>
                             </div>
                           </td>
-                          <td className="px-5 py-3">
+                          <td className="px-3 sm:px-5 py-3">
                             {lastSeen ? (
                               <span className="text-xs text-white/40"><RelativeTime date={lastSeen} /></span>
                             ) : (
                               <span className="text-xs text-white/20">Never</span>
                             )}
                           </td>
-                          <td className="px-5 py-3"><StatusBadge status={status} /></td>
-                          <td className="px-5 py-3">
+                          <td className="px-3 sm:px-5 py-3"><StatusBadge status={status} /></td>
+                          <td className="hidden sm:table-cell px-5 py-3">
                             <span className="text-xs text-white/30"><RelativeTime date={p.created_at} /></span>
                           </td>
                         </tr>
                       );
                     })}
-                    {profiles.length === 0 && (
-                      <tr><td colSpan={4} className="px-5 py-8 text-center text-xs text-white/20">No users found</td></tr>
+                    {filteredProfiles.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="px-5 py-8 text-center text-xs text-white/20">
+                          {userSearch.trim() ? "No users match your search" : "No users found"}
+                        </td>
+                      </tr>
                     )}
                   </tbody>
                 </table>
@@ -474,8 +481,7 @@ export default function OwnerDashboard() {
             </div>
           </div>
         )}
-      </div>
-    </OwnerLayout>
+    </div>
   );
 }
 

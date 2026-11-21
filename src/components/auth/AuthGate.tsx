@@ -4,6 +4,8 @@ import { useAuth } from "@/hooks/useAuth";
 import AppLoader from "@/components/system/AppLoader";
 import { supabase } from "@/integrations/supabase/client";
 import { AccessStatusScreen, AccessStatus } from "@/components/auth/AccessStatusScreen";
+import { claimCompanyAccess } from "@/lib/ownerApi";
+import { notifyBrandingChanged } from "@/lib/brandingEvents";
 
 const POLL_MS = 8000;
 
@@ -14,6 +16,27 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AccessStatus | null>(null);
   const [celebrate, setCelebrate] = useState(false);
   const prev = useRef<AccessStatus | null>(null);
+
+  // Attach this worker to the company behind their invite link and re-resolve
+  // the tenant branding once per signed-in user (covers OAuth returns too).
+  useEffect(() => {
+    if (!uid) return;
+    let alive = true;
+    claimCompanyAccess(localStorage.getItem("fleetops_join_company"))
+      .catch(() => null)
+      .then((claimed) => {
+        if (!alive) return;
+        // Use the claim response so a freshly attached worker does not sit on
+        // the loader until the next 8s poll.
+        if (claimed?.status) {
+          setStatus((current) => current ?? (claimed.status as AccessStatus));
+        }
+        notifyBrandingChanged();
+      });
+    return () => {
+      alive = false;
+    };
+  }, [uid]);
 
   useEffect(() => {
     if (!uid) { setStatus(null); prev.current = null; return; }

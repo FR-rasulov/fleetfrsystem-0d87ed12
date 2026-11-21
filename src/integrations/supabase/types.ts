@@ -17,6 +17,7 @@ export type Database = {
       access_requests: {
         Row: {
           auth_provider: string
+          company_id: string | null
           created_at: string
           decided_at: string | null
           display_name: string
@@ -26,6 +27,7 @@ export type Database = {
         }
         Insert: {
           auth_provider?: string
+          company_id?: string | null
           created_at?: string
           decided_at?: string | null
           display_name?: string
@@ -35,6 +37,7 @@ export type Database = {
         }
         Update: {
           auth_provider?: string
+          company_id?: string | null
           created_at?: string
           decided_at?: string | null
           display_name?: string
@@ -359,6 +362,7 @@ export type Database = {
           mc: string | null
           name: string
           notes: string | null
+          slug: string
           state: string
           supported_payment_methods: Json
         }
@@ -377,6 +381,7 @@ export type Database = {
           mc?: string | null
           name: string
           notes?: string | null
+          slug?: string
           state?: string
           supported_payment_methods?: Json
         }
@@ -395,6 +400,7 @@ export type Database = {
           mc?: string | null
           name?: string
           notes?: string | null
+          slug?: string
           state?: string
           supported_payment_methods?: Json
         }
@@ -402,6 +408,7 @@ export type Database = {
       }
       company_branding: {
         Row: {
+          company_id: string | null
           id: string
           logo_storage_path: string | null
           logo_url: string | null
@@ -410,6 +417,7 @@ export type Database = {
           updated_by: string | null
         }
         Insert: {
+          company_id?: string | null
           id?: string
           logo_storage_path?: string | null
           logo_url?: string | null
@@ -418,6 +426,7 @@ export type Database = {
           updated_by?: string | null
         }
         Update: {
+          company_id?: string | null
           id?: string
           logo_storage_path?: string | null
           logo_url?: string | null
@@ -509,6 +518,7 @@ export type Database = {
       }
       owner_accounts: {
         Row: {
+          company_id: string | null
           created_at: string
           id: string
           must_change_password: boolean
@@ -521,6 +531,7 @@ export type Database = {
           username: string
         }
         Insert: {
+          company_id?: string | null
           created_at?: string
           id?: string
           must_change_password?: boolean
@@ -533,6 +544,7 @@ export type Database = {
           username: string
         }
         Update: {
+          company_id?: string | null
           created_at?: string
           id?: string
           must_change_password?: boolean
@@ -1259,6 +1271,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      claim_company_access: {
+        Args: { p_company_slug?: string | null }
+        Returns: {
+          company_id: string
+          company_name: string
+          company_slug: string
+          status: string
+        }[]
+      }
       generate_weekly_fleet_summary: { Args: never; Returns: number }
       list_staff_directory: {
         Args: never
