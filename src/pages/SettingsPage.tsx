@@ -280,7 +280,6 @@ function IdNameListSection<T extends { id: string; name: string }>({ title, desc
                   <>
                     <div className="flex flex-col min-w-0">
                       <span className="text-sm truncate">{item.name}</span>
-                      <span className="text-[10px] text-muted-foreground font-mono truncate">{item.id}</span>
                     </div>
                     <div className="flex items-center gap-1 shrink-0">
                       <button onClick={() => { setEditingId(item.id); setEditValue(item.name); }} className="text-muted-foreground hover:text-foreground p-0.5" aria-label={`Rename ${item.name}`}><Pencil className="h-3.5 w-3.5" /></button>
