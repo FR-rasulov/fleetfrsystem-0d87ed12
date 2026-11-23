@@ -90,7 +90,7 @@ BEGIN
     SELECT NULLIF(btrim(b.name), '')
       INTO v_brand
       FROM public.company_branding b
-     ORDER BY b.updated_at DESC NULLS LAST, b.created_at ASC
+     ORDER BY b.updated_at DESC NULLS LAST
      LIMIT 1;
     INSERT INTO public.organizations (name, slug, status)
     VALUES (COALESCE(v_brand, 'FleetOps Core'), 'fleetops-core', 'active');

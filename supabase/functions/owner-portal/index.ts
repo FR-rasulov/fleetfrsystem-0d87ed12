@@ -335,8 +335,9 @@ Deno.serve(async (req) => {
     return json({ error: "invalid_json" }, 400);
   }
 
-  const action = body.action;
-  if (!isStr(action, 64)) return json({ error: "invalid_action" }, 400);
+  const rawAction = body.action;
+  if (!isStr(rawAction, 64)) return json({ error: "invalid_action" }, 400);
+  const action = rawAction as string;
 
   try {
     // ---- unauthenticated: owner password step ----
@@ -347,7 +348,7 @@ Deno.serve(async (req) => {
       }
       const { data, error } = await admin.rpc("owner_login", {
         // Usernames are case-insensitive and ignore stray spaces ("Owner " == "owner")
-        p_username: username.trim().toLowerCase(),
+        p_username: String(username).trim().toLowerCase(),
         p_password: password,
       });
       if (error?.message?.includes("too_many_attempts")) {
@@ -586,7 +587,7 @@ Deno.serve(async (req) => {
               : EMPTY,
           ]);
 
-        const caseIds = (cases.data ?? []).map((c: { id: string }) => c.id);
+        const caseIds = ((cases.data ?? []) as unknown as { id: string }[]).map((c) => c.id);
         const [payments, caseShops] = await Promise.all([
           caseIds.length
             ? admin
@@ -601,8 +602,8 @@ Deno.serve(async (req) => {
 
         const shopIds = [
           ...new Set(
-            (caseShops.data ?? [])
-              .map((row: { shop_id: string | null }) => row.shop_id)
+            ((caseShops.data ?? []) as { shop_id: string | null }[])
+              .map((row) => row.shop_id)
               .filter((id): id is string => !!id),
           ),
         ];

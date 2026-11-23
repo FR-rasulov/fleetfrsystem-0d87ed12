@@ -22,6 +22,7 @@ export type Database = {
           decided_at: string | null
           display_name: string
           email: string
+          organization_id: string | null
           status: string
           user_id: string
         }
@@ -32,6 +33,7 @@ export type Database = {
           decided_at?: string | null
           display_name?: string
           email?: string
+          organization_id?: string | null
           status?: string
           user_id: string
         }
@@ -42,6 +44,7 @@ export type Database = {
           decided_at?: string | null
           display_name?: string
           email?: string
+          organization_id?: string | null
           status?: string
           user_id?: string
         }
@@ -51,6 +54,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "access_requests_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -65,6 +75,7 @@ export type Database = {
           entity_type: string
           id: string
           metadata: Json
+          organization_id: string | null
           read_by: Json
         }
         Insert: {
@@ -76,6 +87,7 @@ export type Database = {
           entity_type: string
           id?: string
           metadata?: Json
+          organization_id?: string | null
           read_by?: Json
         }
         Update: {
@@ -87,9 +99,18 @@ export type Database = {
           entity_type?: string
           id?: string
           metadata?: Json
+          organization_id?: string | null
           read_by?: Json
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "activity_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       activity_logs: {
         Row: {
@@ -104,6 +125,7 @@ export type Database = {
           id: string
           message: string
           metadata: Json | null
+          organization_id: string | null
           pinned: boolean | null
           reply_to_id: string | null
           status: string | null
@@ -121,6 +143,7 @@ export type Database = {
           id?: string
           message?: string
           metadata?: Json | null
+          organization_id?: string | null
           pinned?: boolean | null
           reply_to_id?: string | null
           status?: string | null
@@ -138,6 +161,7 @@ export type Database = {
           id?: string
           message?: string
           metadata?: Json | null
+          organization_id?: string | null
           pinned?: boolean | null
           reply_to_id?: string | null
           status?: string | null
@@ -149,6 +173,13 @@ export type Database = {
             columns: ["case_id"]
             isOneToOne: false
             referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "activity_logs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -200,6 +231,7 @@ export type Database = {
           file_type: string
           id: string
           name: string
+          organization_id: string | null
           storage_path: string | null
           updated_at: string
           url: string
@@ -215,6 +247,7 @@ export type Database = {
           file_type?: string
           id?: string
           name: string
+          organization_id?: string | null
           storage_path?: string | null
           updated_at?: string
           url: string
@@ -230,12 +263,21 @@ export type Database = {
           file_type?: string
           id?: string
           name?: string
+          organization_id?: string | null
           storage_path?: string | null
           updated_at?: string
           url?: string
           user_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "attachments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       case_shops: {
         Row: {
@@ -243,6 +285,7 @@ export type Database = {
           created_at: string
           id: string
           note: string | null
+          organization_id: string | null
           shop_address_snapshot: string
           shop_email_snapshot: string | null
           shop_id: string | null
@@ -254,6 +297,7 @@ export type Database = {
           created_at?: string
           id?: string
           note?: string | null
+          organization_id?: string | null
           shop_address_snapshot?: string
           shop_email_snapshot?: string | null
           shop_id?: string | null
@@ -265,13 +309,22 @@ export type Database = {
           created_at?: string
           id?: string
           note?: string | null
+          organization_id?: string | null
           shop_address_snapshot?: string
           shop_email_snapshot?: string | null
           shop_id?: string | null
           shop_name_snapshot?: string
           shop_phone_snapshot?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "case_shops_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       cases: {
         Row: {
@@ -290,6 +343,7 @@ export type Database = {
           issue_description: string
           open_date: string
           operational_outcome_id: string | null
+          organization_id: string | null
           resolution_method_id: string | null
           responsible_party: string | null
           status_id: string
@@ -311,6 +365,7 @@ export type Database = {
           issue_description?: string
           open_date?: string
           operational_outcome_id?: string | null
+          organization_id?: string | null
           resolution_method_id?: string | null
           responsible_party?: string | null
           status_id: string
@@ -332,6 +387,7 @@ export type Database = {
           issue_description?: string
           open_date?: string
           operational_outcome_id?: string | null
+          organization_id?: string | null
           resolution_method_id?: string | null
           responsible_party?: string | null
           status_id?: string
@@ -343,6 +399,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cases_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
           {
@@ -370,6 +433,7 @@ export type Database = {
           mc: string | null
           name: string
           notes: string | null
+          organization_id: string | null
           slug: string
           state: string
           supported_payment_methods: Json
@@ -389,6 +453,7 @@ export type Database = {
           mc?: string | null
           name: string
           notes?: string | null
+          organization_id?: string | null
           slug: string
           state?: string
           supported_payment_methods?: Json
@@ -408,11 +473,20 @@ export type Database = {
           mc?: string | null
           name?: string
           notes?: string | null
+          organization_id?: string | null
           slug?: string
           state?: string
           supported_payment_methods?: Json
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "companies_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       company_branding: {
         Row: {
@@ -421,6 +495,7 @@ export type Database = {
           logo_storage_path: string | null
           logo_url: string | null
           name: string
+          organization_id: string | null
           updated_at: string
           updated_by: string | null
         }
@@ -430,6 +505,7 @@ export type Database = {
           logo_storage_path?: string | null
           logo_url?: string | null
           name?: string
+          organization_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -439,6 +515,7 @@ export type Database = {
           logo_storage_path?: string | null
           logo_url?: string | null
           name?: string
+          organization_id?: string | null
           updated_at?: string
           updated_by?: string | null
         }
@@ -448,6 +525,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_branding_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
           {
@@ -496,6 +580,7 @@ export type Database = {
           id: string
           is_final: boolean
           name: string
+          organization_id: string | null
         }
         Insert: {
           color?: string
@@ -503,6 +588,7 @@ export type Database = {
           id: string
           is_final?: boolean
           name: string
+          organization_id?: string | null
         }
         Update: {
           color?: string
@@ -510,24 +596,71 @@ export type Database = {
           id?: string
           is_final?: boolean
           name?: string
+          organization_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "inspection_statuses_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       operational_outcomes: {
         Row: {
           created_at: string
           id: string
           name: string
+          organization_id: string | null
         }
         Insert: {
           created_at?: string
           id: string
           name: string
+          organization_id?: string | null
         }
         Update: {
           created_at?: string
           id?: string
           name?: string
+          organization_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "operational_outcomes_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      organizations: {
+        Row: {
+          created_at: string
+          id: string
+          name: string
+          slug: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          name: string
+          slug: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name?: string
+          slug?: string
+          status?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -537,6 +670,7 @@ export type Database = {
           created_at: string
           id: string
           must_change_password: boolean
+          organization_id: string | null
           password_hash: string
           security_word_hash: string | null
           security_word_required: boolean
@@ -551,6 +685,7 @@ export type Database = {
           created_at?: string
           id?: string
           must_change_password?: boolean
+          organization_id?: string | null
           password_hash: string
           security_word_hash?: string | null
           security_word_required?: boolean
@@ -565,6 +700,7 @@ export type Database = {
           created_at?: string
           id?: string
           must_change_password?: boolean
+          organization_id?: string | null
           password_hash?: string
           security_word_hash?: string | null
           security_word_required?: boolean
@@ -580,6 +716,13 @@ export type Database = {
             columns: ["company_id"]
             isOneToOne: false
             referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "owner_accounts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -726,6 +869,7 @@ export type Database = {
           created_at: string
           id: string
           method: string
+          organization_id: string | null
           original_amount: number | null
           paid_amount: number | null
           savings_amount: number | null
@@ -737,6 +881,7 @@ export type Database = {
           created_at?: string
           id?: string
           method?: string
+          organization_id?: string | null
           original_amount?: number | null
           paid_amount?: number | null
           savings_amount?: number | null
@@ -748,6 +893,7 @@ export type Database = {
           created_at?: string
           id?: string
           method?: string
+          organization_id?: string | null
           original_amount?: number | null
           paid_amount?: number | null
           savings_amount?: number | null
@@ -759,6 +905,13 @@ export type Database = {
             columns: ["case_id"]
             isOneToOne: false
             referencedRelation: "cases"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
             referencedColumns: ["id"]
           },
         ]
@@ -773,6 +926,7 @@ export type Database = {
           email: string
           id: string
           onboarded: boolean
+          organization_id: string | null
           updated_at: string
         }
         Insert: {
@@ -784,6 +938,7 @@ export type Database = {
           email: string
           id: string
           onboarded?: boolean
+          organization_id?: string | null
           updated_at?: string
         }
         Update: {
@@ -795,9 +950,18 @@ export type Database = {
           email?: string
           id?: string
           onboarded?: boolean
+          organization_id?: string | null
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "profiles_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       resolution_methods: {
         Row: {
@@ -847,6 +1011,7 @@ export type Database = {
           created_at: string
           id: string
           note: string | null
+          organization_id: string | null
           phone: string | null
           shop_name: string
         }
@@ -856,6 +1021,7 @@ export type Database = {
           created_at?: string
           id?: string
           note?: string | null
+          organization_id?: string | null
           phone?: string | null
           shop_name?: string
         }
@@ -865,6 +1031,7 @@ export type Database = {
           created_at?: string
           id?: string
           note?: string | null
+          organization_id?: string | null
           phone?: string | null
           shop_name?: string
         }
@@ -876,6 +1043,13 @@ export type Database = {
             referencedRelation: "cases"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "service_stops_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
         ]
       }
       shifts: {
@@ -885,6 +1059,7 @@ export type Database = {
           day: string
           end_time: string
           id: string
+          organization_id: string | null
           start_time: string
         }
         Insert: {
@@ -893,6 +1068,7 @@ export type Database = {
           day: string
           end_time: string
           id?: string
+          organization_id?: string | null
           start_time: string
         }
         Update: {
@@ -901,9 +1077,18 @@ export type Database = {
           day?: string
           end_time?: string
           id?: string
+          organization_id?: string | null
           start_time?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "shifts_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       shops: {
         Row: {
@@ -922,6 +1107,7 @@ export type Database = {
           is_pinned: boolean
           logo_url: string | null
           name: string
+          organization_id: string | null
           phone: string | null
           services: Json
           state: string | null
@@ -945,6 +1131,7 @@ export type Database = {
           is_pinned?: boolean
           logo_url?: string | null
           name: string
+          organization_id?: string | null
           phone?: string | null
           services?: Json
           state?: string | null
@@ -968,6 +1155,7 @@ export type Database = {
           is_pinned?: boolean
           logo_url?: string | null
           name?: string
+          organization_id?: string | null
           phone?: string | null
           services?: Json
           state?: string | null
@@ -975,7 +1163,15 @@ export type Database = {
           updated_at?: string
           updated_by?: Json | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "shops_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_activity_logs: {
         Row: {
@@ -1068,6 +1264,7 @@ export type Database = {
           id: string
           metadata: Json | null
           new_value: string | null
+          organization_id: string | null
           previous_value: string | null
           vehicle_id: string
         }
@@ -1080,6 +1277,7 @@ export type Database = {
           id?: string
           metadata?: Json | null
           new_value?: string | null
+          organization_id?: string | null
           previous_value?: string | null
           vehicle_id: string
         }
@@ -1092,10 +1290,18 @@ export type Database = {
           id?: string
           metadata?: Json | null
           new_value?: string | null
+          organization_id?: string | null
           previous_value?: string | null
           vehicle_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "vehicle_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "vehicle_events_vehicle_id_fkey"
             columns: ["vehicle_id"]
@@ -1130,6 +1336,7 @@ export type Database = {
           notes: string | null
           oil_change_interval: number | null
           oil_type: string | null
+          organization_id: string | null
           owner_name: string | null
           ownership_type: string | null
           state_registered: string | null
@@ -1164,6 +1371,7 @@ export type Database = {
           notes?: string | null
           oil_change_interval?: number | null
           oil_type?: string | null
+          organization_id?: string | null
           owner_name?: string | null
           ownership_type?: string | null
           state_registered?: string | null
@@ -1198,6 +1406,7 @@ export type Database = {
           notes?: string | null
           oil_change_interval?: number | null
           oil_type?: string | null
+          organization_id?: string | null
           owner_name?: string | null
           ownership_type?: string | null
           state_registered?: string | null
@@ -1216,6 +1425,13 @@ export type Database = {
             referencedRelation: "companies"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "vehicles_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
         ]
       }
       weekly_inspections: {
@@ -1226,6 +1442,7 @@ export type Database = {
           created_by: Json | null
           id: string
           notes: string | null
+          organization_id: string | null
           status_id: string
           updated_at: string
           vehicle_id: string
@@ -1238,6 +1455,7 @@ export type Database = {
           created_by?: Json | null
           id?: string
           notes?: string | null
+          organization_id?: string | null
           status_id: string
           updated_at?: string
           vehicle_id: string
@@ -1250,12 +1468,20 @@ export type Database = {
           created_by?: Json | null
           id?: string
           notes?: string | null
+          organization_id?: string | null
           status_id?: string
           updated_at?: string
           vehicle_id?: string
           week_start?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "weekly_inspections_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "weekly_inspections_vehicle_id_fkey"
             columns: ["vehicle_id"]
@@ -1273,6 +1499,7 @@ export type Database = {
           is_final: boolean
           name: string
           order: number
+          organization_id: string | null
         }
         Insert: {
           color?: string
@@ -1281,6 +1508,7 @@ export type Database = {
           is_final?: boolean
           name: string
           order?: number
+          organization_id?: string | null
         }
         Update: {
           color?: string
@@ -1289,8 +1517,17 @@ export type Database = {
           is_final?: boolean
           name?: string
           order?: number
+          organization_id?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "workflow_statuses_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -1320,6 +1557,26 @@ export type Database = {
           total_cases: number
           trailers: number
           trucks: number
+        }[]
+      }
+      admin_organization_directory: {
+        Args: never
+        Returns: {
+          active_cases_count: number
+          companies_count: number
+          created_at: string
+          id: string
+          name: string
+          owner_health: string
+          owner_id: string
+          owner_username: string
+          pending_requests_count: number
+          slug: string
+          staff_count: number
+          status: string
+          total_cases_count: number
+          trailers_count: number
+          trucks_count: number
         }[]
       }
       admin_owner_accounts: {
@@ -1358,9 +1615,30 @@ export type Database = {
           owner_id: string
         }[]
       }
+      admin_provision_organization: {
+        Args: {
+          p_name: string
+          p_security_word: string
+          p_slug: string
+          p_temp_password: string
+          p_username: string
+        }
+        Returns: {
+          organization_id: string
+          organization_slug: string
+          owner_id: string
+        }[]
+      }
       admin_reset_security_word: {
         Args: { p_owner_id: string }
         Returns: undefined
+      }
+      admin_set_organization_status: {
+        Args: { p_organization_id: string; p_status: string }
+        Returns: {
+          id: string
+          status: string
+        }[]
       }
       admin_set_owner_password: {
         Args: {
@@ -1399,6 +1677,16 @@ export type Database = {
           status: string
         }[]
       }
+      claim_organization_access: {
+        Args: { p_org_slug?: string }
+        Returns: {
+          organization_id: string
+          organization_name: string
+          organization_slug: string
+          status: string
+        }[]
+      }
+      current_organization_id: { Args: never; Returns: string }
       generate_weekly_fleet_summary: { Args: never; Returns: number }
       list_staff_directory: {
         Args: never
@@ -1409,6 +1697,10 @@ export type Database = {
           last_seen_at: string
           online_status: string
         }[]
+      }
+      organization_for_company: {
+        Args: { p_company_id: string }
+        Returns: string
       }
       owner_change_password: {
         Args: { p_new_password: string; p_token: string }
@@ -1444,9 +1736,28 @@ export type Database = {
         Args: { p_token: string }
         Returns: boolean
       }
+      owner_organization_id: { Args: { p_token: string }; Returns: string }
+      owner_organization_metrics: {
+        Args: { p_token: string }
+        Returns: {
+          active_cases_count: number
+          companies_count: number
+          organization_id: string
+          organization_name: string
+          organization_slug: string
+          staff_count: number
+          vehicles_count: number
+        }[]
+      }
       owner_security_word_status: { Args: { p_token: string }; Returns: string }
       owner_verify_session: { Args: { p_token: string }; Returns: string }
+      primary_organization_id: { Args: never; Returns: string }
+      seed_organization_defaults: {
+        Args: { p_org_id: string }
+        Returns: undefined
+      }
       slugify_company_name: { Args: { p_name: string }; Returns: string }
+      strict_organization_id: { Args: never; Returns: string }
     }
     Enums: {
       app_role: "admin" | "worker"
