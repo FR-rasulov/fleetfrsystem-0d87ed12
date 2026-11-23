@@ -23,6 +23,20 @@ export interface CompanyLookup {
   branding: { name: string; logo_url: string | null } | null;
 }
 
+/** Top-level tenant. Distinct from an operational carrier company. */
+export interface OrganizationIdentity {
+  id: string;
+  name: string;
+  slug: string;
+  status: string;
+}
+
+export interface OrganizationLookup {
+  found: boolean;
+  organization: OrganizationIdentity | null;
+  branding: { name: string; logo_url: string | null } | null;
+}
+
 export const DEFAULT_BRANDING: CompanyBranding = {
   name: DEFAULT_BRAND_NAME,
   logoUrl: null,
@@ -58,6 +72,50 @@ export async function lookupCompany(slug: string): Promise<CompanyLookup> {
   } catch {
     return { found: false, company: null, branding: null };
   }
+}
+
+/** Resolve the organization behind `/auth?org=<slug>` (public). */
+export async function lookupOrganization(slug: string): Promise<OrganizationLookup> {
+  try {
+    const res = await ownerCall<OrganizationLookup>("organization_lookup", { org: slug });
+    return {
+      found: !!res.found,
+      organization: res.organization ?? null,
+      branding: res.branding ?? null,
+    };
+  } catch {
+    return { found: false, organization: null, branding: null };
+  }
+}
+
+/**
+ * Attach the signed-in worker to the tenant behind `/auth?org=<slug>`.
+ * Idempotent: an existing organization attachment is never overwritten.
+ */
+export async function claimOrganizationAccess(
+  orgSlug?: string | null,
+): Promise<{
+  organization_id: string;
+  organization_name: string;
+  organization_slug: string;
+  status: string;
+} | null> {
+  // New RPC — the generated database types predate the organizations migration.
+  const rpc = supabase.rpc as unknown as (
+    fn: string,
+    args: Record<string, unknown>,
+  ) => Promise<{ data: unknown; error: unknown }>;
+  const { data, error } = await rpc("claim_organization_access", {
+    p_org_slug: orgSlug?.trim().toLowerCase() || null,
+  });
+  if (error) throw error;
+  const row = (Array.isArray(data) ? data[0] : data) as {
+    organization_id: string;
+    organization_name: string;
+    organization_slug: string;
+    status: string;
+  } | null;
+  return row ?? null;
 }
 
 /**

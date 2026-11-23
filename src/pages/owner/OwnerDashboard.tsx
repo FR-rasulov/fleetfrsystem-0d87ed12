@@ -242,7 +242,7 @@ export default function OwnerDashboard() {
           <button
             onClick={loadData}
             disabled={isFetching}
-            className="h-10 sm:h-9 shrink-0 px-4 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white/40 hover:text-white/60 hover:bg-white/[0.06] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+            className="h-10 sm:h-9 shrink-0 px-4 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white/40 hover:text-white/60 hover:bg-white/[0.06] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <Activity className={cn("h-3.5 w-3.5", isFetching && "animate-pulse")} />
             Refresh
@@ -265,10 +265,10 @@ export default function OwnerDashboard() {
           <div className="space-y-6">
             {/* System Overview Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <StatCard icon={Users} label="Total Users" value={stats.totalUsers} accent="from-blue-500/10 to-blue-600/5" border="border-blue-500/10" iconColor="text-blue-400" />
-              <StatCard icon={UserCheck} label="Active (30m)" value={stats.activeUsers} accent="from-emerald-500/10 to-emerald-600/5" border="border-emerald-500/10" iconColor="text-emerald-400" />
-              <StatCard icon={UserX} label="Inactive" value={stats.inactiveUsers} accent="from-amber-500/10 to-amber-600/5" border="border-amber-500/10" iconColor="text-amber-400" />
-              <StatCard icon={Zap} label="Recently Active" value={stats.recentlyActive} accent="from-violet-500/10 to-violet-600/5" border="border-violet-500/10" iconColor="text-violet-400" />
+              <StatCard icon={Users} label="Total users" value={stats.totalUsers} />
+              <StatCard icon={UserCheck} label="Active in 30m" value={stats.activeUsers} />
+              <StatCard icon={UserX} label="Inactive" value={stats.inactiveUsers} />
+              <StatCard icon={Zap} label="Recently active" value={stats.recentlyActive} />
             </div>
 
             {/* Engagement Monitoring + Activity Feed */}
@@ -295,7 +295,7 @@ export default function OwnerDashboard() {
                     <h2 className="text-sm font-semibold text-white/70">Global Activity Feed</h2>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="text-[10px] text-white/20 uppercase tracking-wider">{activityLog.length} events</span>
+                    <span className="text-[11px] text-white/20">{activityLog.length} events</span>
                     <AuditExportDialog />
                   </div>
                 </div>
@@ -311,7 +311,7 @@ export default function OwnerDashboard() {
                       {activityLog.length > 10 && (
                         <button
                           onClick={() => setShowAllActivity(true)}
-                          className="w-full flex items-center justify-center gap-2 px-5 py-3 text-xs text-emerald-400/60 hover:text-emerald-400 hover:bg-white/[0.02] transition-all"
+                          className="w-full flex items-center justify-center gap-2 px-5 py-3 text-xs text-emerald-400/60 hover:text-emerald-400 hover:bg-white/[0.02] transition-colors"
                         >
                           <ExternalLink className="h-3.5 w-3.5" />
                           View All Activity ({activityLog.length} total)
@@ -416,7 +416,7 @@ export default function OwnerDashboard() {
                     onChange={(e) => setUserSearch(e.target.value)}
                     placeholder="Search users..."
                     aria-label="Search users"
-                    className="h-10 sm:h-8 w-full bg-white/[0.04] border border-white/[0.06] rounded-lg pl-8 pr-3 text-xs text-white/60 placeholder:text-white/20 outline-none focus:border-emerald-500/20 transition-all"
+                    className="h-10 sm:h-8 w-full bg-white/[0.04] border border-white/[0.06] rounded-lg pl-8 pr-3 text-xs text-white/60 placeholder:text-white/20 outline-none focus:border-emerald-500/20 transition-colors"
                   />
                 </div>
               </div>
@@ -424,10 +424,10 @@ export default function OwnerDashboard() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-white/[0.04]">
-                      <th className="text-left px-3 sm:px-5 py-3 text-[10px] uppercase tracking-wider text-white/20 font-medium">User</th>
-                      <th className="text-left px-3 sm:px-5 py-3 text-[10px] uppercase tracking-wider text-white/20 font-medium">Last Seen</th>
-                      <th className="text-left px-3 sm:px-5 py-3 text-[10px] uppercase tracking-wider text-white/20 font-medium">Status</th>
-                      <th className="hidden sm:table-cell text-left px-5 py-3 text-[10px] uppercase tracking-wider text-white/20 font-medium">Joined</th>
+                      <th className="text-left px-3 sm:px-5 py-3 text-[11px] text-white/20 font-medium">User</th>
+                      <th className="text-left px-3 sm:px-5 py-3 text-[11px] text-white/20 font-medium">Last Seen</th>
+                      <th className="text-left px-3 sm:px-5 py-3 text-[11px] text-white/20 font-medium">Status</th>
+                      <th className="hidden sm:table-cell text-left px-5 py-3 text-[11px] text-white/20 font-medium">Joined</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-white/[0.04]">
@@ -485,15 +485,15 @@ export default function OwnerDashboard() {
   );
 }
 
-function StatCard({ icon: Icon, label, value, accent, border, iconColor }: {
-  icon: React.ElementType; label: string; value: number; accent: string; border: string; iconColor: string;
+function StatCard({ icon: Icon, label, value }: {
+  icon: React.ElementType; label: string; value: number;
 }) {
   return (
     <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }}
-      className={`rounded-xl border ${border} bg-gradient-to-br ${accent} p-4`}>
+      className={`rounded-xl border border-white/[0.06] bg-white/[0.02] p-4`}>
       <div className="flex items-center justify-between mb-3">
-        <span className="text-[10px] uppercase tracking-wider font-medium text-white/30">{label}</span>
-        <Icon className={`h-4 w-4 ${iconColor}`} />
+        <span className="text-[11px] font-medium text-white/30">{label}</span>
+        <Icon className="h-4 w-4 text-white/30" />
       </div>
       <p className="text-2xl font-semibold text-white/90 tabular-nums">{value}</p>
     </motion.div>
@@ -509,7 +509,7 @@ function EngagementBar({ label, value, total, color }: { label: string; value: n
         <span className="font-mono text-white/60 tabular-nums">{value}</span>
       </div>
       <div className="h-1.5 bg-white/[0.04] rounded-full overflow-hidden">
-        <div className={`h-full rounded-full transition-all duration-500 ${color}`} style={{ width: `${Math.max(pct, 2)}%` }} />
+        <div className={`h-full rounded-full transition-colors duration-500 ${color}`} style={{ width: `${Math.max(pct, 2)}%` }} />
       </div>
     </div>
   );
@@ -540,7 +540,7 @@ function ActivityFeedItem({ log }: { log: UserActivityLog }) {
       <div className="flex-1 min-w-0">
         <p className="text-xs text-white/60 leading-relaxed truncate">{name} {msg}</p>
       </div>
-      <span className="text-[10px] text-white/20 whitespace-nowrap shrink-0"><RelativeTime date={log.created_at} /></span>
+      <span className="text-[11px] text-white/20 whitespace-nowrap shrink-0"><RelativeTime date={log.created_at} /></span>
     </div>
   );
 }

@@ -73,7 +73,7 @@ export default function Inbox() {
           <button
             onClick={() => setSoundsEnabled(!soundsEnabled)}
             className={cn(
-              "h-8 px-3 rounded-lg border text-xs flex items-center gap-1.5 transition-all",
+              "h-8 px-3 rounded-lg border text-xs flex items-center gap-1.5 transition-colors",
               soundsEnabled
                 ? "border-border bg-card text-muted-foreground hover:text-foreground"
                 : "border-border/40 bg-card/40 text-muted-foreground/40"
@@ -84,7 +84,7 @@ export default function Inbox() {
           </button>
           <button
             onClick={refresh}
-            className="h-8 px-3 rounded-lg border border-border bg-card text-xs text-muted-foreground hover:text-foreground transition-all flex items-center gap-1.5"
+            className="h-8 px-3 rounded-lg border border-border bg-card text-xs text-muted-foreground hover:text-foreground transition-colors flex items-center gap-1.5"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Refresh
@@ -97,7 +97,7 @@ export default function Inbox() {
         <button
           onClick={() => setTab("announcements")}
           className={cn(
-            "flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all",
+            "flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors",
             tab === "announcements"
               ? "bg-accent text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground"
@@ -106,7 +106,7 @@ export default function Inbox() {
           <Megaphone className="h-4 w-4" />
           Announcements
           {unreadAnnouncements > 0 && (
-            <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-primary text-[10px] font-semibold text-primary-foreground flex items-center justify-center">
+            <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-primary text-[11px] font-semibold text-primary-foreground flex items-center justify-center">
               {unreadAnnouncements}
             </span>
           )}
@@ -114,7 +114,7 @@ export default function Inbox() {
         <button
           onClick={() => setTab("notifications")}
           className={cn(
-            "flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-all",
+            "flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors",
             tab === "notifications"
               ? "bg-accent text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground"
@@ -123,7 +123,7 @@ export default function Inbox() {
           <Bell className="h-4 w-4" />
           Notifications
           {unreadNotifications > 0 && (
-            <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-primary text-[10px] font-semibold text-primary-foreground flex items-center justify-center">
+            <span className="h-5 min-w-[20px] px-1.5 rounded-full bg-primary text-[11px] font-semibold text-primary-foreground flex items-center justify-center">
               {unreadNotifications}
             </span>
           )}
@@ -193,7 +193,7 @@ function InboxItem({
       animate={{ opacity: 1, y: 0 }}
       layout
       className={cn(
-        "rounded-lg border p-4 transition-all",
+        "rounded-lg border p-4 transition-colors",
         isUnread
           ? "border-primary/20 bg-primary/[0.02]"
           : "border-border bg-card"
@@ -241,7 +241,7 @@ function InboxItem({
         {isUnread && (
           <button
             onClick={() => onMarkRead(item.id)}
-            className="h-7 px-2.5 rounded-md border border-border bg-card text-[10px] text-muted-foreground hover:text-foreground hover:bg-accent transition-all shrink-0 flex items-center gap-1"
+            className="h-7 px-2.5 rounded-md border border-border bg-card text-[11px] text-muted-foreground hover:text-foreground hover:bg-accent transition-colors shrink-0 flex items-center gap-1"
           >
             <CheckCheck className="h-3 w-3" />
             Mark read

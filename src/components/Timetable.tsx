@@ -17,13 +17,14 @@ const DAYS: { key: WeekDay; label: string; idx: number }[] = [
   { key: 'sun', label: 'Sun', idx: 6 },
 ];
 
-const SHIFT_GRADIENTS = [
-  'from-blue-500/80 to-blue-600/80',
-  'from-emerald-500/80 to-emerald-600/80',
-  'from-amber-500/80 to-amber-600/80',
-  'from-violet-500/80 to-violet-600/80',
-  'from-pink-500/80 to-pink-600/80',
-  'from-cyan-500/80 to-cyan-600/80',
+// One solid tone per shift, no hue-to-hue gradients.
+const SHIFT_TONES = [
+  'bg-blue-600',
+  'bg-emerald-700',
+  'bg-amber-700',
+  'bg-rose-700',
+  'bg-sky-700',
+  'bg-teal-700',
 ];
 
 /** Company shifts are stored as wall-clock times in the operating timezone. */
@@ -201,28 +202,48 @@ function ScheduleTable({
   onCellClick?: (agentId: string, day: WeekDay) => void;
 }) {
   return (
-    <div className="surface-1 rounded-xl border border-border/60 overflow-hidden shadow-sm transition-all duration-200">
+    <div className="surface-1 rounded-xl border border-border/60 overflow-hidden shadow-sm transition-colors duration-200">
       <div className="px-5 py-3 border-b border-border/50 flex items-baseline justify-between">
         <div>
           <h3 className="text-sm font-semibold text-foreground">{title}</h3>
           <p className="text-[11px] text-muted-foreground/70 mt-0.5">{subtitle}</p>
         </div>
         {!editable && (
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground/60 px-2 py-0.5 rounded-full bg-muted/40">
+          <span className="text-[11px] text-muted-foreground/60 px-2 py-0.5 rounded-full bg-muted/40">
             Read-only
           </span>
         )}
       </div>
 
-      <div className="overflow-x-auto">
+      {/* Mobile: day-by-day collapsible shift cards */}
+      <div className="md:hidden divide-y divide-border/50">
+        {agents.map((agent) => (
+          <div key={agent.id} className="p-3 space-y-1.5">
+            <div className="flex items-center gap-2 mb-2">
+              <CompanyAvatar name={agent.name} size="sm" />
+              <span className="text-sm font-semibold text-foreground truncate">{agent.name}</span>
+            </div>
+            {DAYS.map((d) => (
+              <MobileDayRow
+                key={d.key}
+                label={d.label}
+                shifts={getShifts(agent.id, d.key)}
+                onEdit={editable && onCellClick ? () => onCellClick(agent.id, d.key) : undefined}
+              />
+            ))}
+          </div>
+        ))}
+      </div>
+
+      <div className="hidden md:block overflow-x-auto">
         <table className="w-full min-w-[800px] border-separate border-spacing-0">
           <thead>
             <tr>
-              <th className="text-left text-[10px] font-medium text-muted-foreground/70 uppercase tracking-wider px-4 py-3 w-[160px]">
+              <th className="text-left text-[11px] font-medium text-muted-foreground/70 px-4 py-3 w-[160px]">
                 Agent
               </th>
               {DAYS.map(d => (
-                <th key={d.key} className="text-left text-[10px] font-medium text-muted-foreground/60 uppercase tracking-wider px-2 py-3">
+                <th key={d.key} className="text-left text-[11px] font-medium text-muted-foreground/60 px-2 py-3">
                   {d.label}
                 </th>
               ))}
@@ -265,9 +286,9 @@ function ScheduleTable({
                               key={s.id}
                               className={cn(
                                 'rounded-full px-2.5 py-1 text-[11px] font-medium text-white tabular-nums',
-                                'bg-gradient-to-br', SHIFT_GRADIENTS[s.idx % SHIFT_GRADIENTS.length],
-                                'shadow-sm transition-all duration-150',
-                                editable && 'hover:shadow-md hover:-translate-y-0.5 cursor-pointer'
+                                SHIFT_TONES[s.idx % SHIFT_TONES.length],
+                                'transition-colors duration-150',
+                                editable && 'hover:brightness-110 cursor-pointer'
                               )}
                             >
                               {s.start} – {s.end}
@@ -283,6 +304,68 @@ function ScheduleTable({
           </tbody>
         </table>
       </div>
+    </div>
+  );
+}
+
+/* ─────────────── Mobile day row ─────────────── */
+
+function MobileDayRow({
+  label, shifts, onEdit,
+}: {
+  label: string;
+  shifts: Array<{ id: string; start: string; end: string; idx: number }>;
+  onEdit?: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-lg border border-border/60">
+      <button
+        type="button"
+        onClick={() => setOpen(o => !o)}
+        className="flex min-h-[40px] w-full items-center gap-2 px-3 py-2 text-left"
+        aria-expanded={open}
+      >
+        <span className="w-9 shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
+        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+          {shifts.length === 0 ? (
+            <span className="text-[11px] italic text-muted-foreground/60">Off</span>
+          ) : (
+            shifts.map(s => (
+              <span
+                key={s.id}
+                className={cn(
+                  'rounded-full px-2 py-0.5 text-[11px] font-medium text-white tabular-nums',
+                  SHIFT_TONES[s.idx % SHIFT_TONES.length],
+                )}
+              >
+                {s.start} – {s.end}
+              </span>
+            ))
+          )}
+        </span>
+        <ChevronDown
+          className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
+        />
+      </button>
+      {open && (
+        <div className="space-y-1 border-t border-border/40 px-3 py-2">
+          {shifts.length === 0 ? (
+            <p className="text-[11px] italic text-muted-foreground/70">No shifts scheduled</p>
+          ) : (
+            shifts.map(s => (
+              <p key={s.id} className="text-[11px] tabular-nums text-muted-foreground">
+                {s.start} – {s.end}
+              </p>
+            ))
+          )}
+          {onEdit && (
+            <Button size="sm" variant="outline" className="mt-1 h-8 text-xs" onClick={onEdit}>
+              <Plus className="mr-1 h-3 w-3" /> Edit shifts
+            </Button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -320,7 +403,7 @@ function ShiftModal({
 
         <div className="space-y-4">
           <div>
-            <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium mb-2">Existing shifts</div>
+            <div className="text-[11px] text-muted-foreground font-medium mb-2">Existing shifts</div>
             {shifts.length === 0 ? (
               <p className="text-xs text-muted-foreground italic">Off (no shifts)</p>
             ) : (
@@ -333,7 +416,7 @@ function ShiftModal({
           </div>
 
           <div className="border-t border-border/60 pt-3">
-            <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium mb-2">Add shift</div>
+            <div className="text-[11px] text-muted-foreground font-medium mb-2">Add shift</div>
             <div className="flex items-center gap-2">
               <TimePicker value={start} onChange={setStart} />
               <span className="text-muted-foreground">–</span>
@@ -397,7 +480,7 @@ function TimePicker({ value, onChange }: { value: string; onChange: (v: string) 
       <NumberSpinner value={m} min={0} max={59} step={5} onChange={(v) => set(h12, v, ampm)} />
       <button
         onClick={() => set(h12, m, ampm === 'AM' ? 'PM' : 'AM')}
-        className="ml-1 px-1.5 py-0.5 rounded text-[10px] font-semibold text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+        className="ml-1 px-1.5 py-0.5 rounded text-[11px] font-semibold text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
       >
         {ampm}
       </button>

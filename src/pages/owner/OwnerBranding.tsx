@@ -131,7 +131,7 @@ export default function OwnerBranding() {
           </p>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-4 sm:gap-5">
-            <div className="h-20 w-20 rounded-2xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center overflow-hidden shrink-0">
+            <div className="h-20 w-20 rounded-xl bg-white/[0.04] border border-white/[0.08] flex items-center justify-center overflow-hidden shrink-0">
               {displayedLogo ? (
                 <img src={displayedLogo} alt="Company logo preview" className="h-full w-full object-contain p-2" />
               ) : (
@@ -144,7 +144,7 @@ export default function OwnerBranding() {
                 <button
                   onClick={() => fileRef.current?.click()}
                   disabled={busy}
-                  className="h-9 px-4 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white/60 hover:text-white/80 hover:bg-white/[0.06] transition-all flex items-center gap-2 disabled:opacity-50"
+                  className="h-9 px-4 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white/60 hover:text-white/80 hover:bg-white/[0.06] transition-colors flex items-center gap-2 disabled:opacity-50"
                 >
                   {logoPreview ? <RefreshCw className="h-3.5 w-3.5" /> : <Upload className="h-3.5 w-3.5" />}
                   {logoPreview ? "Choose different image" : "Upload logo"}
@@ -153,7 +153,7 @@ export default function OwnerBranding() {
                   <button
                     onClick={() => setLogoPreview(null)}
                     disabled={busy}
-                    className="h-9 px-3 rounded-lg border border-white/[0.08] text-xs text-white/30 hover:text-red-400 hover:border-red-500/20 hover:bg-red-500/5 transition-all flex items-center gap-1.5 disabled:opacity-50"
+                    className="h-9 px-3 rounded-lg border border-white/[0.08] text-xs text-white/30 hover:text-red-400 hover:border-red-500/20 hover:bg-red-500/5 transition-colors flex items-center gap-1.5 disabled:opacity-50"
                     title="Cancel the selected image"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -185,7 +185,7 @@ export default function OwnerBranding() {
             onChange={(e) => { setName(e.target.value); setSaved(false); }}
             maxLength={100}
             placeholder="FleetOps"
-            className="w-full h-10 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-violet-500/30 transition-all"
+            className="w-full h-10 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-violet-500/30 transition-colors"
           />
         </div>
 
@@ -194,7 +194,7 @@ export default function OwnerBranding() {
           <button
             onClick={handleSave}
             disabled={busy || !hasChanges || !name.trim()}
-            className="h-10 px-6 rounded-lg bg-gradient-to-br from-violet-600 to-violet-700 text-white text-sm font-medium hover:from-violet-500 hover:to-violet-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-2 shadow-lg shadow-violet-900/20"
+            className="h-10 px-6 rounded-lg bg-violet-600 text-white text-sm font-medium hover:bg-violet-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center gap-2 "
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
             Save changes
@@ -203,7 +203,7 @@ export default function OwnerBranding() {
           <button
             onClick={() => setConfirmReset(true)}
             disabled={busy || (!branding.logoUrl && branding.name === "FleetOps")}
-            className="h-10 px-4 rounded-lg border border-white/[0.08] text-xs text-white/40 hover:text-red-400 hover:border-red-500/20 hover:bg-red-500/5 transition-all flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
+            className="h-10 px-4 rounded-lg border border-white/[0.08] text-xs text-white/40 hover:text-red-400 hover:border-red-500/20 hover:bg-red-500/5 transition-colors flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             <RefreshCw className="h-3.5 w-3.5" />
             Reset to default
@@ -216,7 +216,7 @@ export default function OwnerBranding() {
             <motion.div
               initial={{ opacity: 0, scale: 0.96 }}
               animate={{ opacity: 1, scale: 1 }}
-              className="w-full max-w-sm rounded-2xl border border-white/[0.08] bg-[#0d0d0e] p-6 shadow-2xl"
+              className="w-full max-w-sm rounded-xl border border-white/[0.08] bg-[#0d0d0e] p-6 shadow-2xl"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-2 mb-3">
@@ -230,14 +230,14 @@ export default function OwnerBranding() {
                 <button
                   onClick={handleReset}
                   disabled={busy}
-                  className="flex-1 h-9 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-400 hover:bg-red-500/15 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                  className="flex-1 h-9 rounded-lg bg-red-500/10 border border-red-500/20 text-xs text-red-400 hover:bg-red-500/15 transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
                 >
                   {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                   Reset branding
                 </button>
                 <button
                   onClick={() => setConfirmReset(false)}
-                  className="flex-1 h-9 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white/50 hover:text-white/70 transition-all"
+                  className="flex-1 h-9 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white/50 hover:text-white/70 transition-colors"
                 >
                   Cancel
                 </button>

@@ -21,7 +21,7 @@ const NotFound = () => {
         }}
       />
       <div className="relative z-10 text-center animate-fade-in px-4">
-        <h1 className="text-8xl md:text-9xl font-bold tracking-tight bg-gradient-to-b from-foreground to-muted-foreground bg-clip-text text-transparent">
+        <h1 className="text-8xl md:text-9xl font-medium tracking-tight text-foreground">
           404
         </h1>
         <p className="mt-4 text-xl text-muted-foreground">Page not found</p>

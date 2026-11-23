@@ -30,7 +30,7 @@ export function VehicleNotesPreview({ notes, maxLines = 2 }: VehicleNotesPreview
         ))}
       </div>
       {hasMore && (
-        <div className="text-[10px] text-muted-foreground/60 mt-0.5">… +{lines.length - maxLines} more</div>
+        <div className="text-[11px] text-muted-foreground/60 mt-0.5">… +{lines.length - maxLines} more</div>
       )}
     </div>
   );

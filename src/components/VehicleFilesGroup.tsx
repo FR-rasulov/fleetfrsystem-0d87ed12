@@ -82,12 +82,12 @@ export function VehicleFilesGroup({
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-border">
           <div className="flex items-center gap-2 min-w-0">
             <Icon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-            <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{vehicle.type === 'Trailer' ? 'Trailer' : 'Truck'}</span>
+            <span className="text-[11px] text-muted-foreground">{vehicle.type === 'Trailer' ? 'Trailer' : 'Truck'}</span>
             <span className="text-sm font-mono font-semibold text-foreground">Unit {vehicle.unitNumber}</span>
             {vehicle.assignedDriver && vehicle.type !== 'Trailer' && (
               <span className="text-xs text-muted-foreground truncate">— {vehicle.assignedDriver}</span>
             )}
-            <span className="text-[10px] text-muted-foreground/70 ml-1">({visibleFiles.length}{visibleFiles.length !== allFiles.length ? `/${allFiles.length}` : ''})</span>
+            <span className="text-[11px] text-muted-foreground/70 ml-1">({visibleFiles.length}{visibleFiles.length !== allFiles.length ? `/${allFiles.length}` : ''})</span>
           </div>
           <button
             type="button"
@@ -101,7 +101,7 @@ export function VehicleFilesGroup({
       )}
       {compact && (
         <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-          <span className="text-[11px] uppercase tracking-wider text-muted-foreground">{visibleFiles.length} file{visibleFiles.length === 1 ? '' : 's'}</span>
+          <span className="text-[11px] text-muted-foreground">{visibleFiles.length} file{visibleFiles.length === 1 ? '' : 's'}</span>
           <button
             type="button"
             onClick={() => inputRef.current?.click()}

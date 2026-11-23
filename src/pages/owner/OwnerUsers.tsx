@@ -237,7 +237,7 @@ export default function OwnerUsers() {
           <button
             onClick={loadUsers}
             disabled={isFetching}
-            className="h-10 sm:h-9 shrink-0 px-4 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white/40 hover:text-white/60 hover:bg-white/[0.06] transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+            className="h-10 sm:h-9 shrink-0 px-4 rounded-lg bg-white/[0.04] border border-white/[0.08] text-xs text-white/40 hover:text-white/60 hover:bg-white/[0.06] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <Activity className={cn("h-3.5 w-3.5", isFetching && "animate-pulse")} />
             Refresh
@@ -272,7 +272,7 @@ export default function OwnerUsers() {
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
                       placeholder="Search by name or email..."
-                      className="w-full h-9 bg-white/[0.04] border border-white/[0.08] rounded-lg pl-9 pr-3 text-xs text-white/60 placeholder:text-white/20 outline-none focus:border-emerald-500/20 transition-all"
+                      className="w-full h-9 bg-white/[0.04] border border-white/[0.08] rounded-lg pl-9 pr-3 text-xs text-white/60 placeholder:text-white/20 outline-none focus:border-emerald-500/20 transition-colors"
                     />
                   </div>
                   <div className="flex items-center gap-1">
@@ -281,7 +281,7 @@ export default function OwnerUsers() {
                         key={f}
                         onClick={() => setStatusFilter(f)}
                         className={cn(
-                          "h-8 px-3 rounded-lg text-[10px] uppercase tracking-wider font-medium transition-all border",
+                          "h-8 px-3 rounded-lg text-[11px] font-medium transition-colors border",
                           statusFilter === f
                             ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
                             : "bg-white/[0.02] text-white/30 border-white/[0.06] hover:text-white/50 hover:bg-white/[0.04]"
@@ -294,7 +294,7 @@ export default function OwnerUsers() {
                 </div>
 
                 {/* Column headers */}
-                <div className="hidden md:flex items-center gap-4 px-5 py-2.5 border-b border-white/[0.04] text-[10px] uppercase tracking-wider text-white/20 font-medium">
+                <div className="hidden md:flex items-center gap-4 px-5 py-2.5 border-b border-white/[0.04] text-[11px] text-white/20 font-medium">
                   <SortHeader label="User" field="name" current={sortField} dir={sortDir} onClick={toggleSort} className="flex-[2]" />
                   <SortHeader label="Email" field="email" current={sortField} dir={sortDir} onClick={toggleSort} className="flex-[2]" />
                   <SortHeader label="Last Seen" field="lastSeen" current={sortField} dir={sortDir} onClick={toggleSort} className="flex-1" />
@@ -396,15 +396,15 @@ export default function OwnerUsers() {
                       <div className="flex items-center gap-2 mt-1">
                         <span
                           className={cn(
-                            "inline-flex items-center gap-1 text-[10px] font-medium",
+                            "inline-flex items-center gap-1 text-[11px] font-medium",
                             selectedUser.onlineStatus === "online" ? "text-emerald-400/70" : "text-white/30"
                           )}
                         >
                           <span className={cn("h-1.5 w-1.5 rounded-full", selectedUser.onlineStatus === "online" ? "bg-emerald-500" : "bg-white/10")} />
                           {selectedUser.onlineStatus === "online" ? "Online" : "Offline"}
                         </span>
-                        <span className="text-[10px] text-white/20">·</span>
-                        <span className="text-[10px] text-white/30">
+                        <span className="text-[11px] text-white/20">·</span>
+                        <span className="text-[11px] text-white/30">
                           Joined <RelativeTime date={selectedUser.created_at} />
                         </span>
                       </div>
@@ -416,14 +416,14 @@ export default function OwnerUsers() {
                     <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] p-3">
                       <div className="flex items-center gap-1.5 mb-1">
                         <Activity className="h-3 w-3 text-blue-400" />
-                        <span className="text-[9px] uppercase tracking-wider text-white/30">Activity</span>
+                        <span className="text-[11px] text-white/30">Activity</span>
                       </div>
                       <p className="text-lg font-semibold text-white/70 tabular-nums">{selectedUser.activityCount}</p>
                     </div>
                     <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] p-3">
                       <div className="flex items-center gap-1.5 mb-1">
                         <Clock className="h-3 w-3 text-amber-400" />
-                        <span className="text-[9px] uppercase tracking-wider text-white/30">Last Seen</span>
+                        <span className="text-[11px] text-white/30">Last Seen</span>
                       </div>
                       <p className="text-sm font-semibold text-white/70">
                         {selectedUser.lastSeen ? (
@@ -439,7 +439,7 @@ export default function OwnerUsers() {
                   <div className="rounded-lg bg-white/[0.03] border border-white/[0.06] p-3 mb-5">
                     <div className="flex items-center gap-1.5 mb-2">
                       <Users className="h-3 w-3 text-violet-400" />
-                      <span className="text-[9px] uppercase tracking-wider text-white/30">Access Level</span>
+                      <span className="text-[11px] text-white/30">Access Level</span>
                     </div>
                     <div className="flex gap-1.5">
                       {(["none", "worker", "admin"] as const).map((r) => {
@@ -461,14 +461,14 @@ export default function OwnerUsers() {
                         );
                       })}
                     </div>
-                    <p className="mt-2 text-[10px] leading-relaxed text-white/30">
+                    <p className="mt-2 text-[11px] leading-relaxed text-white/30">
                       Only users with an access level can view or change fleet data.
                     </p>
                   </div>
 
                   {/* Recent Activity */}
                   <div className="mb-4">
-                    <h3 className="text-[10px] uppercase tracking-wider text-white/30 font-medium mb-2 flex items-center gap-1.5">
+                    <h3 className="text-[11px] text-white/30 font-medium mb-2 flex items-center gap-1.5">
                       <Activity className="h-3 w-3" />
                       Recent Activity
                     </h3>
@@ -487,7 +487,7 @@ export default function OwnerUsers() {
                               <p className="text-[11px] text-white/50 truncate">
                                 {a.activity_type?.replace(/\./g, " ") || "Unknown action"}
                               </p>
-                              <span className="text-[9px] text-white/20">
+                              <span className="text-[11px] text-white/20">
                                 <RelativeTime date={a.created_at} />
                               </span>
                             </div>
@@ -499,7 +499,7 @@ export default function OwnerUsers() {
 
                   {/* Announcements */}
                   <div>
-                    <h3 className="text-[10px] uppercase tracking-wider text-white/30 font-medium mb-2 flex items-center gap-1.5">
+                    <h3 className="text-[11px] text-white/30 font-medium mb-2 flex items-center gap-1.5">
                       <Megaphone className="h-3 w-3" />
                       Announcements
                     </h3>
@@ -522,13 +522,13 @@ export default function OwnerUsers() {
                             </div>
                             <div className="min-w-0">
                               <p className="text-[11px] text-white/60 font-medium truncate">{r.owner_announcements?.title || "Untitled"}</p>
-                              <p className="text-[9px] text-white/30 line-clamp-1">{r.owner_announcements?.message}</p>
+                              <p className="text-[11px] text-white/30 line-clamp-1">{r.owner_announcements?.message}</p>
                               <div className="flex items-center gap-2 mt-0.5">
-                                <span className="text-[9px] text-white/20">
+                                <span className="text-[11px] text-white/20">
                                   <RelativeTime date={r.created_at} />
                                 </span>
                                 {r.is_read && (
-                                  <span className="text-[9px] text-white/20">· Read</span>
+                                  <span className="text-[11px] text-white/20">· Read</span>
                                 )}
                               </div>
                             </div>

@@ -127,8 +127,8 @@ export default function Fleet() {
 
       {/* Sticky controls */}
       <div className="sticky top-0 z-20 -mx-3 sm:-mx-1 px-3 sm:px-1 py-2 sm:py-3 bg-background/85 backdrop-blur border-b border-border mb-4">
-        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
-          <div className="flex bg-muted/40 rounded-md p-0.5 border border-border">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none sm:flex-nowrap sm:overflow-visible sm:pb-0 sm:mx-0 sm:px-0">
+          <div className="flex shrink-0 bg-muted/40 rounded-md p-0.5 border border-border">
             <TabButton active={tab === 'trucks'} onClick={() => setTab('trucks')}>
               <TruckIcon className="h-3.5 w-3.5 mr-1.5" /> Trucks <span className="ml-1.5 opacity-60">{totals.trucks}</span>
             </TabButton>
@@ -136,7 +136,7 @@ export default function Fleet() {
               <Container className="h-3.5 w-3.5 mr-1.5" /> Trailers <span className="ml-1.5 opacity-60">{totals.trailers}</span>
             </TabButton>
           </div>
-          <div className="relative flex-1">
+          <div className="relative flex-1 min-w-[180px] sm:min-w-0">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
               aria-label="Search fleet vehicles"
@@ -147,14 +147,14 @@ export default function Fleet() {
             />
           </div>
           <Select value={companyFilter} onValueChange={setCompanyFilter}>
-            <SelectTrigger className="w-full sm:w-[160px] h-9"><SelectValue placeholder="Company" /></SelectTrigger>
+            <SelectTrigger className="w-[150px] shrink-0 sm:w-[160px] h-9"><SelectValue placeholder="Company" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All companies</SelectItem>
               {state.companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-full sm:w-[140px] h-9"><SelectValue placeholder="Status" /></SelectTrigger>
+            <SelectTrigger className="w-[140px] shrink-0 sm:w-[140px] h-9"><SelectValue placeholder="Status" /></SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All statuses</SelectItem>
               {state.dropdowns.vehicleStatuses.map(s => <SelectItem key={s} value={s}>{s}</SelectItem>)}
@@ -273,7 +273,7 @@ export default function Fleet() {
 
 function Th({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <th className={cn('text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-3 py-2.5', className)}>
+    <th className={cn('text-left text-[11px] font-medium text-muted-foreground px-3 py-2.5', className)}>
       {children}
     </th>
   );
@@ -284,7 +284,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
     <button
       onClick={onClick}
       className={cn(
-        'inline-flex items-center px-3 py-1.5 text-xs font-medium rounded transition-all',
+        'inline-flex items-center px-3 py-1.5 text-xs font-medium rounded transition-colors',
         active ? 'bg-background text-foreground shadow-sm border border-border' : 'text-muted-foreground hover:text-foreground',
       )}
     >
@@ -297,7 +297,7 @@ function SummaryCard({ label, value, icon, tone }: { label: string; value: numbe
   return (
     <div className="surface-1 border border-border rounded-lg px-4 py-3 flex items-center justify-between hover:border-primary/30 transition-colors">
       <div>
-        <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{label}</div>
+        <div className="text-[11px] text-muted-foreground font-medium">{label}</div>
         <div className="text-2xl font-semibold leading-tight mt-0.5">{value}</div>
       </div>
       <div className="h-8 w-8 rounded-md bg-primary/10 text-primary flex items-center justify-center">{icon}</div>
@@ -308,7 +308,7 @@ function SummaryCard({ label, value, icon, tone }: { label: string; value: numbe
 function MultiSummary({ label, items }: { label: string; items: [string, number][] }) {
   return (
     <div className="surface-1 border border-border rounded-lg px-4 py-3">
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-1.5">{label}</div>
+      <div className="text-[11px] text-muted-foreground font-medium mb-1.5">{label}</div>
       {items.length === 0 ? (
         <div className="text-sm text-muted-foreground">—</div>
       ) : (

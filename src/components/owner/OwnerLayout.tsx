@@ -50,7 +50,7 @@ function OwnerPageFallback() {
  * Lazy pages suspend inside <main>, so only the content area shows a loader.
  */
 export function OwnerLayout() {
-  const { username, logout, isAuthenticated, loading } = useOwnerAuth();
+  const { username, organizationName, logout, isAuthenticated, loading } = useOwnerAuth();
   const { branding } = useBranding();
   const navigate = useNavigate();
   const location = useLocation();
@@ -90,7 +90,7 @@ export function OwnerLayout() {
           setMobileOpen(false);
         }}
         className={cn(
-          "flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm transition-all duration-150",
+          "flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm transition-colors duration-150",
           collapsed && !mobileOpen ? "justify-center px-2" : "",
           isActive
             ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/10"
@@ -117,7 +117,7 @@ export function OwnerLayout() {
       {/* Sidebar */}
       <aside
         className={cn(
-          "fixed md:sticky md:top-0 md:h-screen inset-y-0 left-0 z-50 flex flex-col bg-[#0d0d0e] border-r border-white/[0.06] transition-all duration-200",
+          "fixed md:sticky md:top-0 md:h-screen inset-y-0 left-0 z-50 flex flex-col bg-[#0d0d0e] border-r border-white/[0.06] transition-[width,transform] duration-200",
           collapsed && !mobileOpen ? "w-[60px]" : "w-[220px]",
           mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0"
         )}
@@ -127,7 +127,7 @@ export function OwnerLayout() {
           "flex items-center h-14 border-b border-white/[0.06] shrink-0",
           collapsed && !mobileOpen ? "justify-center px-0" : "px-4 gap-3"
         )}>
-          <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+          <div className="h-8 w-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
             <BrandLogo fallbackIcon={Shield} className="h-4 w-4 object-contain" iconClassName="h-4 w-4 text-emerald-400" interactive />
           </div>
           {(!collapsed || mobileOpen) && (
@@ -153,15 +153,22 @@ export function OwnerLayout() {
 
         {/* Bottom section */}
         <div className="p-2 border-t border-white/[0.06] space-y-1">
-          {(!collapsed || mobileOpen) && username && (
+          {(!collapsed || mobileOpen) && (username || organizationName) && (
             <div className="px-3 py-2 text-[11px] text-white/30 truncate">
-              Signed in as <span className="text-white/50">{username}</span>
+              {organizationName && (
+                <div className="text-white/40 truncate">{organizationName}</div>
+              )}
+              {username && (
+                <div className="truncate">
+                  Signed in as <span className="text-white/50">{username}</span>
+                </div>
+              )}
             </div>
           )}
           <button
             onClick={handleLogout}
             className={cn(
-              "flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-white/40 hover:text-red-400 hover:bg-red-500/5 transition-all duration-150 border border-transparent hover:border-red-500/10",
+              "flex items-center gap-3 w-full px-3 py-2.5 rounded-lg text-sm text-white/40 hover:text-red-400 hover:bg-red-500/5 transition-colors duration-150 border border-transparent hover:border-red-500/10",
               collapsed && !mobileOpen ? "justify-center px-2" : ""
             )}
             title={collapsed && !mobileOpen ? "Sign out" : undefined}
@@ -173,7 +180,7 @@ export function OwnerLayout() {
           {/* Collapse toggle (desktop only) */}
           <button
             onClick={() => setCollapsed(!collapsed)}
-            className="hidden md:flex items-center justify-center w-full px-3 py-1.5 rounded-lg text-white/20 hover:text-white/40 hover:bg-white/[0.04] transition-all"
+            className="hidden md:flex items-center justify-center w-full px-3 py-1.5 rounded-lg text-white/20 hover:text-white/40 hover:bg-white/[0.04] transition-colors"
           >
             {collapsed ? <ChevronRight className="h-3.5 w-3.5" /> : <ChevronLeft className="h-3.5 w-3.5" />}
           </button>
@@ -212,7 +219,7 @@ export function OwnerLayout() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => navigate("/owner/announcements")}
-              className="relative h-8 w-8 rounded-lg bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-white/30 hover:text-white/60 hover:bg-white/[0.06] transition-all"
+              className="relative h-8 w-8 rounded-lg bg-white/[0.04] border border-white/[0.06] flex items-center justify-center text-white/30 hover:text-white/60 hover:bg-white/[0.06] transition-colors"
             >
               <Bell className="h-4 w-4" />
             </button>

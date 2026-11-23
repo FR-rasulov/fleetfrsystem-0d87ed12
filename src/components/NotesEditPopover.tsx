@@ -61,8 +61,8 @@ export function NotesEditPopover({ open, onOpenChange, value, onSave, anchor, ti
         }}
       >
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</span>
-          <span className="text-[10px] text-muted-foreground/60">One entry per line</span>
+          <span className="text-xs font-semibold text-muted-foreground">{title}</span>
+          <span className="text-[11px] text-muted-foreground/60">One entry per line</span>
         </div>
         <textarea
           ref={ref}
@@ -82,7 +82,7 @@ export function NotesEditPopover({ open, onOpenChange, value, onSave, anchor, ti
           style={{ minHeight: '160px', maxHeight: '320px' }}
         />
         <div className="flex items-center justify-between mt-2">
-          <span className="text-[10px] text-muted-foreground/60">⌘/Ctrl + Enter to save · Esc to cancel</span>
+          <span className="text-[11px] text-muted-foreground/60">⌘/Ctrl + Enter to save · Esc to cancel</span>
           <div className="flex gap-1.5">
             <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={handleCancel}>Cancel</Button>
             <Button size="sm" className="h-7 text-xs" onClick={handleSave}>Save</Button>

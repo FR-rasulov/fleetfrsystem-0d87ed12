@@ -69,7 +69,7 @@ function SectionHeader({ title, description, count, children }: {
       <div className="flex items-center gap-2 shrink-0">
         {children}
         {count !== undefined && (
-          <span className="text-[10px] font-medium tabular-nums px-2 py-0.5 rounded-full border border-border bg-muted/40 text-muted-foreground">
+          <span className="text-[11px] font-medium tabular-nums px-2 py-0.5 rounded-full border border-border bg-muted/40 text-muted-foreground">
             {count}
           </span>
         )}
@@ -329,7 +329,7 @@ function StatusColorPicker({ value, onChange, label }: {
         />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-56 p-3">
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-2">Fleet colors</p>
+        <p className="text-[11px] text-muted-foreground font-medium mb-2">Fleet colors</p>
         <div className="grid grid-cols-4 gap-1.5 mb-3">
           {FLEET_COLORS.map((c) => (
             <button
@@ -337,7 +337,7 @@ function StatusColorPicker({ value, onChange, label }: {
               type="button"
               onClick={() => { onChange(c.value); setOpen(false); }}
               className={cn(
-                'h-8 rounded-md border transition-transform hover:scale-105',
+                'h-8 rounded-md border transition-colors',
                 value.toLowerCase() === c.value ? 'border-foreground ring-2 ring-ring ring-offset-1 ring-offset-background' : 'border-border',
               )}
               style={{ backgroundColor: c.value }}
@@ -346,7 +346,7 @@ function StatusColorPicker({ value, onChange, label }: {
             />
           ))}
         </div>
-        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-1.5">Custom hex</p>
+        <p className="text-[11px] text-muted-foreground font-medium mb-1.5">Custom hex</p>
         <div className="flex items-center gap-1.5">
           <Input
             value={hex}
@@ -490,13 +490,13 @@ function PartyMethodMatrix() {
         <table className="w-full text-xs border-separate border-spacing-0 min-w-[640px]">
           <thead>
             <tr>
-              <th className="text-left font-medium text-muted-foreground uppercase tracking-wider text-[10px] py-2 pr-4 border-b border-border">
+              <th className="text-left font-medium text-muted-foreground text-[11px] py-2 pr-4 border-b border-border">
                 Party
               </th>
               {methods.map((m) => (
                 <th
                   key={m.id}
-                  className="text-center font-medium text-muted-foreground uppercase tracking-wider text-[10px] py-2 px-2 border-b border-border whitespace-nowrap"
+                  className="text-center font-medium text-muted-foreground text-[11px] py-2 px-2 border-b border-border whitespace-nowrap"
                 >
                   {m.name}
                 </th>
@@ -700,7 +700,7 @@ export default function SettingsPage() {
               description="Drag the handle (or use the arrows) to set the order cases move through."
               count={statuses.length}
             >
-              <span className="hidden sm:flex items-center gap-1 text-[10px] text-muted-foreground">
+              <span className="hidden sm:flex items-center gap-1 text-[11px] text-muted-foreground">
                 {saveState === 'saving' ? (
                   <>Saving…</>
                 ) : saveState === 'saved' ? (

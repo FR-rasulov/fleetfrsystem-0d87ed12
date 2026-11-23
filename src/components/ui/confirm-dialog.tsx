@@ -48,7 +48,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     <ConfirmContext.Provider value={confirm}>
       {children}
       <AlertDialog open={!!pending} onOpenChange={(o) => { if (!o) handle(false); }}>
-        <AlertDialogContent className="rounded-2xl border-border bg-[#090B11] backdrop-blur-xl">
+        <AlertDialogContent className="rounded-xl border-border bg-[#090B11] backdrop-blur-xl">
           <AlertDialogHeader>
             <AlertDialogTitle className="text-[15px]">
               {pending?.title}

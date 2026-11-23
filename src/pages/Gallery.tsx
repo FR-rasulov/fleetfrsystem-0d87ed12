@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useFleet } from "@/store/FleetContext";
+import { useAuth } from "@/hooks/useAuth";
 import { logActivity } from "@/lib/activity";
 import { useNavigate } from "react-router-dom";
 import {
@@ -58,8 +59,20 @@ interface DBAttachment {
   created_at: string;
 }
 
+/** Attachment shape embedded on cases, companies, vehicles and shops. */
+interface EmbeddedAttachment {
+  id: string;
+  name: string;
+  description?: string;
+  url: string;
+  storagePath?: string;
+  type?: string;
+  createdAt?: string;
+}
+
 export default function Gallery() {
   const { state, deleteAttachmentEverywhere } = useFleet();
+  const { organizationId } = useAuth();
   const navigate = useNavigate();
   const [items, setItems] = useState<DBAttachment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -83,10 +96,17 @@ export default function Gallery() {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      const { data, error } = await (supabase as any)
+      // Attachments belong to the active tenant; never list another org's files.
+      // organization_id ships with the organizations migration and is not in the
+      // generated types yet, so this one query stays untyped.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const client = supabase as any;
+      let query = client
         .from("attachments")
         .select("*")
         .order("created_at", { ascending: false });
+      if (organizationId) query = query.eq("organization_id", organizationId);
+      const { data, error } = await query;
       if (!cancelled) {
         if (error) console.error("[Gallery] load:", error);
         setItems((data as DBAttachment[]) || []);
@@ -96,12 +116,12 @@ export default function Gallery() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [organizationId]);
 
   const embedded = useMemo(() => {
     const out: DBAttachment[] = [];
     state.cases.forEach((c) =>
-      (c.attachments || []).forEach((a: any) =>
+      (c.attachments || []).forEach((a: EmbeddedAttachment) =>
         out.push({
           id: `case-emb-${a.id}`,
           entity_type: "case",
@@ -110,13 +130,13 @@ export default function Gallery() {
           description: a.description || null,
           url: a.url,
           storage_path: a.storagePath || null,
-          file_type: a.type || "file",
+          file_type: (a.type as DBAttachment["file_type"]) || "file",
           created_at: a.createdAt || c.createdAt,
         }),
       ),
     );
     state.companies.forEach((c) =>
-      (c.attachments || []).forEach((a: any) =>
+      (c.attachments || []).forEach((a: EmbeddedAttachment) =>
         out.push({
           id: `co-emb-${a.id}`,
           entity_type: "company",
@@ -125,13 +145,13 @@ export default function Gallery() {
           description: a.description || null,
           url: a.url,
           storage_path: a.storagePath || null,
-          file_type: a.type || "file",
+          file_type: (a.type as DBAttachment["file_type"]) || "file",
           created_at: a.createdAt || c.createdAt,
         }),
       ),
     );
     state.vehicles.forEach((v) =>
-      (v.attachments || []).forEach((a: any) =>
+      (v.attachments || []).forEach((a: EmbeddedAttachment) =>
         out.push({
           id: `veh-emb-${a.id}`,
           entity_type: "vehicle",
@@ -140,13 +160,13 @@ export default function Gallery() {
           description: a.description || null,
           url: a.url,
           storage_path: a.storagePath || null,
-          file_type: a.type || "file",
+          file_type: (a.type as DBAttachment["file_type"]) || "file",
           created_at: a.createdAt || new Date().toISOString(),
         }),
       ),
     );
     (state.shops || []).forEach((s) =>
-      (s.attachments || []).forEach((a: any) =>
+      (s.attachments || []).forEach((a: EmbeddedAttachment) =>
         out.push({
           id: `shop-emb-${a.id}`,
           entity_type: "shop",
@@ -449,7 +469,7 @@ export default function Gallery() {
                 disabled={selected.size === 0 || deleting}
                 onClick={() => setConfirmBulk(true)}
                 className={cn(
-                  "transition-all duration-300 text-xs h-8",
+                  "transition-colors duration-300 text-xs h-8",
                   deleting && "opacity-70 cursor-not-allowed",
                 )}
               >
@@ -505,7 +525,7 @@ export default function Gallery() {
               key={t.key}
               onClick={() => setTab(t.key)}
               className={cn(
-                "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-all shrink-0",
+                "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors shrink-0",
                 tab === t.key
                   ? "bg-primary/10 border-primary/40 text-primary"
                   : "bg-card border-border text-muted-foreground hover:text-foreground hover:border-primary/20",
@@ -524,7 +544,7 @@ export default function Gallery() {
               key={t.key}
               onClick={() => setTab(t.key)}
               className={cn(
-                "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-all",
+                "inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors",
                 tab === t.key
                   ? "bg-primary/10 border-primary/40 text-primary"
                   : "bg-card border-border text-muted-foreground hover:text-foreground hover:border-primary/20",
@@ -553,7 +573,7 @@ export default function Gallery() {
         <div className="space-y-6">
           {media.length > 0 && (
             <section>
-              <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2.5">
+              <h2 className="text-xs font-semibold text-muted-foreground mb-2.5">
                 Media · {media.length}
               </h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-2.5">
@@ -564,7 +584,7 @@ export default function Gallery() {
                     <div
                       key={a.id}
                       className={cn(
-                        "group relative aspect-square overflow-hidden rounded-lg border bg-muted/30 transition-all",
+                        "group relative aspect-square overflow-hidden rounded-lg border bg-muted/30 transition-colors",
                         isSelected
                           ? "border-primary ring-2 ring-primary/40"
                           : "border-border hover:border-primary/30 hover:shadow-lg",
@@ -587,7 +607,7 @@ export default function Gallery() {
                             src={a.url}
                             alt={attachmentAlt(a.name)}
                             loading="lazy"
-                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            className="w-full h-full object-cover transition-opacity duration-300"
                           />
                         ) : (
                           <div className="w-full h-full flex items-center justify-center bg-black/40">
@@ -604,11 +624,11 @@ export default function Gallery() {
                         <p className="text-[11px] text-white truncate font-medium">
                           {a.name}
                         </p>
-                        <p className="text-[10px] text-white/70 truncate">
+                        <p className="text-[11px] text-white/70 truncate">
                           {owner}
                         </p>
                       </div>
-                      <span className="absolute top-1.5 left-1.5 text-[9px] uppercase tracking-wider px-1.5 py-0.5 rounded bg-background/80 backdrop-blur text-muted-foreground border border-border">
+                      <span className="absolute top-1.5 left-1.5 text-[11px] px-1.5 py-0.5 rounded bg-background/80 backdrop-blur text-muted-foreground border border-border">
                         {a.entity_type}
                       </span>
                       {selectMode ? (
@@ -642,7 +662,7 @@ export default function Gallery() {
 
           {docs.length > 0 && (
             <section>
-              <h2 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2.5">
+              <h2 className="text-xs font-semibold text-muted-foreground mb-2.5">
                 Files & Documents · {docs.length}
               </h2>
               <div className="surface-1 rounded-lg border border-border overflow-x-auto">
@@ -650,19 +670,19 @@ export default function Gallery() {
                   <thead>
                     <tr className="border-b border-border bg-muted/30">
                       {selectMode && <th className="w-10 px-3 py-2.5" />}
-                      <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-3 py-2.5">
+                      <th className="text-left text-[11px] font-medium text-muted-foreground px-3 py-2.5">
                         Name
                       </th>
-                      <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-3 py-2.5 hidden md:table-cell">
+                      <th className="text-left text-[11px] font-medium text-muted-foreground px-3 py-2.5 hidden md:table-cell">
                         Owner
                       </th>
-                      <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-3 py-2.5 hidden lg:table-cell">
+                      <th className="text-left text-[11px] font-medium text-muted-foreground px-3 py-2.5 hidden lg:table-cell">
                         Description
                       </th>
-                      <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-3 py-2.5 hidden sm:table-cell">
+                      <th className="text-left text-[11px] font-medium text-muted-foreground px-3 py-2.5 hidden sm:table-cell">
                         Date
                       </th>
-                      <th className="text-right text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-3 py-2.5">
+                      <th className="text-right text-[11px] font-medium text-muted-foreground px-3 py-2.5">
                         Actions
                       </th>
                     </tr>

@@ -156,7 +156,7 @@ const CELL =
 function VehicleHeader() {
   return (
     <div
-      className={`${ROW_GRID} sticky top-0 z-10 bg-muted/40 backdrop-blur border-b border-border text-[10px] uppercase tracking-wider font-medium text-muted-foreground`}
+      className={`${ROW_GRID} sticky top-0 z-10 bg-muted/40 backdrop-blur border-b border-border text-[11px] font-medium text-muted-foreground`}
     >
       <div className={`${CELL} py-2`} />
       <div className={`${CELL} py-2`}>Unit</div>
@@ -236,7 +236,7 @@ function VehicleRow({
             <div className="flex items-center gap-1 flex-wrap">
               {tone && (
                 <span
-                  className={`text-[9px] px-1 py-0.5 rounded border ${tone.cls}`}
+                  className={`text-[11px] px-1 py-0.5 rounded border ${tone.cls}`}
                   title={`${tone.label} — ${m!.remaining.toLocaleString()} mi remaining`}
                 >
                   <Wrench className="h-2.5 w-2.5 inline" />
@@ -247,7 +247,7 @@ function VehicleRow({
                 const ct = complianceTone(c.kind);
                 return (
                   <span
-                    className={`text-[9px] px-1 py-0.5 rounded border ${ct.cls}`}
+                    className={`text-[11px] px-1 py-0.5 rounded border ${ct.cls}`}
                     title={c.active ? `Compliance: ${c.label} (expires ${new Date(c.active.expirationDate).toLocaleDateString()})` : 'No inspection on file'}
                   >
                     <ShieldCheck className="h-2.5 w-2.5 inline" />
@@ -448,6 +448,157 @@ function VehicleRow({
         </div>
       )}
     </>
+  );
+}
+
+// Mobile card view — replaces the wide desktop grid on phones.
+function VehicleCard({
+  v,
+  onEdit,
+  onDelete,
+  linkedTruck,
+  statusOptions,
+  onUpdate,
+}: {
+  v: Vehicle;
+  onEdit: () => void;
+  onDelete: () => void;
+  linkedTruck?: Vehicle | null;
+  statusOptions: string[];
+  onUpdate: (patch: Partial<Vehicle>) => void;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const driverDisplay =
+    v.type === "Trailer"
+      ? linkedTruck
+        ? `→ ${linkedTruck.unitNumber}`
+        : "—"
+      : v.assignedDriver || "—";
+  const m = v.maintenanceEnabled ? computeMaintenance(v) : null;
+  const tone = m ? remainingTone(m.remaining) : null;
+  const compliance = computeComplianceStatus(v);
+  const ct = complianceTone(compliance.kind);
+
+  return (
+    <div className="p-3 space-y-2.5">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <span className="font-mono text-sm font-semibold text-foreground">
+              {v.unitNumber}
+            </span>
+            <span className="text-[11px] text-muted-foreground">{v.type}</span>
+            {tone && (
+              <span
+                className={`text-[11px] px-1 py-0.5 rounded border ${tone.cls}`}
+                title={`${tone.label} — ${m!.remaining.toLocaleString()} mi remaining`}
+              >
+                <Wrench className="h-2.5 w-2.5 inline" />
+              </span>
+            )}
+            <span
+              className={`text-[11px] px-1 py-0.5 rounded border ${ct.cls}`}
+              title={
+                compliance.active
+                  ? `Compliance: ${compliance.label} (expires ${new Date(compliance.active.expirationDate).toLocaleDateString()})`
+                  : "No inspection on file"
+              }
+            >
+              <ShieldCheck className="h-2.5 w-2.5 inline" />
+            </span>
+          </div>
+          <p className="text-xs text-muted-foreground mt-1 truncate">
+            {driverDisplay} · {formatModelYear(v) || "—"}
+          </p>
+          <div className="mt-1">
+            <VinDisplay vin={v.vin} tail={8} />
+          </div>
+        </div>
+        <div className="flex items-center gap-0.5 shrink-0">
+          <button
+            onClick={onEdit}
+            className="p-1.5 text-muted-foreground hover:text-foreground"
+            title="Edit"
+            aria-label="Edit vehicle"
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
+          <button
+            onClick={onDelete}
+            className="p-1.5 text-muted-foreground hover:text-destructive"
+            title="Delete"
+            aria-label="Delete vehicle"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      <div className="flex items-center gap-2 flex-wrap">
+        <Select
+          value={v.status || ""}
+          onValueChange={(s) => onUpdate({ status: s })}
+        >
+          <SelectTrigger
+            className={`h-8 px-2 text-xs rounded border w-[150px] justify-between gap-1 [&>svg]:h-3 [&>svg]:w-3 ${statusToneClass(v.status)}`}
+          >
+            <SelectValue placeholder="Set status" />
+          </SelectTrigger>
+          <SelectContent>
+            {statusOptions.map((s) => (
+              <SelectItem key={s} value={s}>
+                {s}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <span
+          className={`text-[11px] ${ownershipToneClass(v.ownershipType)}`}
+        >
+          {v.ownershipType || "No ownership set"}
+        </span>
+        {v.stateRegistered && (
+          <span className="text-[11px] text-muted-foreground">
+            {v.stateRegistered}
+          </span>
+        )}
+      </div>
+
+      {v.notes && (
+        <NotesEditPopover
+          open={notesOpen}
+          onOpenChange={setNotesOpen}
+          value={v.notes}
+          onSave={(next) => onUpdate({ notes: next || undefined })}
+          title={`Notes — Unit ${v.unitNumber}`}
+          anchor={
+            <span>
+              <NotesPreview
+                notes={v.notes}
+                maxLines={2}
+                onEdit={() => setNotesOpen(true)}
+              />
+            </span>
+          }
+        />
+      )}
+
+      <button
+        onClick={() => setExpanded((e) => !e)}
+        className="flex w-full items-center gap-1 border-t border-border pt-2 text-[11px] font-medium text-muted-foreground"
+        aria-expanded={expanded}
+      >
+        {expanded ? (
+          <ChevronDown className="h-3.5 w-3.5" />
+        ) : (
+          <ChevronRight className="h-3.5 w-3.5" />
+        )}
+        {expanded ? "Hide details" : "Maintenance, compliance & files"}
+      </button>
+
+      {expanded && <VehicleAccordionTabs vehicle={v} onUpdate={onUpdate} />}
+    </div>
   );
 }
 
@@ -731,7 +882,7 @@ export default function Companies() {
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                   <div className="lg:col-span-2 space-y-4">
                     <div className="surface-1 rounded-lg border border-border p-5">
-                      <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+                      <h3 className="text-xs font-semibold text-muted-foreground mb-3">
                         Company Info
                       </h3>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -792,7 +943,7 @@ export default function Companies() {
 
                     {selectedCompany.supportedPaymentMethods.length > 0 && (
                       <div className="surface-1 rounded-lg border border-border p-5">
-                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+                        <h3 className="text-xs font-semibold text-muted-foreground mb-3">
                           Payment Methods
                         </h3>
                         <div className="flex flex-wrap gap-1.5">
@@ -805,7 +956,7 @@ export default function Companies() {
 
                     {(selectedCompany.attachments || []).length > 0 && (
                       <div className="surface-1 rounded-lg border border-border p-5">
-                        <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+                        <h3 className="text-xs font-semibold text-muted-foreground mb-3">
                           Attachments
                         </h3>
                         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
@@ -831,7 +982,7 @@ export default function Companies() {
                   {/* Contacts column */}
                   <div className="space-y-4">
                     <div className="surface-1 rounded-lg border border-border p-4">
-                      <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+                      <h3 className="text-xs font-semibold text-muted-foreground mb-3">
                         Owner
                       </h3>
                       {owner ? (
@@ -843,7 +994,7 @@ export default function Companies() {
                       )}
                     </div>
                     <div className="surface-1 rounded-lg border border-border p-4">
-                      <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+                      <h3 className="text-xs font-semibold text-muted-foreground mb-3">
                         Managers
                       </h3>
                       {managers.length === 0 ? (
@@ -859,7 +1010,7 @@ export default function Companies() {
                       )}
                     </div>
                     <div className="surface-1 rounded-lg border border-border p-4">
-                      <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+                      <h3 className="text-xs font-semibold text-muted-foreground mb-3">
                         Employees
                       </h3>
                       {employees.length === 0 ? (
@@ -915,7 +1066,23 @@ export default function Companies() {
                   </p>
                 </div>
               ) : (
-                <div className="surface-1 rounded-lg border border-border overflow-x-auto">
+                <>
+                  <div className="surface-1 rounded-lg border border-border divide-y divide-border md:hidden">
+                    {filterVehicles(trucks, vehicleSearch).map((v) => (
+                      <VehicleCard
+                        key={v.id}
+                        v={v}
+                        statusOptions={state.dropdowns.vehicleStatuses}
+                        onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
+                        onEdit={() => {
+                          setEditVehicle(v);
+                          setShowVehicle({ companyId: selectedCompany.id });
+                        }}
+                        onDelete={() => deleteVehicle(v.id)}
+                      />
+                    ))}
+                  </div>
+                  <div className="hidden md:block surface-1 rounded-lg border border-border overflow-x-auto">
                   <div className="min-w-[1100px]">
                     <VehicleHeader />
                     {filterVehicles(trucks, vehicleSearch).map((v) => (
@@ -938,7 +1105,8 @@ export default function Companies() {
                       label="trucks"
                     />
                   </div>
-                </div>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -979,7 +1147,29 @@ export default function Companies() {
                   </p>
                 </div>
               ) : (
-                <div className="surface-1 rounded-lg border border-border overflow-x-auto">
+                <>
+                  <div className="surface-1 rounded-lg border border-border divide-y divide-border md:hidden">
+                    {filterVehicles(trailers, vehicleSearch).map((v) => {
+                      const linkedTruck = v.linkedTruckId
+                        ? state.vehicles.find((t) => t.id === v.linkedTruckId)
+                        : null;
+                      return (
+                        <VehicleCard
+                          key={v.id}
+                          v={v}
+                          linkedTruck={linkedTruck}
+                          statusOptions={state.dropdowns.vehicleStatuses}
+                          onUpdate={(patch) => updateVehicle({ ...v, ...patch })}
+                          onEdit={() => {
+                            setEditVehicle(v);
+                            setShowVehicle({ companyId: selectedCompany.id });
+                          }}
+                          onDelete={() => deleteVehicle(v.id)}
+                        />
+                      );
+                    })}
+                  </div>
+                  <div className="hidden md:block surface-1 rounded-lg border border-border overflow-x-auto">
                   <div className="min-w-[1100px]">
                     <VehicleHeader />
                     {filterVehicles(trailers, vehicleSearch).map((v) => {
@@ -1010,7 +1200,8 @@ export default function Companies() {
                       label="trailers"
                     />
                   </div>
-                </div>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -1060,16 +1251,16 @@ export default function Companies() {
                 <table className="w-full">
                   <thead>
                     <tr className="border-b border-border">
-                      <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">
+                      <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">
                         Case #
                       </th>
-                      <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">
+                      <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">
                         Vehicle
                       </th>
-                      <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">
+                      <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">
                         Issue
                       </th>
-                      <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">
+                      <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">
                         Status
                       </th>
                     </tr>

@@ -51,7 +51,7 @@ export function AppSidebar() {
               <item.icon className="h-4 w-4" />
               {item.label}
               {item.to === '/inbox' && totalUnread > 0 && (
-                <span className="ml-auto h-5 min-w-[20px] px-1.5 rounded-full bg-primary text-[9px] font-bold text-primary-foreground flex items-center justify-center tabular-nums">
+                <span className="ml-auto h-5 min-w-[20px] px-1.5 rounded-full bg-primary text-[11px] font-bold text-primary-foreground flex items-center justify-center tabular-nums">
                   {totalUnread > 9 ? '9+' : totalUnread}
                 </span>
               )}

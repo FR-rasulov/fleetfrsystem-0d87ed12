@@ -97,6 +97,20 @@ function normalizeUsername(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
 
+const USERNAME_RE = /^[a-z0-9._-]{3,64}$/;
+const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/** URL-safe organization slug (lowercase, single dashes, no edges). */
+function normalizeSlug(value: unknown): string {
+  if (typeof value !== "string") return "";
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
@@ -132,6 +146,8 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   }
 
+  if (lockedOut(ip)) return json({ error: "too_many_attempts" }, 429);
+
   if (!timingSafeEqual(supplied, secret)) {
     recordFailure(ip);
     return json({ error: "unauthorized" }, 401);
@@ -139,6 +155,122 @@ Deno.serve(async (req) => {
 
   try {
     switch (action) {
+      /* ----------------------------- organizations ----------------------------- */
+
+      case "organizations": {
+        const { data, error } = await admin.rpc("admin_organization_directory");
+        if (error) {
+          console.error("admin_organization_directory failed", error.message);
+          return json({ error: "load_failed" }, 500);
+        }
+        return json({ organizations: data ?? [] });
+      }
+
+      case "check_org_slug": {
+        const slug = normalizeSlug(body.slug);
+        if (!slug || !SLUG_RE.test(slug)) return json({ error: "invalid_slug" }, 400);
+        const { data, error } = await admin
+          .from("organizations")
+          .select("id")
+          .eq("slug", slug)
+          .maybeSingle();
+        if (error) {
+          console.error("check_org_slug failed", error.message);
+          return json({ error: "check_failed" }, 500);
+        }
+        return json({ slug, available: !data });
+      }
+
+      // Provisioning a TENANT. This never creates an operational carrier
+      // company: a new organization starts with an empty /companies. The outer
+      // envelope is `organizations` -> `companies` -> `vehicles` -> `cases`.
+      case "create_organization": {
+        const name = optionalStr(body.name, 120).trim();
+        const slug = normalizeSlug(body.slug);
+        const username = normalizeUsername(body.username);
+        const securityWord = optionalStr(body.security_word, 200).trim();
+
+        if (!name) return json({ error: "invalid_name" }, 400);
+        if (!slug || !SLUG_RE.test(slug)) return json({ error: "invalid_slug" }, 400);
+        if (!USERNAME_RE.test(username)) return json({ error: "invalid_username" }, 400);
+        if (securityWord.length < 4) return json({ error: "security_word_too_short" }, 400);
+
+        const providedPassword =
+          typeof body.temp_password === "string" ? body.temp_password : "";
+        if (providedPassword && providedPassword.length < 12) {
+          return json({ error: "password_too_short" }, 400);
+        }
+        const tempPassword = providedPassword || generateTempPassword(18);
+
+        const { data, error } = await admin.rpc("admin_provision_organization", {
+          p_name: name,
+          p_slug: slug,
+          p_username: username,
+          p_temp_password: tempPassword,
+          p_security_word: securityWord,
+        });
+
+        if (error) {
+          const message = error.message ?? "";
+          if (message.includes("slug_taken")) return json({ error: "slug_taken" }, 409);
+          if (message.includes("username_taken")) return json({ error: "username_taken" }, 409);
+          if (message.includes("password_too_short")) {
+            return json({ error: "password_too_short" }, 400);
+          }
+          if (message.includes("security_word_too_short")) {
+            return json({ error: "security_word_too_short" }, 400);
+          }
+          if (message.includes("invalid_slug")) return json({ error: "invalid_slug" }, 400);
+          if (message.includes("invalid_username")) {
+            return json({ error: "invalid_username" }, 400);
+          }
+          console.error("admin_provision_organization failed", message);
+          return json({ error: "create_failed" }, 500);
+        }
+
+        const row = Array.isArray(data) ? data[0] : data;
+        if (!row?.organization_id) return json({ error: "create_failed" }, 500);
+
+        return json({
+          ok: true,
+          organization: {
+            id: row.organization_id,
+            slug: row.organization_slug,
+            name,
+            status: "active",
+          },
+          owner: { id: row.owner_id, username },
+          temp_password: tempPassword,
+          security_word_set: true,
+          invite_path: `/auth?org=${row.organization_slug}`,
+        });
+      }
+
+      case "set_organization_status": {
+        const organizationId = body.organization_id;
+        const status = body.status;
+        if (!isStr(organizationId, 64)) {
+          return json({ error: "invalid_organization" }, 400);
+        }
+        if (status !== "active" && status !== "suspended") {
+          return json({ error: "invalid_status" }, 400);
+        }
+        const { data, error } = await admin.rpc("admin_set_organization_status", {
+          p_organization_id: organizationId,
+          p_status: status,
+        });
+        if (error) {
+          const message = error.message ?? "";
+          if (message.includes("organization_not_found")) {
+            return json({ error: "organization_not_found" }, 404);
+          }
+          console.error("admin_set_organization_status failed", message);
+          return json({ error: "update_failed" }, 500);
+        }
+        const row = Array.isArray(data) ? data[0] : data;
+        return json({ ok: true, organization: row ?? null });
+      }
+
       case "companies": {
         const { data, error } = await admin.rpc("admin_company_directory");
         if (error) {

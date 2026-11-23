@@ -54,7 +54,7 @@ export function VehicleSummaryFooter({ list, label }: Props) {
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground/70">Status</span>
+          <span className="text-[11px] text-muted-foreground/70">Status</span>
           {statuses.map((s) => (
             <span
               key={s.key}
@@ -66,7 +66,7 @@ export function VehicleSummaryFooter({ list, label }: Props) {
         </div>
 
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground/70">Ownership</span>
+          <span className="text-[11px] text-muted-foreground/70">Ownership</span>
           {ownerships.map((o) => (
             <span
               key={o.key}

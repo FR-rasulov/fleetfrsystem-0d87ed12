@@ -85,7 +85,7 @@ export default function OwnerAnnouncements() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Announcement title"
-              className="w-full h-10 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-emerald-500/30 transition-all"
+              className="w-full h-10 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-emerald-500/30 transition-colors"
             />
           </div>
           <div>
@@ -94,7 +94,7 @@ export default function OwnerAnnouncements() {
               onChange={(e) => setMessage(e.target.value)}
               placeholder="Write your announcement message..."
               rows={4}
-              className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2.5 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-emerald-500/30 transition-all resize-none"
+              className="w-full bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 py-2.5 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-emerald-500/30 transition-colors resize-none"
             />
           </div>
 
@@ -131,7 +131,7 @@ export default function OwnerAnnouncements() {
                 placeholder="Search users..."
                 className="flex-1 bg-transparent text-xs text-white/60 placeholder:text-white/20 outline-none"
               />
-              <span className="text-[10px] text-white/20">
+              <span className="text-[11px] text-white/20">
                 {sendToAll
                   ? `${excludedIds.length} excluded`
                   : `${selectedIds.length} selected`}
@@ -149,20 +149,20 @@ export default function OwnerAnnouncements() {
                     <button
                       key={p.id}
                       onClick={() => toggleUser(p.id)}
-                      className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-all ${
+                      className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg text-left transition-colors ${
                         isSelected
                           ? "bg-emerald-500/5 text-white/70"
                           : "text-white/30 hover:text-white/50 hover:bg-white/[0.02]"
                       }`}
                     >
-                      <div className="h-6 w-6 rounded-full bg-gradient-to-br from-emerald-500/20 to-emerald-600/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
-                        <span className="text-[9px] font-semibold text-emerald-400/70">
+                      <div className="h-6 w-6 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
+                        <span className="text-[11px] font-semibold text-emerald-400/70">
                           {p.display_name?.charAt(0)?.toUpperCase() || "?"}
                         </span>
                       </div>
                       <div className="flex-1 min-w-0 text-left">
                         <p className="text-xs font-medium truncate">{p.display_name || "Unknown"}</p>
-                        <p className="text-[10px] text-white/20 truncate">{p.email}</p>
+                        <p className="text-[11px] text-white/20 truncate">{p.email}</p>
                       </div>
                       {isSelected && (
                         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500 shrink-0" />
@@ -177,7 +177,7 @@ export default function OwnerAnnouncements() {
           <button
             onClick={handleSend}
             disabled={sending || !title.trim() || !message.trim()}
-            className="h-10 px-6 rounded-lg bg-gradient-to-br from-emerald-600 to-emerald-700 text-white text-sm font-medium hover:from-emerald-500 hover:to-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed transition-all flex items-center gap-2 shadow-lg shadow-emerald-900/20"
+            className="h-10 px-6 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center gap-2 "
           >
             {sending ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -219,10 +219,10 @@ export default function OwnerAnnouncements() {
                     <h3 className="text-sm font-medium text-white/70">{a.title}</h3>
                     <p className="text-xs text-white/40 mt-1 leading-relaxed">{a.message}</p>
                     <div className="flex items-center gap-3 mt-2">
-                      <span className="text-[10px] text-white/20">
+                      <span className="text-[11px] text-white/20">
                         <RelativeTime date={a.created_at} />
                       </span>
-                      <span className="text-[10px] text-white/20">
+                      <span className="text-[11px] text-white/20">
                         {a.send_to_all ? "Sent to all users" : "Selected users"}
                       </span>
                     </div>

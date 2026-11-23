@@ -318,11 +318,14 @@ export function ShopModal({
       <DialogContent
         onWheel={(e) => e.stopPropagation()}
         className="
-        w-[92vw]
-        max-w-[830px]
-        h-[88vh]
+        w-[calc(100vw-2rem)]
+        max-w-3xl
+        max-h-[90dvh]
+        flex
+        flex-col
         overflow-hidden
-        rounded-3xl
+        rounded-xl
+        sm:rounded-xl
         border
         border-border
         bg-background
@@ -330,7 +333,7 @@ export function ShopModal({
         shadow-2xl
         "
       >
-        <DialogHeader className="border-b border-border px-6 py-5">
+        <DialogHeader className="shrink-0 border-b border-border px-4 py-4 sm:px-6 sm:py-5">
           <div className="flex items-center justify-between">
             <div>
               <DialogTitle className="text-[18px] font-semibold tracking-tight">
@@ -345,11 +348,11 @@ export function ShopModal({
           </div>
         </DialogHeader>
 
-        <div className="h-[calc(88vh-190px)] overflow-y-auto overflow-x-hidden px-6 py-5">
+        <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-4 sm:px-6 sm:py-5">
           <div className="space-y-7">
             {/* TOP GRID */}
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {/* SHOP NAME */}
 
               <div className="space-y-1.5">
@@ -573,7 +576,7 @@ export function ShopModal({
 
               {/* ADDRESS */}
 
-              <div className="col-span-2 space-y-1.5">
+              <div className="sm:col-span-2 space-y-1.5">
                 <label className="text-[11px] text-muted-foreground">
                   Address
                 </label>
@@ -629,7 +632,7 @@ export function ShopModal({
 
             <div className="space-y-3">
               <div>
-                <h3 className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                <h3 className="text-[11px] font-medium tracking-[0.14em] text-muted-foreground">
                   Services
                 </h3>
 
@@ -638,7 +641,7 @@ export function ShopModal({
                 </p>
               </div>
 
-              <div className="flex flex-wrap gap-2 rounded-2xl border border-border bg-muted/50 p-4">
+              <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-muted/50 p-4">
                 {state.dropdowns.shopServices.map((service) => {
                   const active = form.services.includes(service);
 
@@ -671,7 +674,7 @@ export function ShopModal({
 
             {/* NOTES */}
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <label className="text-[11px] text-muted-foreground">
                   Internal Notes
@@ -686,7 +689,7 @@ export function ShopModal({
                       internalNotes: e.target.value,
                     }))
                   }
-                  className="min-h-[120px] rounded-2xl text-[13px]"
+                  className="min-h-[120px] rounded-xl text-[13px]"
                 />
               </div>
 
@@ -704,7 +707,7 @@ export function ShopModal({
                       discountNotes: e.target.value,
                     }))
                   }
-                  className="min-h-[120px] rounded-2xl text-[13px]"
+                  className="min-h-[120px] rounded-xl text-[13px]"
                 />
               </div>
             </div>
@@ -713,7 +716,7 @@ export function ShopModal({
 
             <div className="space-y-3">
               <div>
-                <h3 className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">
+                <h3 className="text-[11px] font-medium tracking-[0.14em] text-muted-foreground">
                   Attachments
                 </h3>
 
@@ -722,7 +725,7 @@ export function ShopModal({
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-dashed border-border bg-muted/50 p-4">
+              <div className="rounded-xl border border-dashed border-border bg-muted/50 p-4">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -753,7 +756,7 @@ export function ShopModal({
                     {pendingUploads.map((p) => (
                       <div
                         key={p.id}
-                        className="rounded-xl border border-border bg-background/40 px-3 py-2 transition-all animate-in fade-in slide-in-from-top-1"
+                        className="rounded-xl border border-border bg-background/40 px-3 py-2 transition-colors animate-in fade-in slide-in-from-top-1"
                       >
                         <div className="flex items-center gap-3">
                           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10">
@@ -763,7 +766,7 @@ export function ShopModal({
                             <p className="truncate text-[12px] text-foreground">
                               {p.name}
                             </p>
-                            <p className="text-[10px] text-muted-foreground">
+                            <p className="text-[11px] text-muted-foreground">
                               Uploading… {Math.round(p.progress)}%
                             </p>
                           </div>
@@ -793,7 +796,7 @@ export function ShopModal({
                             <p className="truncate text-[12px] text-foreground">
                               {attachment.name}
                             </p>
-                            <p className="text-[10px] text-muted-foreground">
+                            <p className="text-[11px] text-muted-foreground">
                               {attachment.size
                                 ? `${Math.round(attachment.size / 1024)} KB · `
                                 : ""}
@@ -820,7 +823,7 @@ export function ShopModal({
           </div>
         </div>
 
-        <div className="flex justify-end gap-2 border-t border-border px-6 py-4">
+        <div className="flex shrink-0 justify-end gap-2 border-t border-border px-4 py-4 sm:px-6">
           <Button
             variant="outline"
             onClick={onClose}

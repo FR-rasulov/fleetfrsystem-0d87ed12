@@ -74,7 +74,7 @@ export function AccessStatusScreen({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -10, scale: 0.98 }}
             transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="rounded-2xl border border-border/60 bg-card/50 backdrop-blur p-8 shadow-2xl text-center"
+            className="rounded-xl border border-border/60 bg-card/50 backdrop-blur p-8 shadow-2xl text-center"
           >
             <div className="relative mx-auto mb-6 h-20 w-20">
               {status === "pending" && (

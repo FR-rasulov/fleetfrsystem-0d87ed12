@@ -182,12 +182,17 @@ export default function ControlPanel() {
         </div>
       )}
 
-      <Tabs value={tab} onValueChange={setTab}>          <TabsList className="mb-4 overflow-x-auto w-full justify-start">
-          <TabsTrigger value="overview" className="shrink-0">Overview</TabsTrigger>
-          <TabsTrigger value="statuses" className="shrink-0">Status Analytics</TabsTrigger>
-          <TabsTrigger value="agents" className="shrink-0">Agent Performance</TabsTrigger>
-          <TabsTrigger value="timetable" className="shrink-0">Timetable</TabsTrigger>
-        </TabsList>
+      <Tabs value={tab} onValueChange={setTab}>
+        <div className="relative mb-4">
+          <TabsList className="h-auto min-h-10 overflow-x-auto w-full justify-start p-1 gap-1.5 scrollbar-none">
+            <TabsTrigger value="overview" className="shrink-0">Overview</TabsTrigger>
+            <TabsTrigger value="statuses" className="shrink-0">Status Analytics</TabsTrigger>
+            <TabsTrigger value="agents" className="shrink-0">Agent Performance</TabsTrigger>
+            <TabsTrigger value="timetable" className="shrink-0">Timetable</TabsTrigger>
+          </TabsList>
+          {/* Edge fade — signals more tabs are scrollable on narrow screens */}
+          <div className="pointer-events-none absolute inset-y-0 right-0 w-8 rounded-r-md bg-gradient-to-l from-muted to-transparent sm:hidden" />
+        </div>
 
         {/* OVERVIEW */}
         <TabsContent value="overview" className="space-y-4">
@@ -244,7 +249,7 @@ export default function ControlPanel() {
                             <span className="text-sm font-medium truncate">{user.name}</span>
                             <span
                               className={cn(
-                                'shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums border',
+                                'shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded-full tabular-nums border',
                                 load > 0
                                   ? 'border-primary/20 bg-primary/10 text-primary'
                                   : 'border-border bg-muted/40 text-muted-foreground',
@@ -333,7 +338,7 @@ export default function ControlPanel() {
                       </button>
                       <div className="min-w-0 flex-1">
                         <p className="text-xs leading-relaxed whitespace-pre-wrap break-words">{note.text}</p>
-                        <p className="text-[10px] text-muted-foreground/60 mt-0.5">
+                        <p className="text-[11px] text-muted-foreground/60 mt-0.5">
                           {note.author} · <RelativeTime date={note.createdAt} />
                         </p>
                       </div>
@@ -377,9 +382,9 @@ export default function ControlPanel() {
                       <table className="border-separate border-spacing-0.5">
                         <thead>
                           <tr>
-                            <th className="text-[10px] font-medium text-muted-foreground text-left pr-2 sticky left-0 bg-background">Agent</th>
+                            <th className="text-[11px] font-medium text-muted-foreground text-left pr-2 sticky left-0 bg-background">Agent</th>
                             {heatmap.days.map(d => (
-                              <th key={d.key} className="text-[9px] font-normal text-muted-foreground px-1 [writing-mode:vertical-rl] rotate-180 h-12 align-bottom">
+                              <th key={d.key} className="text-[11px] font-normal text-muted-foreground px-1 [writing-mode:vertical-rl] rotate-180 h-12 align-bottom">
                                 {d.label}
                               </th>
                             ))}
@@ -392,7 +397,7 @@ export default function ControlPanel() {
                               {row.cells.map(c => (
                                 <td key={c.day} className="p-0">
                                   <div
-                                    className="h-6 w-6 rounded text-[10px] flex items-center justify-center font-medium"
+                                    className="h-6 w-6 rounded text-[11px] flex items-center justify-center font-medium"
                                     style={{ backgroundColor: heatColor(c.count, heatmap.globalMax) }}
                                     title={`${c.count} case${c.count === 1 ? '' : 's'} on ${c.day}`}
                                   >
@@ -478,11 +483,11 @@ export default function ControlPanel() {
               <table className="w-full min-w-[500px]">
                 <thead>
                   <tr className="border-b border-border">
-                    <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Agent</th>
-                    <th className="text-right text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Total</th>
-                    <th className="text-right text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Done</th>
-                    <th className="text-right text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Active</th>
-                    <th className="text-right text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Efficiency</th>
+                    <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">Agent</th>
+                    <th className="text-right text-[11px] font-medium text-muted-foreground px-4 py-2.5">Total</th>
+                    <th className="text-right text-[11px] font-medium text-muted-foreground px-4 py-2.5">Done</th>
+                    <th className="text-right text-[11px] font-medium text-muted-foreground px-4 py-2.5">Active</th>
+                    <th className="text-right text-[11px] font-medium text-muted-foreground px-4 py-2.5">Efficiency</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -511,7 +516,7 @@ function MetricCard({ label, value, accent }: { label: string; value: number; ac
   return (
     <Card>
       <CardContent className="p-4">
-        <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">{label}</div>
+        <div className="text-[11px] text-muted-foreground font-medium">{label}</div>
         <div className="text-2xl font-semibold mt-1" style={accent ? { color: accent } : undefined}>{value}</div>
       </CardContent>
     </Card>

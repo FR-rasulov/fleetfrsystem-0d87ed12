@@ -119,11 +119,12 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[85dvh] flex flex-col p-4 sm:p-6 rounded-xl sm:rounded-xl overflow-hidden">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{vehicle ? 'Edit Vehicle' : 'Add Vehicle'}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 mt-2">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 mt-2 gap-4">
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1 -mr-1">
           {/* Company selector - required for creation, always visible */}
           <div className="space-y-1.5">
             <Label className="text-xs">Company *</Label>
@@ -320,7 +321,9 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
             )}
           </div>
 
-          <div className="flex justify-end gap-2">
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-border pt-3 bg-background/95 backdrop-blur shrink-0">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={!unitNumber}>{vehicle ? 'Update' : 'Add Vehicle'}</Button>
           </div>

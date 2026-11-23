@@ -206,7 +206,7 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
       {/* Toolbar */}
       <div className="flex items-center justify-between flex-wrap gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Range</span>
+          <span className="text-[11px] text-muted-foreground font-medium">Range</span>
           <Select value={range} onValueChange={(v) => setRange(v as RangeKey)}>
             <SelectTrigger className="h-8 w-[140px] text-xs">
               <SelectValue />
@@ -223,14 +223,81 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
         </Button>
       </div>
 
-      {/* Grid */}
-      <div className="surface-1 rounded-lg border border-border overflow-x-auto">
+      {/* Mobile card breakdown — one card per vehicle, newest weeks first */}
+      <div className="space-y-2 md:hidden">
+        {vehicles.map(v => {
+          const streak = streakFor(v.id);
+          const warn = vehicleWarn(v.id);
+          return (
+            <div key={v.id} className="surface-1 rounded-lg border border-border p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 flex-wrap min-w-0">
+                  <span className="text-sm font-mono font-semibold">{v.unitNumber}</span>
+                  <span className="text-[11px] text-muted-foreground">{v.type}</span>
+                  {streak >= 2 && (
+                    <span className="text-[11px] inline-flex items-center gap-0.5 text-orange-500 font-medium" title={`${streak} week streak`}>
+                      <Flame className="h-3 w-3" />{streak}
+                    </span>
+                  )}
+                  {warn && (
+                    <span
+                      className={`text-[11px] inline-flex items-center gap-0.5 ${warn.kind === 'missed' ? 'text-destructive' : 'text-amber-500'}`}
+                      title={warn.label}
+                    >
+                      {warn.kind === 'missed' ? <AlertTriangle className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[11px] text-muted-foreground shrink-0">{weeks.length} wk</span>
+              </div>
+
+              <div className="space-y-1.5">
+                {weeks.map(w => {
+                  const { insp, effectiveStatusId } = getCell(v.id, w);
+                  const status = state.inspectionStatuses.find(s => s.id === effectiveStatusId);
+                  const hasAttach = insp.attachments.length > 0;
+                  const cellChecks = inspectionChecks[inspectionCheckKey(v.id, w)];
+                  const issueCount = cellChecks?.filter(c => c.result === 'issue').length ?? 0;
+                  return (
+                    <button
+                      key={w}
+                      onClick={() => setEditorCell({ vehicleId: v.id, weekStart: w })}
+                      className="flex min-h-[44px] w-full items-center gap-2 rounded-md border px-2.5 py-2 text-left transition-colors"
+                      style={{
+                        backgroundColor: status ? `${status.color}1a` : undefined,
+                        borderColor: status ? `${status.color}55` : undefined,
+                      }}
+                      title={status?.name}
+                    >
+                      <span className="w-[68px] shrink-0 text-[11px] font-medium text-muted-foreground tabular-nums">
+                        {fmtWeekShort(w)}
+                      </span>
+                      <span className="flex-1 min-w-0 text-[11px] font-medium truncate" style={{ color: status?.color }}>
+                        {status?.name || '—'}
+                      </span>
+                      {issueCount > 0 && (
+                        <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-rose-500 shrink-0">
+                          <AlertTriangle className="h-2.5 w-2.5" />{issueCount}
+                        </span>
+                      )}
+                      {hasAttach && <Paperclip className="h-3 w-3 shrink-0 opacity-70" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Desktop grid */}
+      <div className="surface-1 hidden md:block rounded-lg border border-border overflow-x-auto">
         <table className="w-full min-w-[700px]">
           <thead>
             <tr className="border-b border-border bg-accent/20">
-              <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-3 py-2.5 sticky left-0 bg-accent/20 z-10 w-[180px]">Vehicle</th>
+              <th className="text-left text-[11px] font-medium text-muted-foreground px-3 py-2.5 sticky left-0 bg-accent/20 z-10 w-[180px]">Vehicle</th>
               {weeks.map(w => (
-                <th key={w} className="text-center text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-2 py-2.5 min-w-[90px]">
+                <th key={w} className="text-center text-[11px] font-medium text-muted-foreground px-2 py-2.5 min-w-[90px]">
                   {fmtWeekShort(w)}
                 </th>
               ))}
@@ -245,15 +312,15 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
                   <td className="px-3 py-2 align-middle sticky left-0 bg-card z-10">
                     <div className="flex items-center gap-1.5 flex-wrap">
                       <span className="text-xs font-mono font-semibold">{v.unitNumber}</span>
-                      <span className="text-[10px] text-muted-foreground">{v.type}</span>
+                      <span className="text-[11px] text-muted-foreground">{v.type}</span>
                       {streak >= 2 && (
-                        <span className="text-[10px] inline-flex items-center gap-0.5 text-orange-500 font-medium" title={`${streak} week streak`}>
+                        <span className="text-[11px] inline-flex items-center gap-0.5 text-orange-500 font-medium" title={`${streak} week streak`}>
                           <Flame className="h-3 w-3" />{streak}
                         </span>
                       )}
                       {warn && (
                         <span
-                          className={`text-[10px] inline-flex items-center gap-0.5 ${warn.kind === 'missed' ? 'text-destructive' : 'text-amber-500'}`}
+                          className={`text-[11px] inline-flex items-center gap-0.5 ${warn.kind === 'missed' ? 'text-destructive' : 'text-amber-500'}`}
                           title={warn.label}
                         >
                           {warn.kind === 'missed' ? <AlertTriangle className="h-3 w-3" /> : <Clock className="h-3 w-3" />}
@@ -272,7 +339,7 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
                       <td key={w} className="px-1.5 py-1.5 text-center align-middle">
                         <button
                           onClick={() => setEditorCell({ vehicleId: v.id, weekStart: w })}
-                          className="w-full rounded-md border px-2 py-1 text-[11px] font-medium transition-all hover:scale-[1.02]"
+                          className="w-full rounded-md border px-2 py-1 text-[11px] font-medium transition-colors"
                           style={{
                             backgroundColor: status ? `${status.color}1a` : undefined,
                             borderColor: status ? `${status.color}55` : undefined,
@@ -285,12 +352,12 @@ export function WeeklyInspections({ companyId }: { companyId: string }) {
                             {hasAttach && <Paperclip className="h-2.5 w-2.5 opacity-70" />}
                           </div>
                           {issueCount > 0 && (
-                            <div className="mt-0.5 inline-flex items-center gap-0.5 text-[9px] font-semibold text-rose-500">
+                            <div className="mt-0.5 inline-flex items-center gap-0.5 text-[11px] font-semibold text-rose-500">
                               <AlertTriangle className="h-2.5 w-2.5" />{issueCount} issue{issueCount === 1 ? '' : 's'}
                             </div>
                           )}
                           {isReal && insp.createdBy && (
-                            <div className="text-[9px] text-muted-foreground/50 mt-0.5 truncate max-w-full leading-tight">
+                            <div className="text-[11px] text-muted-foreground/50 mt-0.5 truncate max-w-full leading-tight">
                               by {insp.createdBy.displayName}
                             </div>
                           )}
@@ -431,7 +498,7 @@ function InspectionEditor({
 
         <div className="space-y-3">
           <div>
-            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Status</label>
+            <label className="text-[11px] text-muted-foreground font-medium">Status</label>
             <Select value={statusId} onValueChange={setStatusId}>
               <SelectTrigger className="mt-1"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -448,16 +515,16 @@ function InspectionEditor({
           </div>
 
           <div>
-            <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Notes</label>
+            <label className="text-[11px] text-muted-foreground font-medium">Notes</label>
             <Textarea value={notes} onChange={e => setNotes(e.target.value)} className="mt-1 min-h-[80px]" spellCheck />
           </div>
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">
+              <label className="text-[11px] text-muted-foreground font-medium">
                 Multi-point checklist
               </label>
-              <span className="text-[10px] text-muted-foreground tabular-nums">
+              <span className="text-[11px] text-muted-foreground tabular-nums">
                 {okCount} ok · <span className={issueCount ? 'text-rose-500 font-semibold' : ''}>{issueCount} issue{issueCount === 1 ? '' : 's'}</span>
               </span>
             </div>
@@ -474,7 +541,7 @@ function InspectionEditor({
                           key={r}
                           type="button"
                           onClick={() => setResult(idx, r)}
-                          className={`text-[10px] px-1.5 py-0.5 rounded border transition-colors ${
+                          className={`text-[11px] px-1.5 py-0.5 rounded border transition-colors ${
                             active
                               ? r === 'ok'
                                 ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-500 font-semibold'
@@ -496,7 +563,7 @@ function InspectionEditor({
 
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-[11px] uppercase tracking-wider text-muted-foreground font-medium">Attachments</label>
+              <label className="text-[11px] text-muted-foreground font-medium">Attachments</label>
               <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={uploading}>
                 <Plus className="h-3.5 w-3.5 mr-1" /> {uploading ? `Uploading ${pendingUploads.length}…` : 'Add files'}
               </Button>
@@ -518,7 +585,7 @@ function InspectionEditor({
                     ) : a.type === 'video' ? (
                       <video src={a.url} className="w-full h-20 object-cover" />
                     ) : (
-                      <a href={a.url} target="_blank" rel="noopener" className="flex items-center justify-center h-20 text-[10px] p-1 text-center break-all">{a.name}</a>
+                      <a href={a.url} target="_blank" rel="noopener" className="flex items-center justify-center h-20 text-[11px] p-1 text-center break-all">{a.name}</a>
                     )}
                     <button
                       onClick={() => setAtts(prev => prev.filter(x => x.id !== a.id))}
@@ -582,7 +649,7 @@ function StatusManager({
               <Input value={s.name} onChange={e => {
                 const next = [...list]; next[i] = { ...s, name: e.target.value }; setList(next);
               }} className="h-7 text-sm flex-1" />
-              <label className="text-[10px] text-muted-foreground flex items-center gap-1">
+              <label className="text-[11px] text-muted-foreground flex items-center gap-1">
                 <input type="checkbox" checked={!!s.isFinal} onChange={e => {
                   const next = [...list]; next[i] = { ...s, isFinal: e.target.checked }; setList(next);
                 }} />

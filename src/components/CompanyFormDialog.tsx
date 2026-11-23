@@ -140,11 +140,12 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
+      <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[85dvh] flex flex-col p-4 sm:p-6 rounded-xl sm:rounded-xl overflow-hidden">
+        <DialogHeader className="shrink-0">
           <DialogTitle>{company ? 'Edit Company' : 'Add Company'}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit} className="space-y-4 mt-2">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 mt-2 gap-4">
+          <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1 -mr-1">
           {/* Logo + Name */}
           <div className="flex items-start gap-4">
             <div className="shrink-0">
@@ -155,13 +156,13 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
                 ) : (
                   <span className="text-xl font-semibold text-muted-foreground">{initials || <Building2 className="h-6 w-6" />}</span>
                 )}
-                <span className="absolute inset-0 bg-background/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[10px] text-foreground">
+                <span className="absolute inset-0 bg-background/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[11px] text-foreground">
                   <Upload className="h-4 w-4" />
                 </span>
               </button>
               <UploadProgressBar active={uploadingLogo} label="Uploading logo…" className="w-full mt-2" />
               <input ref={logoRef} type="file" accept="image/*" className="hidden" onChange={handleLogoUpload} />
-              <p className="text-[10px] text-muted-foreground text-center mt-1">{uploadingLogo ? 'Uploading…' : 'Logo'}</p>
+              <p className="text-[11px] text-muted-foreground text-center mt-1">{uploadingLogo ? 'Uploading…' : 'Logo'}</p>
             </div>
             <div className="flex-1 space-y-3">
               <div className="space-y-1.5">
@@ -282,7 +283,9 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
             )}
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-border pt-3 bg-background/95 backdrop-blur shrink-0">
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
             <Button type="submit" disabled={!name || !state}>{company ? 'Update' : 'Create'}</Button>
           </div>
@@ -315,7 +318,7 @@ function ContactGroup({
       ) : (
         <div className="space-y-2">
           {contacts.map(c => (
-            <div key={c.id} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 items-center bg-accent/20 rounded-md px-2 py-1.5">
+            <div key={c.id} className="grid grid-cols-1 sm:grid-cols-[1fr_1fr_1fr_auto] gap-2 items-center bg-accent/20 rounded-md px-2 py-1.5">
               <Input value={c.name} onChange={e => onUpdate(c.id, { name: e.target.value })} placeholder="Name" className="h-7 text-xs" />
               <Input value={c.phone || ''} onChange={e => onUpdate(c.id, { phone: e.target.value })} placeholder="Phone" className="h-7 text-xs" />
               <Input value={c.email || ''} onChange={e => onUpdate(c.id, { email: e.target.value })} placeholder="Email" className="h-7 text-xs" />

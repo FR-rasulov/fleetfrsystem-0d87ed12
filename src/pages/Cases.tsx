@@ -300,13 +300,13 @@ export default function Cases() {
           <button
             onClick={() => setStatusFilter('all')}
             className={cn(
-              'shrink-0 snap-start rounded-lg border px-2.5 sm:px-3 py-2 text-left transition-all',
+              'shrink-0 snap-start rounded-lg border px-2.5 sm:px-3 py-2 text-left transition-colors',
               statusFilter === 'all'
                 ? 'border-primary/40 bg-primary/10 ring-1 ring-primary/30'
                 : 'border-border bg-card hover:border-primary/20'
             )}
           >
-            <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Total</div>
+            <div className="text-[11px] text-muted-foreground font-medium">Total</div>
             <div className="text-base sm:text-lg font-semibold leading-tight">{state.cases.length}</div>
           </button>
           {statusCounts.map(({ status, count }) => {
@@ -316,7 +316,7 @@ export default function Cases() {
                 key={status.id}
                 onClick={() => setStatusFilter(active ? 'all' : status.id)}
                 className={cn(
-                  'shrink-0 snap-start rounded-lg border px-2.5 sm:px-3 py-2 text-left transition-all',
+                  'shrink-0 snap-start rounded-lg border px-2.5 sm:px-3 py-2 text-left transition-colors',
                   active ? 'ring-1' : 'hover:border-primary/20',
                 )}
                 style={{
@@ -326,7 +326,7 @@ export default function Cases() {
                   '--tw-ring-color': active ? `${status.color}66` : undefined,
                 }}
               >
-                <div className="flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-medium" style={{ color: status.color }}>
+                <div className="flex items-center gap-1.5 text-[11px] font-medium" style={{ color: status.color }}>
                   <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: status.color }} />
                   {status.name}
                 </div>
@@ -425,7 +425,7 @@ export default function Cases() {
             </SelectContent>
           </Select>
           <Button variant="ghost" size="sm" className="h-8 ml-auto gap-1 text-xs" onClick={clearSelection}>
-            <X className="h-3.5 w-3.5" /> Clear <kbd className="hidden sm:inline ml-1 px-1 rounded border border-border font-mono text-[10px]">Esc</kbd>
+            <X className="h-3.5 w-3.5" /> Clear <kbd className="hidden sm:inline ml-1 px-1 rounded border border-border font-mono text-[11px]">Esc</kbd>
           </Button>
         </div>
       )}
@@ -497,16 +497,16 @@ export default function Cases() {
                   <th className="w-10 pl-4 py-2.5">
                     <Checkbox checked={allSelected ? true : someSelected ? 'indeterminate' : false} onCheckedChange={toggleAll} aria-label="Select all cases" />
                   </th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Case #</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Vehicle</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden xl:table-cell">Model • Year</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden xl:table-cell">VIN</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Driver</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Company</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden lg:table-cell">Issue</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5">Status</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden md:table-cell">Paid</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-4 py-2.5 hidden sm:table-cell">Date</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">Case #</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">Vehicle</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5 hidden xl:table-cell">Model • Year</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5 hidden xl:table-cell">VIN</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5 hidden md:table-cell">Driver</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">Company</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5 hidden lg:table-cell">Issue</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">Status</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5 hidden md:table-cell">Paid</th>
+                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5 hidden sm:table-cell">Date</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -555,7 +555,7 @@ export default function Cases() {
                                   Paid ${total.toFixed(2)}
                                 </span>
                                 {savings && savings.total > 0 && (
-                                  <span className="inline-flex items-center text-[10px] px-1.5 py-0.5 rounded-md border border-emerald-500/15 bg-emerald-500/5 text-emerald-500/80 font-medium whitespace-nowrap">
+                                  <span className="inline-flex items-center text-[11px] px-1.5 py-0.5 rounded-md border border-emerald-500/15 bg-emerald-500/5 text-emerald-500/80 font-medium whitespace-nowrap">
                                     Saved $${savings.total.toFixed(2)}
                                   </span>
                                 )}

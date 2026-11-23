@@ -179,7 +179,10 @@ export default function Dashboard() {
     <div className="max-w-6xl mx-auto animate-fade-in">
       <div className="mb-6 sm:mb-8 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+          <div className="flex items-baseline gap-2.5">
+            <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
+            <span className="text-xs text-muted-foreground tabular-nums">{periodBadge}</span>
+          </div>
           <p className="text-sm text-muted-foreground mt-1">Fleet operations overview</p>
         </div>
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
@@ -187,7 +190,7 @@ export default function Dashboard() {
           <div className="flex bg-muted/50 rounded-md p-0.5 border border-border">
             <button
               onClick={() => setDashboardPeriod('this-month')}
-              className={`px-3 py-1.5 text-xs font-medium rounded transition-all ${
+              className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
                 dashboardPeriod === 'this-month'
                   ? 'bg-background text-foreground shadow-sm border border-border'
                   : 'text-muted-foreground hover:text-foreground'
@@ -197,7 +200,7 @@ export default function Dashboard() {
             </button>
             <button
               onClick={() => setDashboardPeriod('all-time')}
-              className={`px-3 py-1.5 text-xs font-medium rounded transition-all ${
+              className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
                 dashboardPeriod === 'all-time'
                   ? 'bg-background text-foreground shadow-sm border border-border'
                   : 'text-muted-foreground hover:text-foreground'
@@ -226,7 +229,6 @@ export default function Dashboard() {
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2 min-w-0">
                 <span className="text-xs font-medium text-muted-foreground">{s.label}</span>
-                <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">{periodBadge}</span>
               </div>
               <s.icon className={`h-4 w-4 ${s.accent} shrink-0`} />
             </div>
@@ -240,8 +242,7 @@ export default function Dashboard() {
         <div className="surface-1 rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Total Paid</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">{periodBadge}</span>
+              <span className="text-[11px] font-medium text-muted-foreground">Total Paid</span>
             </div>
             <CreditCard className="h-4 w-4 text-emerald-500" />
           </div>
@@ -255,8 +256,7 @@ export default function Dashboard() {
         <div className="surface-1 rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Total Saved</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">{periodBadge}</span>
+              <span className="text-[11px] font-medium text-muted-foreground">Total Saved</span>
             </div>
             <PiggyBank className="h-4 w-4 text-emerald-500" />
           </div>
@@ -280,8 +280,7 @@ export default function Dashboard() {
         <div className="surface-1 rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Most Common Issue</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">{periodBadge}</span>
+              <span className="text-[11px] font-medium text-muted-foreground">Most Common Issue</span>
             </div>
             <Flame className="h-4 w-4 text-amber-500" />
           </div>
@@ -297,8 +296,7 @@ export default function Dashboard() {
         <div className="surface-1 rounded-lg border border-border p-4">
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <span className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">Most Expensive Category</span>
-              <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/50 text-muted-foreground/70 font-medium">{periodBadge}</span>
+              <span className="text-[11px] font-medium text-muted-foreground">Most Expensive Category</span>
             </div>
             <DollarSign className="h-4 w-4 text-emerald-500" />
           </div>
@@ -338,7 +336,7 @@ export default function Dashboard() {
               onClick={() => navigate(a.to)}
               className="px-2 sm:px-4 py-3 text-left hover:bg-accent/30 transition-colors"
             >
-              <div className="text-[10px] uppercase tracking-wider font-medium text-muted-foreground">{a.label}</div>
+              <div className="text-[11px] font-medium text-muted-foreground">{a.label}</div>
               <div className={`text-xl font-semibold tabular-nums mt-0.5 ${a.cls}`}>{a.count}</div>
             </button>
           ))}
@@ -366,7 +364,7 @@ export default function Dashboard() {
                 onClick={() => navigate(`/companies?company=${v.companyId}`)}
               className="w-full flex items-center gap-3 px-3 sm:px-5 py-3 text-left hover:bg-accent/30 transition-colors"
             >
-                <div className={`text-[10px] font-semibold px-2 py-1 rounded border tabular-nums ${tone.cls}`}>{tone.label}</div>
+                <div className={`text-[11px] font-semibold px-2 py-1 rounded border tabular-nums ${tone.cls}`}>{tone.label}</div>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-semibold flex items-center gap-2">
                     <span className="font-mono">Unit {v.unitNumber}</span>
@@ -413,7 +411,7 @@ export default function Dashboard() {
                     </div>
                     <div className="h-1.5 bg-accent rounded-full overflow-hidden">
                       <div
-                        className="h-full rounded-full transition-all"
+                        className="h-full rounded-full transition-colors"
                         style={{ width: `${pct}%`, backgroundColor: s.color }}
                       />
                     </div>
@@ -519,7 +517,7 @@ function DistributionList({ items, colorMap }: { items: { key: string; count: nu
               </span>
             </div>
             <div className="h-1.5 bg-accent rounded-full overflow-hidden">
-              <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, backgroundColor: color }} />
+              <div className="h-full rounded-full transition-colors" style={{ width: `${pct}%`, backgroundColor: color }} />
             </div>
           </div>
         );
@@ -534,7 +532,7 @@ function fleetStatusColor(s: string): string {
   if (lc.includes('not active')) return 'hsl(220 9% 46%)';
   if (lc.includes('not ready')) return 'hsl(38 92% 50%)';
   if (lc.includes('ready')) return 'hsl(199 89% 48%)';
-  if (lc.includes('yard')) return 'hsl(258 90% 66%)';
+  if (lc.includes('yard')) return 'hsl(232 8% 58%)';
   if (lc.includes('parking')) return 'hsl(215 20% 55%)';
   return 'hsl(220 9% 46%)';
 }
@@ -542,7 +540,7 @@ function fleetStatusColor(s: string): string {
 function ownershipColor(o: string): string {
   if (o.startsWith('Lease')) return 'hsl(38 92% 50%)';
   if (o.startsWith('Owner Operator')) return 'hsl(199 89% 48%)';
-  if (o.startsWith('External')) return 'hsl(258 90% 66%)';
+  if (o.startsWith('External')) return 'hsl(232 8% 58%)';
   if (o.startsWith('Company')) return 'hsl(160 84% 39%)';
   return 'hsl(220 9% 46%)';
 }

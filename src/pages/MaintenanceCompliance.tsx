@@ -472,7 +472,7 @@ export default function MaintenanceCompliance() {
 
         {/* DOT quick filters — one tap, applied across DOT, registration & insurance */}
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mr-1">DOT quick filters</span>
+          <span className="text-[11px] text-muted-foreground font-medium mr-1">DOT quick filters</span>
           <button
             type="button"
             onClick={() => {
@@ -530,13 +530,13 @@ export default function MaintenanceCompliance() {
                 key={c.key}
                 onClick={() => applyQuickFilter(c.key)}
                 className={cn(
-                  'surface-1 rounded-lg border px-4 py-3 text-left transition-all flex items-center justify-between',
+                  'surface-1 rounded-lg border px-4 py-3 text-left transition-colors flex items-center justify-between',
                   c.cls,
                   active && 'ring-2 ring-primary/50 bg-primary/5',
                 )}
               >
                 <div>
-                  <div className="text-[10px] uppercase tracking-wider opacity-80">{c.label}</div>
+                  <div className="text-[11px] opacity-80">{c.label}</div>
                   <div className="text-xl font-semibold mt-0.5 text-foreground tabular-nums">{c.count}</div>
                 </div>
                 <AlertTriangle className="h-4 w-4 opacity-60" />
@@ -564,7 +564,7 @@ export default function MaintenanceCompliance() {
 
         {/* Filters */}
         <div className="space-y-2">
-          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-8 gap-2">
+          <div className="hidden md:grid md:grid-cols-4 lg:grid-cols-8 gap-2">
             <div className="relative col-span-2 md:col-span-2 lg:col-span-2">
               <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
               <Input
@@ -803,19 +803,19 @@ export default function MaintenanceCompliance() {
                     <span className="text-xs text-muted-foreground">{r.companyName}</span>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 whitespace-nowrap', pmTone(r.pmKind))}>
+                    <span className={cn('text-[11px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 whitespace-nowrap', pmTone(r.pmKind))}>
                       <Wrench className="h-2.5 w-2.5" /> {pmLabel(r.pmKind)}
                     </span>
-                    <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 whitespace-nowrap', ct.cls)}>
+                    <span className={cn('text-[11px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 whitespace-nowrap', ct.cls)}>
                       <ShieldCheck className="h-2.5 w-2.5" /> {compLabel(r.comp.kind)}
                     </span>
                     {r.pmRemaining !== null && (
-                      <span className="text-[10px] text-muted-foreground">{r.pmRemaining.toLocaleString()} mi</span>
+                      <span className="text-[11px] text-muted-foreground">{r.pmRemaining.toLocaleString()} mi</span>
                     )}
                     {r.comp.daysRemaining !== null && (
-                      <span className="text-[10px] tabular-nums">{r.comp.daysRemaining}d</span>
+                      <span className="text-[11px] tabular-nums">{r.comp.daysRemaining}d</span>
                     )}
-                    <span className="text-[10px] text-muted-foreground inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                    <span className="text-[11px] text-muted-foreground inline-flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                       Odo
                       <InlineMileage
                         value={r.v.currentMileage}
@@ -845,7 +845,7 @@ export default function MaintenanceCompliance() {
           {/* Desktop table */}
           <div className="hidden lg:block overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur border-b border-border text-[10px] uppercase tracking-wider font-medium text-muted-foreground">
+            <thead className="sticky top-0 z-10 bg-card/95 backdrop-blur border-b border-border text-[11px] font-medium text-muted-foreground">
               <tr>
                 <th className="px-3 py-2.5 text-left"><SortHeader k="unit" label="Unit" /></th>
                 <th className="px-3 py-2.5 text-left"><SortHeader k="company" label="Company" /></th>
@@ -889,10 +889,10 @@ export default function MaintenanceCompliance() {
                       <div className="flex flex-col gap-1">
                         <span>{r.v.unitNumber}</span>
                         <div className="flex flex-col gap-0.5">
-                          <span className={cn('text-[9px] px-1 py-0.5 rounded border inline-flex items-center gap-1 w-fit shrink-0 whitespace-nowrap', pmTone(r.pmKind))}>
+                          <span className={cn('text-[11px] px-1 py-0.5 rounded border inline-flex items-center gap-1 w-fit shrink-0 whitespace-nowrap', pmTone(r.pmKind))}>
                             <Wrench className="h-2.5 w-2.5" /> {pmLabel(r.pmKind)}
                           </span>
-                          <span className={cn('text-[9px] px-1 py-0.5 rounded border inline-flex items-center gap-1 w-fit shrink-0 whitespace-nowrap', ct.cls)}>
+                          <span className={cn('text-[11px] px-1 py-0.5 rounded border inline-flex items-center gap-1 w-fit shrink-0 whitespace-nowrap', ct.cls)}>
                             <ShieldCheck className="h-2.5 w-2.5" /> {compLabel(r.comp.kind)}
                           </span>
                         </div>
@@ -903,7 +903,7 @@ export default function MaintenanceCompliance() {
                     <td className="px-3 py-2 text-xs">{[r.v.model, r.v.year].filter(Boolean).join(' • ') || '—'}</td>
                     <td className="px-3 py-2 text-xs font-mono text-muted-foreground truncate max-w-[160px]" title={r.v.vin}>{r.v.vin || '—'}</td>
                     <td className="px-3 py-2">
-                      <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 whitespace-nowrap', pmTone(r.pmKind))}>
+                      <span className={cn('text-[11px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 whitespace-nowrap', pmTone(r.pmKind))}>
                         {pmLabel(r.pmKind)}
                       </span>
                     </td>
@@ -921,7 +921,7 @@ export default function MaintenanceCompliance() {
                       />
                     </td>
                     <td className="px-3 py-2">
-                      <span className={cn('text-[10px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 whitespace-nowrap', ct.cls)}>
+                      <span className={cn('text-[11px] px-2 py-0.5 rounded-full border inline-flex items-center gap-1 shrink-0 whitespace-nowrap', ct.cls)}>
                         {compLabel(r.comp.kind)}
                       </span>
                     </td>

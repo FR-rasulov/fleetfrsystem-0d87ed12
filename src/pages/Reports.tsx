@@ -266,10 +266,10 @@ export default function Reports() {
 
       {/* Scope tabs */}
       <Tabs value={scope} onValueChange={(v) => setScope(v as Scope)} className="mb-6">
-        <TabsList>
-          <TabsTrigger value="combined">Combined</TabsTrigger>
-          <TabsTrigger value="trucks">Trucks only</TabsTrigger>
-          <TabsTrigger value="trailers">Trailers only</TabsTrigger>
+        <TabsList className="h-auto min-h-10 grid grid-cols-3 w-full p-1 gap-1 sm:inline-flex sm:w-auto">
+          <TabsTrigger value="combined" className="min-h-[40px] text-xs sm:text-sm sm:min-h-0">Combined</TabsTrigger>
+          <TabsTrigger value="trucks" className="min-h-[40px] text-xs sm:text-sm sm:min-h-0">Trucks only</TabsTrigger>
+          <TabsTrigger value="trailers" className="min-h-[40px] text-xs sm:text-sm sm:min-h-0">Trailers only</TabsTrigger>
         </TabsList>
 
         {(['combined', 'trucks', 'trailers'] as Scope[]).map(s => (
@@ -318,7 +318,7 @@ export default function Reports() {
                       <div key={row.vehicleId} className="px-4 sm:px-5 py-2.5 flex items-center justify-between text-sm">
                         <div className="flex items-center gap-2 sm:gap-2.5 min-w-0">
                           <Icon className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                          <span className="text-[10px] uppercase tracking-wider text-muted-foreground hidden sm:inline">{v.type}</span>
+                          <span className="text-[11px] text-muted-foreground hidden sm:inline">{v.type}</span>
                           <span className="font-mono font-semibold">Unit {v.unitNumber}</span>
                           {v.assignedDriver && <span className="text-xs text-muted-foreground truncate hidden md:inline">— {v.assignedDriver}</span>}
                         </div>
@@ -385,7 +385,7 @@ export default function Reports() {
 function SummaryTile({ label, value, icon, highlight, savings }: { label: string; value: string; icon?: React.ReactNode; highlight?: boolean; savings?: boolean }) {
   return (
     <div className={cn('rounded-lg border p-4', savings ? 'border-emerald-500/30 bg-emerald-500/5' : highlight ? 'border-primary/30 bg-primary/5' : 'border-border surface-1')}>
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">{icon}{label}</div>
+      <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">{icon}{label}</div>
       <div className={cn('text-xl font-semibold tabular-nums mt-1', savings && 'text-emerald-500')}>{value}</div>
     </div>
   );
@@ -410,7 +410,7 @@ function DateBtn({ date, onChange }: { date: Date; onChange: (d: Date) => void }
 function Stat({ label, value, savingsStat }: { label: string; value: string; savingsStat?: boolean }) {
   return (
     <div>
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">{label}</div>
+      <div className="text-[11px] text-muted-foreground mb-1">{label}</div>
       <div className={cn('text-base font-semibold tabular-nums', savingsStat && 'text-emerald-500')}>{value}</div>
     </div>
   );

@@ -74,6 +74,42 @@ export interface DevCreateCompanyResult {
   invite_path: string;
 }
 
+/** A top-level tenant. Never a carrier company. */
+export interface DevOrganization {
+  id: string;
+  name: string;
+  slug: string;
+  status: "active" | "suspended" | string;
+  created_at: string;
+  owner_id: string | null;
+  owner_username: string | null;
+  owner_health: "Active" | "Locked" | "Pending Setup" | null;
+  staff_count: number;
+  companies_count: number;
+  trucks_count: number;
+  trailers_count: number;
+  active_cases_count: number;
+  total_cases_count: number;
+  pending_requests_count: number;
+}
+
+export interface DevCreateOrganizationInput {
+  name: string;
+  slug: string;
+  username: string;
+  temp_password?: string;
+  security_word: string;
+}
+
+export interface DevCreateOrganizationResult {
+  ok: true;
+  organization: { id: string; slug: string; name: string; status: string };
+  owner: { id: string; username: string };
+  temp_password: string;
+  security_word_set: boolean;
+  invite_path: string;
+}
+
 export function getDevAdminKey(): string | null {
   try {
     return sessionStorage.getItem(DEV_ADMIN_KEY);
@@ -167,6 +203,30 @@ export async function devCreateCompany(input: {
   security_word_setup: boolean;
 }): Promise<DevCreateCompanyResult> {
   return devCall("create_company", input);
+}
+
+export async function devListOrganizations(): Promise<DevOrganization[]> {
+  const res = await devCall<{ organizations: DevOrganization[] }>("organizations");
+  return res.organizations ?? [];
+}
+
+export async function devCheckOrgSlug(
+  slug: string,
+): Promise<{ slug: string; available: boolean }> {
+  return devCall("check_org_slug", { slug });
+}
+
+export async function devCreateOrganization(
+  input: DevCreateOrganizationInput,
+): Promise<DevCreateOrganizationResult> {
+  return devCall("create_organization", { ...input });
+}
+
+export async function devSetOrganizationStatus(
+  organizationId: string,
+  status: "active" | "suspended",
+): Promise<void> {
+  await devCall("set_organization_status", { organization_id: organizationId, status });
 }
 
 export async function devResetPassword(

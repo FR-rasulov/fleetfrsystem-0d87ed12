@@ -74,7 +74,7 @@ export default function AppLoader() {
             }}
             className="
               flex h-20 w-20 items-center justify-center
-              rounded-3xl
+              rounded-xl
               border border-blue-500/20
               bg-blue-500/10
               backdrop-blur-xl
@@ -93,9 +93,7 @@ export default function AppLoader() {
               {branding.name}
             </h1>
 
-            <p className="mt-2 text-sm tracking-[0.25em] text-slate-500 uppercase">
-              Fleet Intelligence System
-            </p>
+            <p className="mt-2 text-sm text-white/40">Fleet operations</p>
           </div>
         </motion.div>
 
@@ -110,14 +108,7 @@ export default function AppLoader() {
               duration: 2.2,
               ease: "linear",
             }}
-            className="
-              absolute top-0
-              h-full w-24
-              bg-gradient-to-r
-              from-transparent
-              via-blue-500
-              to-transparent
-            "
+            className="absolute top-0 h-full w-24 bg-white/50"
           />
         </div>
 
@@ -152,8 +143,7 @@ export default function AppLoader() {
             text-sm
             tracking-[0.3em]
             text-slate-500
-            uppercase
-          "
+            "
         >
           Synchronizing Fleet Operations
         </motion.p>

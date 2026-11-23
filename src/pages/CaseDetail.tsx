@@ -245,7 +245,7 @@ function SystemLog({ log }: { log: ActivityLogEntry }) {
         )}{" "}
         {log.message}
       </p>
-      <span className="text-[10px] text-muted-foreground/40 whitespace-nowrap">
+      <span className="text-[11px] text-muted-foreground/40 whitespace-nowrap">
         {formatActivityTimestamp(log.createdAt)}
       </span>
     </div>
@@ -288,7 +288,7 @@ function MetaBubble({
     >
       <div
         id={`msg-${log.id}`}
-        className={`max-w-[70%] cursor-pointer rounded-2xl px-3 py-2 border ${isPayment ? "bg-emerald-500/10 border-emerald-500/25" : "bg-violet-500/10 border-violet-500/25"} [overflow-wrap:anywhere]`}
+        className={`max-w-[70%] cursor-pointer rounded-xl px-3 py-2 border ${isPayment ? "bg-emerald-500/10 border-emerald-500/25" : "bg-violet-500/10 border-violet-500/25"} [overflow-wrap:anywhere]`}
       >
         {actorName && (
           <div className="text-[11px] font-medium text-muted-foreground/80 mb-1">
@@ -299,7 +299,7 @@ function MetaBubble({
           <>
             <div className="flex items-center gap-2 mb-1">
               <DollarSign className="h-3.5 w-3.5 text-emerald-500" />
-              <span className="text-[10px] font-medium text-emerald-500/80 uppercase tracking-wider">
+              <span className="text-[11px] font-medium text-emerald-500/80">
                 Payment
               </span>
             </div>
@@ -357,7 +357,7 @@ function MetaBubble({
           </div>
         ) : null}
         <div className="flex items-center justify-end gap-1.5 mt-1">
-          <span className="text-[10px] text-muted-foreground/70">
+          <span className="text-[11px] text-muted-foreground/70">
             {formatActivityTimestamp(log.createdAt)}
           </span>
         </div>
@@ -382,7 +382,7 @@ function AttachmentsExpandable({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <div className="transition-all duration-200 ease-out">
+    <div className="transition-colors duration-200 ease-out">
       <div
         className={`${expanded ? "" : "max-h-[400px]"} overflow-y-auto pr-1 transition-[max-height] duration-300 ease-out`}
       >
@@ -391,7 +391,7 @@ function AttachmentsExpandable({ children }: { children: React.ReactNode }) {
       {overflows && (
         <button
           onClick={() => setExpanded((e) => !e)}
-          className="mt-2 w-full text-[11px] uppercase tracking-wider text-primary hover:text-primary/80 transition-colors py-1.5 rounded hover:bg-primary/5"
+          className="mt-2 w-full text-[11px] text-primary hover:text-primary/80 transition-colors py-1.5 rounded hover:bg-primary/5"
         >
           {expanded ? "Show less" : "Show all"}
         </button>
@@ -1231,9 +1231,9 @@ export default function CaseDetail() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start lg:items-stretch lg:flex-1 lg:min-h-0">
         {/* Left: Info + Payments + Service Stops + Attachments */}
-        <div className="lg:col-span-1 flex flex-col gap-4 transition-all duration-200 ease-out lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-          <div className="surface-1 rounded-2xl border border-white/[0.06] p-5">
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-3">
+        <div className="lg:col-span-1 flex flex-col gap-4 transition-colors duration-200 ease-out lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+          <div className="surface-1 rounded-xl border border-white/[0.06] p-5">
+            <h3 className="text-xs font-semibold text-muted-foreground mb-3">
               Details
             </h3>
             <div className="space-y-2.5">
@@ -1423,9 +1423,9 @@ export default function CaseDetail() {
           </div>
 
           {/* Payments */}
-          <div className="surface-1 rounded-2xl border border-white/[0.06] p-5">
+          <div className="surface-1 rounded-xl border border-white/[0.06] p-5">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <h3 className="text-xs font-semibold text-muted-foreground">
                 Payments
               </h3>
               <Button
@@ -1457,7 +1457,7 @@ export default function CaseDetail() {
                   </SelectContent>
                 </Select>
                 <div className="border-t border-border pt-2 mt-2 space-y-2">
-                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Savings Tracking</p>
+                  <p className="text-[11px] font-semibold text-muted-foreground">Savings Tracking</p>
                   <Input
                     type="number"
                     placeholder="Original amount (e.g. 700)"
@@ -1491,14 +1491,14 @@ export default function CaseDetail() {
                   />
                 </div>
                 <div className="border-t border-border pt-2 mt-2 space-y-2">
-                  <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Cost Split</p>
+                  <p className="text-[11px] font-semibold text-muted-foreground">Cost Split</p>
                   <div className="grid grid-cols-2 gap-2">
                     <Input type="number" placeholder="Parts $" value={payParts} onChange={(e) => setPayParts(e.target.value)} />
                     <Input type="number" placeholder="Labor $" value={payLabor} onChange={(e) => setPayLabor(e.target.value)} />
                     <Input type="number" placeholder="Towing $" value={payTowing} onChange={(e) => setPayTowing(e.target.value)} />
                     <Input type="number" placeholder="Other $" value={payOther} onChange={(e) => setPayOther(e.target.value)} />
                   </div>
-                  <p className="text-[10px] text-muted-foreground">Optional — appears in client expense reports.</p>
+                  <p className="text-[11px] text-muted-foreground">Optional — appears in client expense reports.</p>
                 </div>
                 <Button
                   size="sm"
@@ -1548,7 +1548,7 @@ export default function CaseDetail() {
                           </SelectContent>
                         </Select>
                         <div className="border-t border-border pt-2 space-y-2">
-                          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Savings Tracking</p>
+                          <p className="text-[11px] font-semibold text-muted-foreground">Savings Tracking</p>
                           <Input
                             type="number"
                             placeholder="Original amount"
@@ -1584,7 +1584,7 @@ export default function CaseDetail() {
                           />
                         </div>
                                                 <div className="border-t border-border pt-2 space-y-2">
-                          <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider">Cost Split</p>
+                          <p className="text-[11px] font-semibold text-muted-foreground">Cost Split</p>
                           <div className="grid grid-cols-2 gap-2">
                             <Input type="number" placeholder="Parts $" value={editPayParts} onChange={(e) => setEditPayParts(e.target.value)} className="h-7 text-sm" />
                             <Input type="number" placeholder="Labor $" value={editPayLabor} onChange={(e) => setEditPayLabor(e.target.value)} className="h-7 text-sm" />
@@ -1615,7 +1615,7 @@ export default function CaseDetail() {
                       <div className="py-1">
                         {/* Actor attribution */}
                         {paidActor && (
-                          <div className="text-[10px] font-medium text-muted-foreground/60 mb-0.5">
+                          <div className="text-[11px] font-medium text-muted-foreground/60 mb-0.5">
                             {paidActor.actorName}
                           </div>
                         )}
@@ -1625,7 +1625,7 @@ export default function CaseDetail() {
                             <span className="text-sm font-semibold">
                               ${displayAmount.toFixed(2)}
                             </span>
-                            <span className="text-[10px] text-muted-foreground/50">
+                            <span className="text-[11px] text-muted-foreground/50">
                               {p.method}
                             </span>
                           </div>
@@ -1661,22 +1661,22 @@ export default function CaseDetail() {
                           <div className="mt-1 flex items-center gap-2 flex-wrap">
                             {p.savingsAmount > 0 ? (
                               <>
-                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-emerald-500 font-semibold text-[10px] uppercase tracking-wider">
+                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md border border-emerald-500/25 bg-emerald-500/10 text-emerald-500 font-semibold text-[11px]">
                                   SAVED ${p.savingsAmount.toFixed(2)}
                                 </span>
                                 {p.savingsReason && (
-                                  <span className="text-[10px] text-muted-foreground/50 truncate max-w-[180px]">
+                                  <span className="text-[11px] text-muted-foreground/50 truncate max-w-[180px]">
                                     {p.savingsReason}
                                   </span>
                                 )}
                               </>
                             ) : (
-                              <span className="text-[10px] text-muted-foreground/40 italic">No savings</span>
+                              <span className="text-[11px] text-muted-foreground/40 italic">No savings</span>
                             )}
                           </div>
                         )}
                         {p.originalAmount != null && (
-                          <div className="text-[10px] text-muted-foreground/40 mt-0.5">
+                          <div className="text-[11px] text-muted-foreground/40 mt-0.5">
                             Original: ${p.originalAmount.toFixed(2)}
                           </div>
                         )}
@@ -1691,7 +1691,7 @@ export default function CaseDetail() {
                           ].filter(Boolean);
                           if (!bits.length) return null;
                           return (
-                            <div className="text-[10px] text-muted-foreground/50 mt-0.5">
+                            <div className="text-[11px] text-muted-foreground/50 mt-0.5">
                               {bits.join(" · ")}
                             </div>
                           );
@@ -1710,9 +1710,9 @@ export default function CaseDetail() {
           </div>
 
           {/* Service Stops */}
-          <div className="surface-1 rounded-2xl border border-white/[0.06] p-5">
+          <div className="surface-1 rounded-xl border border-white/[0.06] p-5">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-[11px] font-semibold uppercase tracking-[0.18em] text-muted-foreground/70">
+              <h3 className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground/70">
                 Service Stops
               </h3>
               <Button
@@ -1770,7 +1770,7 @@ export default function CaseDetail() {
                             bg-gradient-to-b from-white/[0.03] to-white/[0.01]
                             px-4 py-3
                             text-sm
-                            transition-all duration-200
+                            transition-colors duration-200
                             hover:border-primary/15
                             hover:bg-white/[0.04]
                             space-y-2
@@ -1824,9 +1824,9 @@ export default function CaseDetail() {
           </div>
 
           {/* Linked Shops (from Shops directory) */}
-          <div className="surface-1 rounded-2xl border border-white/[0.06] p-5">
+          <div className="surface-1 rounded-xl border border-white/[0.06] p-5">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <h3 className="text-xs font-semibold text-muted-foreground">
                 Linked Shops
               </h3>
               <Button
@@ -1860,7 +1860,7 @@ export default function CaseDetail() {
                           bg-gradient-to-b from-white/[0.03] to-white/[0.01]
                           px-4 py-3
                           text-sm
-                          transition-all duration-200
+                          transition-colors duration-200
                           hover:border-primary/15
                           hover:bg-white/[0.04]
                           space-y-2
@@ -1916,7 +1916,7 @@ export default function CaseDetail() {
 
                                 placeholder:text-muted-foreground/35
 
-                                transition-all duration-200
+                                transition-colors duration-200
 
                                 hover:border-white/[0.06]
                                 hover:bg-black/25
@@ -2006,9 +2006,9 @@ export default function CaseDetail() {
           </AlertDialog>
 
           {/* Attachments */}
-          <div className="surface-1 rounded-2xl border border-white/[0.06] p-5">
+          <div className="surface-1 rounded-xl border border-white/[0.06] p-5">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <h3 className="text-xs font-semibold text-muted-foreground">
                 Attachments
               </h3>
               {!isFinal && (
@@ -2063,7 +2063,7 @@ export default function CaseDetail() {
         </div>
 
         {/* Right: Timeline */}
-        <div className="lg:col-span-2 flex transition-all duration-200 ease-out min-h-[500px] lg:min-h-0 lg:h-full h-[80dvh]">
+        <div className="lg:col-span-2 flex transition-colors duration-200 ease-out min-h-[500px] lg:min-h-0 lg:h-full h-[80dvh]">
           <div
             className={`surface-1 rounded-lg border flex flex-col w-full h-full relative ${isDragging ? "border-primary border-2" : "border-border"}`}
             onDrop={handleDrop}
@@ -2114,7 +2114,7 @@ export default function CaseDetail() {
             {/* Pinned messages */}
             {pinnedLogs.length > 0 && (
               <div className="px-4 py-2 border-b border-border bg-primary/5 space-y-1">
-                <span className="text-[10px] font-semibold text-primary/70 uppercase tracking-wider flex items-center gap-1">
+                <span className="text-[11px] font-semibold text-primary/70 flex items-center gap-1">
                   <Pin className="h-3 w-3" /> Pinned
                 </span>
                 {pinnedLogs.map((pl) => (
@@ -2272,7 +2272,7 @@ export default function CaseDetail() {
                             className="w-full h-full object-cover"
                           />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-accent text-[9px] text-muted-foreground p-1 text-center break-all">
+                          <div className="w-full h-full flex items-center justify-center bg-accent text-[11px] text-muted-foreground p-1 text-center break-all">
                             {f.name.slice(0, 12)}
                           </div>
                         )}
@@ -2350,7 +2350,7 @@ export default function CaseDetail() {
     relative
     overflow-hidden
 
-    rounded-2xl
+    rounded-xl
 
     border border-primary/10
     bg-gradient-to-r from-primary/[0.08] via-primary/[0.03] to-transparent
@@ -2359,7 +2359,7 @@ export default function CaseDetail() {
 
     backdrop-blur-sm
 
-    transition-all duration-200
+    transition-colors duration-200
   "
                 >
                   {/* left accent */}
@@ -2384,9 +2384,8 @@ export default function CaseDetail() {
                       <div className="flex items-center gap-2 mb-0.5">
                         <span
                           className="
-            text-[10px]
+            text-[11px]
             font-semibold
-            uppercase
             tracking-[0.18em]
             text-primary/75
           "
@@ -2416,7 +2415,7 @@ export default function CaseDetail() {
 
         text-muted-foreground
 
-        transition-all duration-200
+        transition-colors duration-200
 
         hover:bg-white/[0.06]
         hover:text-foreground

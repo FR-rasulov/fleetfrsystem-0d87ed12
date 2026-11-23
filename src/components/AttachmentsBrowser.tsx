@@ -69,7 +69,7 @@ export function AttachmentsBrowser({ attachments, onOpenMedia, onRemove, panelId
                     key={f}
                     onClick={() => setMediaFilter(f)}
                     className={cn(
-                      'text-[10px] uppercase tracking-wider px-2 py-0.5 rounded transition-colors',
+                      'text-[11px] px-2 py-0.5 rounded transition-colors',
                       mediaFilter === f
                         ? 'bg-primary/15 text-primary'
                         : 'text-muted-foreground hover:text-foreground'

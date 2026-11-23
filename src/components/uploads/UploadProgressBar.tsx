@@ -26,7 +26,7 @@ export function UploadProgressBar({ active, label = "Uploading…", className = 
   if (!visible) return null;
   return (
     <div className={`animate-in fade-in ${className}`}>
-      <div className="flex justify-between text-[10px] text-muted-foreground mb-1">
+      <div className="flex justify-between text-[11px] text-muted-foreground mb-1">
         <span>{label}</span><span>{Math.round(value)}%</span>
       </div>
       <Progress value={value} className="h-1 bg-muted/40" />

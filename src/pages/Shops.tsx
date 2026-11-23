@@ -239,8 +239,8 @@ export default function Shops() {
 
       {/* FILTERS */}
 
-      <div className="flex flex-col sm:flex-row gap-2 mb-4">
-        <div className="relative flex-1">
+      <div className="flex gap-2 mb-4 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none sm:flex-wrap sm:overflow-visible sm:pb-0 sm:mx-0 sm:px-0">
+        <div className="relative flex-1 min-w-[180px] sm:min-w-0">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input
             aria-label="Search repair shops"
@@ -251,7 +251,7 @@ export default function Shops() {
           />
         </div>
         <Select value={selectedState} onValueChange={setSelectedState}>
-          <SelectTrigger className="w-full sm:w-[130px] h-9"><SelectValue placeholder="State" /></SelectTrigger>
+          <SelectTrigger className="w-[130px] shrink-0 h-9"><SelectValue placeholder="State" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All States</SelectItem>
             {[...new Set(shops.map((s) => s.state).filter(Boolean))].map((state) => (
@@ -260,7 +260,7 @@ export default function Shops() {
           </SelectContent>
         </Select>
         <Select value={selectedStatus} onValueChange={setSelectedStatus}>
-          <SelectTrigger className="w-full sm:w-[130px] h-9"><SelectValue placeholder="Status" /></SelectTrigger>
+          <SelectTrigger className="w-[130px] shrink-0 h-9"><SelectValue placeholder="Status" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Status</SelectItem>
             {SHOP_STATUSES.map((status) => (
@@ -269,7 +269,7 @@ export default function Shops() {
           </SelectContent>
         </Select>
         <Select value={selectedService} onValueChange={setSelectedService}>
-          <SelectTrigger className="w-full sm:w-[160px] h-9"><SelectValue placeholder="Service" /></SelectTrigger>
+          <SelectTrigger className="w-[160px] shrink-0 h-9"><SelectValue placeholder="Service" /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All Services</SelectItem>
             {dropdowns.shopServices.map((service) => (
@@ -281,7 +281,7 @@ export default function Shops() {
 
       {/* SERVICE CAPABILITY FILTER — one tap to isolate roadside specialties */}
       <div className="flex flex-wrap items-center gap-1.5 mb-3">
-        <span className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mr-1">Capability</span>
+        <span className="text-[11px] text-muted-foreground font-medium mr-1">Capability</span>
         {dropdowns.shopServices.map((service) => {
           const on = selectedService === service;
           const count = shops.filter(s => (s.services || []).includes(service)).length;
@@ -393,10 +393,10 @@ export default function Shops() {
                     <td className="px-3 py-2.5">
                       <div className="flex flex-wrap gap-1">
                         {(shop.services || []).slice(0, 2).map((service) => (
-                          <span key={service} className="text-[10px] px-1.5 py-0.5 rounded border border-primary/10 bg-primary/10 text-primary whitespace-nowrap">{service}</span>
+                          <span key={service} className="text-[11px] px-1.5 py-0.5 rounded border border-primary/10 bg-primary/10 text-primary whitespace-nowrap">{service}</span>
                         ))}
                         {(shop.services || []).length > 2 && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">+{(shop.services || []).length - 2}</span>
+                          <span className="text-[11px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">+{(shop.services || []).length - 2}</span>
                         )}
                         {(shop.services || []).length === 0 && (
                           <span className="text-xs text-muted-foreground">—</span>
@@ -501,7 +501,7 @@ export default function Shops() {
                     <h2 className="truncate text-lg sm:text-xl font-semibold tracking-tight text-foreground">
                       {selectedShop.name}
                     </h2>
-                    <span className={`shrink-0 text-[10px] px-2 py-0.5 rounded-full border font-medium ${
+                    <span className={`shrink-0 text-[11px] px-2 py-0.5 rounded-full border font-medium ${
                       selectedShop.status === "Active"
                         ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
                         : selectedShop.status === "Preferred"
@@ -516,7 +516,7 @@ export default function Shops() {
                   </p>
                   {/* Attribution */}
                   {(selectedShop.createdBy || selectedShop.updatedBy) && (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-muted-foreground/50">
+                    <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-muted-foreground/50">
                       {selectedShop.createdBy && (
                         <span>
                           Created by <span className="text-muted-foreground/70 font-medium">{selectedShop.createdBy.displayName}</span>
@@ -566,7 +566,7 @@ export default function Shops() {
               <div className="surface-1 border border-border rounded-lg p-4">
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-2">Status</p>
+                    <p className="text-[11px] text-muted-foreground font-medium mb-2">Status</p>
                     <Select
                       value={selectedShop.status}
                       onValueChange={(value) => {
@@ -585,7 +585,7 @@ export default function Shops() {
                     </Select>
                   </div>
                   <div>
-                    <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-1">Hourly Rate</p>
+                    <p className="text-[11px] text-muted-foreground font-medium mb-1">Hourly Rate</p>
                     <p className="text-xl sm:text-2xl font-semibold tabular-nums">${selectedShop.hourlyRate || 0}<span className="text-sm font-normal text-muted-foreground">/hr</span></p>
                   </div>
                 </div>
@@ -593,7 +593,7 @@ export default function Shops() {
 
               {/* CONTACT & LOCATION */}
               <div className="surface-1 border border-border rounded-lg p-4">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-3">Contact &amp; Location</p>
+                <p className="text-[11px] text-muted-foreground font-medium mb-3">Contact &amp; Location</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2.5">
                     <div>
@@ -650,7 +650,7 @@ export default function Shops() {
 
               {/* SERVICES */}
               <div className="surface-1 border border-border rounded-lg p-4">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-3">Services</p>
+                <p className="text-[11px] text-muted-foreground font-medium mb-3">Services</p>
                 <div className="flex flex-wrap gap-1.5">
                   {(selectedShop.services || []).length ? (
                     selectedShop.services.map((service) => (
@@ -665,12 +665,12 @@ export default function Shops() {
               {/* VETTING & PER-SERVICE RATES */}
               <div className="surface-1 border border-border rounded-lg p-4 space-y-3">
                 <div className="flex items-center justify-between">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Vetting &amp; Rates</p>
+                  <p className="text-[11px] text-muted-foreground font-medium">Vetting &amp; Rates</p>
                   {(() => {
                     const exp = selectedShopExtra?.insuranceExpiresAt;
                     if (!exp) {
                       return (
-                        <span className="text-[10px] px-2 py-0.5 rounded-full border border-amber-500/20 bg-amber-500/10 text-amber-500 font-medium">
+                        <span className="text-[11px] px-2 py-0.5 rounded-full border border-amber-500/20 bg-amber-500/10 text-amber-500 font-medium">
                           Insurance not on file
                         </span>
                       );
@@ -678,7 +678,7 @@ export default function Shops() {
                     const days = Math.ceil((new Date(exp).getTime() - Date.now()) / 86400000);
                     const expired = days < 0;
                     return (
-                      <span className={`text-[10px] px-2 py-0.5 rounded-full border font-medium ${
+                      <span className={`text-[11px] px-2 py-0.5 rounded-full border font-medium ${
                         expired
                           ? "border-rose-500/20 bg-rose-500/10 text-rose-500"
                           : "border-emerald-500/20 bg-emerald-500/10 text-emerald-500"
@@ -719,7 +719,7 @@ export default function Shops() {
                         const rate = selectedShopExtra?.serviceRates?.find((r) => r.service === service)?.rate;
                         return (
                           <div key={service}>
-                            <p className="text-[10px] text-muted-foreground truncate" title={service}>{service}</p>
+                            <p className="text-[11px] text-muted-foreground truncate" title={service}>{service}</p>
                             <Input
                               type="number"
                               defaultValue={rate != null ? String(rate) : ""}
@@ -751,7 +751,7 @@ export default function Shops() {
                   <div className="space-y-3">
                     {selectedShop.internalNotes && (
                       <div>
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-2">Internal Notes</p>
+                        <p className="text-[11px] text-muted-foreground font-medium mb-2">Internal Notes</p>
                         <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/80">{selectedShop.internalNotes}</p>
                       </div>
                     )}
@@ -760,7 +760,7 @@ export default function Shops() {
                     )}
                     {selectedShop.discountNotes && (
                       <div>
-                        <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium mb-2">Discount Notes</p>
+                        <p className="text-[11px] text-muted-foreground font-medium mb-2">Discount Notes</p>
                         <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground/80">{selectedShop.discountNotes}</p>
                       </div>
                     )}
@@ -773,8 +773,8 @@ export default function Shops() {
               {/* ATTACHMENTS */}
               <div className="surface-1 border border-border rounded-lg p-4">
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Attachments</p>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
+                  <p className="text-[11px] text-muted-foreground font-medium">Attachments</p>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">
                     {selectedShop.attachments?.length || 0}
                   </span>
                 </div>
@@ -802,12 +802,12 @@ export default function Shops() {
                               key={m.id}
                               type="button"
                               onClick={() => setLightbox({ items: lightboxItems, startIndex: idx })}
-                              className="group relative aspect-square cursor-pointer overflow-hidden rounded-lg border border-border bg-background/40 transition-all hover:border-primary/40"
+                              className="group relative aspect-square cursor-pointer overflow-hidden rounded-lg border border-border bg-background/40 transition-colors hover:border-primary/40"
                             >
                               {attachmentKind(m) === 'video' ? (
                                 <video src={m.url} className="h-full w-full object-cover" muted />
                               ) : (
-                                <img src={m.url} alt={attachmentAlt(m.name)} className="h-full w-full object-cover transition-transform group-hover:scale-105" />
+                                <img src={m.url} alt={attachmentAlt(m.name)} className="h-full w-full object-cover transition-opacity" />
                               )}
                             </button>
                           ))}
@@ -820,14 +820,14 @@ export default function Shops() {
                               key={f.id}
                               type="button"
                               onClick={() => openShopFile(f)}
-                              className="flex w-full cursor-pointer items-center gap-3 rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-left transition-all hover:border-primary/30 hover:bg-primary/[0.05]"
+                              className="flex w-full cursor-pointer items-center gap-3 rounded-lg border border-border/60 bg-background/40 px-3 py-2 text-left transition-colors hover:border-primary/30 hover:bg-primary/[0.05]"
                             >
                               <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary/10">
                                 <FileText className="h-3.5 w-3.5 text-primary" />
                               </div>
                               <div className="min-w-0 flex-1">
                                 <p className="truncate text-xs font-medium text-foreground">{f.name}</p>
-                                <p className="text-[10px] text-muted-foreground">Click to open</p>
+                                <p className="text-[11px] text-muted-foreground">Click to open</p>
                               </div>
                             </button>
                           ))}
@@ -841,8 +841,8 @@ export default function Shops() {
               {/* USAGE */}
               <div className="surface-1 border border-border rounded-lg p-4">
                 <div className="flex items-center justify-between mb-3">
-                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Usage</p>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full border border-primary/20 bg-primary/10 text-primary font-medium">
+                  <p className="text-[11px] text-muted-foreground font-medium">Usage</p>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full border border-primary/20 bg-primary/10 text-primary font-medium">
                     {selectedShopUsage} {selectedShopUsage === 1 ? 'case' : 'cases'}
                   </span>
                 </div>
@@ -953,10 +953,10 @@ function SummaryCard({ icon: Icon, label, value, description }: { icon: LucideIc
     <div className="surface-1 border border-border rounded-lg px-4 py-3 hover:border-primary/30 transition-colors">
       <div className="flex items-center justify-between">
         <div>
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{label}</div>
+          <div className="text-[11px] text-muted-foreground font-medium">{label}</div>
           <div className="text-2xl font-semibold leading-tight mt-0.5">{value}</div>
           {description && (
-            <p className="text-[10px] text-muted-foreground/60 mt-0.5">{description}</p>
+            <p className="text-[11px] text-muted-foreground/60 mt-0.5">{description}</p>
           )}
         </div>
         <div className="h-8 w-8 rounded-md bg-primary/10 text-primary flex items-center justify-center">
@@ -969,7 +969,7 @@ function SummaryCard({ icon: Icon, label, value, description }: { icon: LucideIc
 
 function Th({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <th className={cn('text-left text-[11px] font-medium text-muted-foreground uppercase tracking-wider px-3 py-2.5', className)}>
+    <th className={cn('text-left text-[11px] font-medium text-muted-foreground px-3 py-2.5', className)}>
       {children}
     </th>
   );

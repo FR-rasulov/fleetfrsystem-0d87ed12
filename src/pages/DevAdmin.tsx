@@ -46,6 +46,7 @@ import {
   type DevOwnerAccount,
 } from "@/lib/devAdminApi";
 import { cn } from "@/lib/utils";
+import { OrganizationsPanel } from "@/components/devadmin/OrganizationsPanel";
 
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                    */
@@ -130,7 +131,7 @@ function SecretGate({ onUnlocked }: { onUnlocked: () => void }) {
         className="w-full max-w-sm"
       >
         <div className="flex flex-col items-center mb-7">
-          <div className="h-14 w-14 rounded-2xl bg-gradient-to-br from-rose-500/20 to-rose-600/5 border border-rose-500/20 flex items-center justify-center mb-4">
+          <div className="h-14 w-14 rounded-xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center mb-4">
             <Lock className="h-6 w-6 text-rose-400" />
           </div>
           <h1 className="text-xl font-semibold text-white/90 tracking-tight">Dev Command Center</h1>
@@ -141,10 +142,10 @@ function SecretGate({ onUnlocked }: { onUnlocked: () => void }) {
 
         <form
           onSubmit={submit}
-          className="rounded-2xl border border-white/[0.06] bg-white/[0.03] backdrop-blur-xl p-5 shadow-2xl shadow-black/40 space-y-4"
+          className="rounded-xl border border-white/[0.06] bg-white/[0.03] backdrop-blur-xl p-5 shadow-2xl shadow-black/40 space-y-4"
         >
           <div className="space-y-1.5">
-            <label htmlFor="dev-secret" className="text-[11px] uppercase tracking-wider font-medium text-white/40">
+            <label htmlFor="dev-secret" className="text-[11px] font-medium text-white/40">
               Dev admin secret
             </label>
             <div className="relative">
@@ -156,7 +157,7 @@ function SecretGate({ onUnlocked }: { onUnlocked: () => void }) {
                 autoComplete="off"
                 autoFocus
                 placeholder="••••••••••••"
-                className="w-full h-11 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 pr-11 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-rose-500/30 focus:bg-white/[0.06] transition-all"
+                className="w-full h-11 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 pr-11 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-rose-500/30 focus:bg-white/[0.06] transition-colors"
               />
               <button
                 type="button"
@@ -178,13 +179,13 @@ function SecretGate({ onUnlocked }: { onUnlocked: () => void }) {
           <button
             type="submit"
             disabled={busy}
-            className="w-full h-11 rounded-lg bg-gradient-to-br from-rose-600 to-rose-700 text-white text-sm font-medium hover:from-rose-500 hover:to-rose-600 disabled:opacity-50 transition-all flex items-center justify-center gap-2"
+            className="w-full h-11 rounded-lg bg-rose-600 text-white text-sm font-medium hover:bg-rose-500 disabled:opacity-50 transition-colors flex items-center justify-center gap-2"
           >
             {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Shield className="h-4 w-4" />}
             Unlock command center
           </button>
 
-          <p className="text-[10px] text-white/20 text-center leading-relaxed">
+          <p className="text-[11px] text-white/20 text-center leading-relaxed">
             The secret is verified server-side and kept only for this browser tab.
           </p>
         </form>
@@ -412,7 +413,7 @@ function ProvisionForm({ onCreated }: ProvisionFormProps) {
 
         {/* Live invite link preview */}
         <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 py-3">
-          <p className="text-[10px] uppercase tracking-wider text-white/25 font-medium mb-1.5">
+          <p className="text-[11px] text-white/25 font-medium mb-1.5">
             Worker invite link (live preview)
           </p>
           <div className="flex items-center gap-2 min-w-0">
@@ -529,7 +530,7 @@ function ProvisionForm({ onCreated }: ProvisionFormProps) {
           <button
             type="submit"
             disabled={!canSubmit}
-            className="h-11 px-6 rounded-lg bg-gradient-to-br from-emerald-600 to-emerald-700 text-white text-sm font-medium hover:from-emerald-500 hover:to-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-900/20"
+            className="h-11 px-6 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 "
           >
             {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Building2 className="h-4 w-4" />}
             Create company
@@ -595,11 +596,11 @@ function Field({
   return (
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[11px] uppercase tracking-wider font-medium text-white/40">
+        <span className="text-[11px] font-medium text-white/40">
           {label}
           {required && <span className="text-rose-400/70 ml-1">*</span>}
         </span>
-        {hint && <span className="text-[10px] text-white/20 truncate">{hint}</span>}
+        {hint && <span className="text-[11px] text-white/20 truncate">{hint}</span>}
       </div>
       {children}
     </div>
@@ -607,12 +608,12 @@ function Field({
 }
 
 const inputClass =
-  "w-full h-11 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-emerald-500/30 focus:bg-white/[0.06] transition-all";
+  "w-full h-11 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-emerald-500/30 focus:bg-white/[0.06] transition-colors";
 
 function SecretRow({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-lg border border-white/[0.08] bg-[#0d0d0e] px-3 py-2.5">
-      <p className="text-[10px] uppercase tracking-wider text-white/25 font-medium mb-1">{label}</p>
+      <p className="text-[11px] text-white/25 font-medium mb-1">{label}</p>
       <div className="flex items-center gap-2 min-w-0">
         <code className="flex-1 min-w-0 truncate text-xs text-white/70">{value}</code>
         <button
@@ -650,7 +651,7 @@ function HealthBadge({ health }: { health: DevCompany["owner_health"] }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium",
+        "inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium",
         HEALTH_TONE[key] ?? "text-white/40 border-white/10 bg-white/[0.04]",
       )}
     >
@@ -675,7 +676,7 @@ function Metric({
     <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] px-3 py-2.5">
       <div className="flex items-center gap-1.5 mb-1">
         <Icon className={cn("h-3 w-3", tone)} />
-        <span className="text-[9px] uppercase tracking-wider text-white/25 truncate">{label}</span>
+        <span className="text-[11px] text-white/25 truncate">{label}</span>
       </div>
       <p className="text-base font-semibold text-white/80 tabular-nums truncate">{value}</p>
     </div>
@@ -742,7 +743,7 @@ function CompanyCard({
             <UserRound className="h-3 w-3 shrink-0" />
             <span className="truncate">{company.owner_username ?? "No owner yet"}</span>
           </span>
-          <span className="text-[10px] text-white/25 shrink-0">/{company.slug}</span>
+          <span className="text-[11px] text-white/25 shrink-0">/{company.slug}</span>
         </div>
       </div>
 
@@ -827,7 +828,7 @@ function ActionButton({
       onClick={onClick}
       disabled={disabled}
       title={label}
-      className="h-11 sm:h-9 rounded-lg border border-white/[0.07] bg-white/[0.02] text-[11px] text-white/45 hover:text-white/75 hover:bg-white/[0.05] disabled:opacity-35 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-1.5 px-2"
+      className="h-11 sm:h-9 rounded-lg border border-white/[0.07] bg-white/[0.02] text-[11px] text-white/45 hover:text-white/75 hover:bg-white/[0.05] disabled:opacity-35 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1.5 px-2"
     >
       {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Icon className="h-3.5 w-3.5" />}
       <span className="truncate">{label}</span>
@@ -1003,12 +1004,12 @@ export default function DevAdmin() {
       <header className="sticky top-0 z-30 border-b border-white/[0.06] bg-[#0a0a0b]/85 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="h-8 w-8 shrink-0 rounded-lg bg-gradient-to-br from-rose-500/20 to-rose-600/5 border border-rose-500/20 flex items-center justify-center">
+            <div className="h-8 w-8 shrink-0 rounded-lg bg-rose-500/10 border border-rose-500/20 flex items-center justify-center">
               <Shield className="h-4 w-4 text-rose-400" />
             </div>
             <div className="min-w-0">
               <p className="text-sm font-semibold text-white/85 truncate">Dev Command Center</p>
-              <p className="text-[10px] text-white/25 truncate hidden sm:block">
+              <p className="text-[11px] text-white/25 truncate hidden sm:block">
                 Platform provisioning &amp; tenant operations
               </p>
             </div>
@@ -1017,7 +1018,7 @@ export default function DevAdmin() {
             <button
               onClick={() => void load()}
               disabled={loading}
-              className="h-10 px-3 rounded-lg border border-white/[0.08] bg-white/[0.03] text-xs text-white/50 hover:text-white/80 hover:bg-white/[0.06] disabled:opacity-40 transition-all flex items-center gap-2"
+              className="h-10 px-3 rounded-lg border border-white/[0.08] bg-white/[0.03] text-xs text-white/50 hover:text-white/80 hover:bg-white/[0.06] disabled:opacity-40 transition-colors flex items-center gap-2"
             >
               {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
               <span className="hidden sm:inline">Refresh</span>
@@ -1031,7 +1032,7 @@ export default function DevAdmin() {
                 setOwnersError(false);
                 setEditing(null);
               }}
-              className="h-10 px-3 rounded-lg border border-white/[0.08] bg-white/[0.03] text-xs text-white/50 hover:text-red-400 hover:border-red-500/20 hover:bg-red-500/5 transition-all flex items-center gap-2"
+              className="h-10 px-3 rounded-lg border border-white/[0.08] bg-white/[0.03] text-xs text-white/50 hover:text-red-400 hover:border-red-500/20 hover:bg-red-500/5 transition-colors flex items-center gap-2"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">Lock</span>
@@ -1041,6 +1042,9 @@ export default function DevAdmin() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
+        {/* Top-level tenants (organizations) — separated from carrier companies */}
+        <OrganizationsPanel onAuthFailure={handleAuthFailure} />
+
         {/* KPI strip */}
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
           <Kpi label="Companies" value={totals.companies} icon={Building2} tone="text-blue-400" />
@@ -1070,10 +1074,10 @@ export default function DevAdmin() {
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search companies, owners…"
                   aria-label="Search companies"
-                  className="h-11 sm:h-10 w-full bg-white/[0.04] border border-white/[0.08] rounded-lg pl-8 pr-3 text-xs text-white/70 placeholder:text-white/20 outline-none focus:border-emerald-500/25 transition-all"
+                  className="h-11 sm:h-10 w-full bg-white/[0.04] border border-white/[0.08] rounded-lg pl-8 pr-3 text-xs text-white/70 placeholder:text-white/20 outline-none focus:border-emerald-500/25 transition-colors"
                 />
               </div>
-              <span className="text-[10px] uppercase tracking-wider text-white/25 tabular-nums shrink-0">
+              <span className="text-[11px] text-white/25 tabular-nums shrink-0">
                 {companies.length} tenant{companies.length === 1 ? "" : "s"}
               </span>
             </div>
@@ -1149,7 +1153,7 @@ export default function DevAdmin() {
                 Every owner login across tenants, with credential health.
               </p>
             </div>
-            <span className="text-[10px] uppercase tracking-wider text-white/25 tabular-nums">
+            <span className="text-[11px] text-white/25 tabular-nums">
               {owners.length} owner{owners.length === 1 ? "" : "s"}
             </span>
           </div>
@@ -1194,7 +1198,7 @@ export default function DevAdmin() {
             initial={{ opacity: 0, scale: 0.96, y: 8 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-2xl border border-white/[0.08] bg-[#0d0d0e] p-5 shadow-2xl"
+            className="w-full max-w-md rounded-xl border border-white/[0.08] bg-[#0d0d0e] p-5 shadow-2xl"
           >
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -1235,7 +1239,7 @@ export default function DevAdmin() {
 
             <button
               onClick={() => setReveal(null)}
-              className="mt-4 w-full h-11 rounded-lg bg-white/[0.06] border border-white/[0.08] text-sm text-white/70 hover:bg-white/[0.09] transition-all"
+              className="mt-4 w-full h-11 rounded-lg bg-white/[0.06] border border-white/[0.08] text-sm text-white/70 hover:bg-white/[0.09] transition-colors"
             >
               Done
             </button>
@@ -1328,7 +1332,7 @@ function OwnerAccountList({
       <div className="hidden lg:block overflow-x-auto">
         <table className="w-full min-w-[820px] text-left">
           <thead>
-            <tr className="border-b border-white/[0.06] text-[10px] uppercase tracking-wider text-white/25">
+            <tr className="border-b border-white/[0.06] text-[11px] text-white/25">
               <th className="px-4 py-2.5 font-medium">Owner</th>
               <th className="px-3 py-2.5 font-medium">Health</th>
               <th className="px-3 py-2.5 font-medium text-right">Failed</th>
@@ -1349,7 +1353,7 @@ function OwnerAccountList({
                       <p className="text-xs font-medium text-white/80 truncate">
                         {owner.username}
                       </p>
-                      <p className="text-[10px] text-white/30 truncate">
+                      <p className="text-[11px] text-white/30 truncate">
                         {owner.company_name ?? "Unassigned"}
                         {owner.company_slug && (
                           <span className="text-white/20"> / {owner.company_slug}</span>
@@ -1519,7 +1523,7 @@ function EditCompanyDialog({
         initial={{ opacity: 0, scale: 0.96, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain rounded-2xl border border-white/[0.08] bg-[#0d0d0e] shadow-2xl"
+        className="w-full max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain rounded-xl border border-white/[0.08] bg-[#0d0d0e] shadow-2xl"
       >
         <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
           <div className="flex items-center gap-2.5">
@@ -1597,7 +1601,7 @@ function EditCompanyDialog({
           </div>
 
           <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3.5 py-2.5">
-            <p className="text-[10px] uppercase tracking-wider text-white/25 font-medium mb-1.5">
+            <p className="text-[11px] text-white/25 font-medium mb-1.5">
               Worker invite link (unchanged)
             </p>
             <div className="flex items-center gap-2 min-w-0">
@@ -1626,14 +1630,14 @@ function EditCompanyDialog({
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="h-11 sm:h-10 px-4 rounded-lg border border-white/[0.08] text-sm text-white/50 hover:text-white/80 hover:bg-white/[0.04] disabled:opacity-40 transition-all"
+              className="h-11 sm:h-10 px-4 rounded-lg border border-white/[0.08] text-sm text-white/50 hover:text-white/80 hover:bg-white/[0.04] disabled:opacity-40 transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={saving || !name.trim()}
-              className="h-11 sm:h-10 px-5 rounded-lg bg-gradient-to-br from-blue-600 to-blue-700 text-white text-sm font-medium hover:from-blue-500 hover:to-blue-600 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center justify-center gap-2"
+              className="h-11 sm:h-10 px-5 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
               Save changes
@@ -1659,7 +1663,7 @@ function Kpi({
   return (
     <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-3">
       <div className="flex items-center justify-between gap-2 mb-1.5">
-        <span className="text-[9px] uppercase tracking-wider text-white/25 truncate">{label}</span>
+        <span className="text-[11px] text-white/25 truncate">{label}</span>
         <Icon className={cn("h-3.5 w-3.5 shrink-0", tone)} />
       </div>
       <p className="text-lg sm:text-xl font-semibold text-white/85 tabular-nums truncate">{value}</p>

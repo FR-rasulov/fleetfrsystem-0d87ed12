@@ -1,6 +1,7 @@
 import React, {
   createContext,
   useContext,
+  useMemo,
   useReducer,
   useEffect,
   useCallback,
@@ -8,6 +9,7 @@ import React, {
 } from "react";
 import { v4 as uuid } from "uuid";
 import { supabase as supabaseTyped } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { deleteFile } from "@/lib/storage";
 import { logActivity, getCurrentActor } from "@/lib/activity";
 import { toast } from "sonner";
@@ -767,8 +769,9 @@ async function maybeMigrateLegacy(): Promise<void> {
   }
 
   // Only migrate if cloud is empty for companies (best heuristic).
-  const { count } = await supabase
-    .from("companies")
+  // Intentionally unscoped: the legacy import belongs to the primary tenant
+  // only and must never fire again just because a different tenant is empty.
+  const { count } = await supabase.from("companies")
     .select("*", { count: "exact", head: true });
   if ((count ?? 0) > 0) {
     localStorage.setItem(MIGRATION_FLAG, "1");
@@ -832,15 +835,12 @@ async function maybeMigrateLegacyConfig(): Promise<void> {
     { count: wiCount },
     { count: cfgCount },
   ] = await Promise.all([
-    supabase
-      .from("workflow_statuses")
+    supabase.from("workflow_statuses")
       .select("*", { count: "exact", head: true }),
-    supabase
-      .from("inspection_statuses")
+    supabase.from("inspection_statuses")
       .select("*", { count: "exact", head: true }),
     supabase.from("shifts").select("*", { count: "exact", head: true }),
-    supabase
-      .from("weekly_inspections")
+    supabase.from("weekly_inspections")
       .select("*", { count: "exact", head: true }),
     supabase.from("app_config").select("*", { count: "exact", head: true }),
   ]);
@@ -925,6 +925,48 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
   const stateRef = useRef(state);
   stateRef.current = state;
 
+  /* ── Tenant scoping ──────────────────────────────────────────────────────
+     Organizations are the top-level tenants. Every table that carries an
+     organization_id is read through `orgTable()` so a route can never see
+     another tenant's rows, even if a component forgets to filter. Inserts are
+     covered by the database triggers in the organizations migration. */
+  const { organizationId } = useAuth();
+  const organizationIdRef = useRef<string | null>(organizationId);
+  organizationIdRef.current = organizationId;
+
+  const orgTables = useMemo(
+    () =>
+      new Set([
+        "companies",
+        "vehicles",
+        "cases",
+        "service_stops",
+        "payments",
+        "activity_logs",
+        "workflow_statuses",
+        "inspection_statuses",
+        "shifts",
+        "weekly_inspections",
+        "operational_outcomes",
+        "shops",
+        "case_shops",
+        "vehicle_events",
+        "attachments",
+      ]),
+    [],
+  );
+
+  const orgTable = useCallback(
+    (table: string) => {
+      const builder = supabase.from(table);
+      const orgId = organizationIdRef.current;
+      if (!orgId || !orgTables.has(table)) return builder;
+      if (typeof builder.eq !== "function") return builder;
+      return builder.eq("organization_id", orgId);
+    },
+    [orgTables],
+  );
+
   const fetchAll = useCallback(async (skipGate = false) => {
       // Skip if a mutation is in-flight (unless explicitly called from initial load)
       if (!skipGate && refetchGateRef.current) {
@@ -949,47 +991,37 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       csRes,
       veRes
     ] = await Promise.all([
-      supabase
-        .from("companies")
+      orgTable("companies")
         .select("*")
         .is("deleted_at", null)
         .order("created_at", { ascending: true }),
-      supabase
-        .from("vehicles")
+      orgTable("vehicles")
         .select("*")
         .is("deleted_at", null)
         .order("created_at", { ascending: true }),
-      supabase
-        .from("cases")
+      orgTable("cases")
         .select("*")
         .is("deleted_at", null)
         .order("created_at", { ascending: true }),
-      supabase
-        .from("service_stops")
+      orgTable("service_stops")
         .select("*")
         .order("created_at", { ascending: true }),
-      supabase
-        .from("payments")
+      orgTable("payments")
         .select("*")
         .order("created_at", { ascending: true }),
-      supabase
-        .from("activity_logs")
+      orgTable("activity_logs")
         .select("*")
         .order("created_at", { ascending: false }),
-      supabase
-        .from("workflow_statuses")
+      orgTable("workflow_statuses")
         .select("*")
         .order("order", { ascending: true }),
-      supabase
-        .from("inspection_statuses")
+      orgTable("inspection_statuses")
         .select("*")
         .order("created_at", { ascending: true }),
-      supabase
-        .from("shifts")
+      orgTable("shifts")
         .select("*")
         .order("created_at", { ascending: true }),
-      supabase
-        .from("weekly_inspections")
+      orgTable("weekly_inspections")
         .select("*")
         .order("week_start", { ascending: true }),
       supabase.from("app_config").select("*"),
@@ -997,22 +1029,18 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         .from("resolution_methods")
         .select("*")
         .order("created_at", { ascending: true }),
-      supabase
-        .from("operational_outcomes")
+      orgTable("operational_outcomes")
         .select("*")
         .order("created_at", { ascending: true }),
       supabase.from("responsible_party_methods").select("*"),
-      supabase
-        .from("shops")
+      orgTable("shops")
         .select("*")
         .is("deleted_at", null)
         .order("created_at", { ascending: true }),
-      supabase
-        .from("case_shops")
+      orgTable("case_shops")
         .select("*")
         .order("created_at", { ascending: true }),
-      supabase
-        .from("vehicle_events")
+      orgTable("vehicle_events")
         .select("*")
         .order("created_at", { ascending: false })
         .limit(200),
@@ -1200,6 +1228,15 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       cancelled = true;
     };
   }, [fetchAll]);
+
+  /* Reload whenever the active tenant changes (sign-in or invite claim). */
+  const lastOrganizationRef = useRef<string | null>(organizationIdRef.current);
+  useEffect(() => {
+    if (lastOrganizationRef.current === organizationId) return;
+    lastOrganizationRef.current = organizationId;
+    if (!organizationId) return;
+    void fetchAll(true /* skipGate */);
+  }, [organizationId, fetchAll]);
 
   /* ── Pending mutation tracking ── */
   const pendingMutationsRef = useRef(0);

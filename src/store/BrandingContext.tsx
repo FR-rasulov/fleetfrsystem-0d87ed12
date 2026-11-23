@@ -20,7 +20,11 @@ import { BRANDING_CHANGED_EVENT } from "@/lib/brandingEvents";
 /** Minimum interval between automatic re-fetches (tab focus). */
 const REFRESH_THROTTLE_MS = 5_000;
 const BRANDING_CACHE_KEY = "fleetops_branding";
-const JOIN_COMPANY_KEY = "fleetops_join_company";
+/** Invite key for a legacy carrier-company link (`/auth?company=<slug>`). */
+export const JOIN_COMPANY_STORAGE_KEY = "fleetops_join_company";
+/** Invite key for a top-level organization tenant (`/auth?org=<slug>`). */
+export const JOIN_ORG_STORAGE_KEY = "fleetops_join_org";
+const JOIN_COMPANY_KEY = JOIN_COMPANY_STORAGE_KEY;
 
 function cacheKey(companySlug: string | null): string {
   return companySlug ? `${BRANDING_CACHE_KEY}:${companySlug}` : BRANDING_CACHE_KEY;
@@ -51,11 +55,16 @@ function cacheBranding(key: string, branding: CompanyBranding) {
 
 function initialCompanySlug(): string | null {
   try {
-    const fromUrl = new URLSearchParams(window.location.search).get("company");
-    if (fromUrl?.trim() && window.location.pathname.startsWith("/auth")) {
-      return fromUrl.trim().toLowerCase();
-    }
-    return localStorage.getItem(JOIN_COMPANY_KEY);
+    const params = new URLSearchParams(window.location.search);
+    const onAuthPage = window.location.pathname.startsWith("/auth");
+    // Organization invites win over the legacy carrier-company links.
+    const orgFromUrl = params.get("org");
+    const companyFromUrl = params.get("company");
+    if (onAuthPage && orgFromUrl?.trim()) return orgFromUrl.trim().toLowerCase();
+    if (onAuthPage && companyFromUrl?.trim()) return companyFromUrl.trim().toLowerCase();
+    return (
+      localStorage.getItem(JOIN_ORG_STORAGE_KEY) || localStorage.getItem(JOIN_COMPANY_KEY)
+    );
   } catch {
     return null;
   }
@@ -67,8 +76,12 @@ interface BrandingContextValue {
   loading: boolean;
   /** Slug currently branding the app (invite link / pending worker). */
   companySlug: string | null;
-  /** Resolve branding for a tenant (null returns to the signed-in/default brand). */
-  setCompany: (slug: string | null) => void;
+  /**
+   * Resolve branding for a tenant (null returns to the signed-in/default brand).
+   * `remember: false` brands the page without writing the carrier invite key,
+   * which organization links must not touch.
+   */
+  setCompany: (slug: string | null, options?: { remember?: boolean }) => void;
   /** Re-fetch branding from the owner-portal edge function. */
   refresh: (force?: boolean) => Promise<void>;
   /** Owner-only: persist name + optional new logo. */
@@ -139,17 +152,24 @@ export function BrandingProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const setCompany = useCallback((slug: string | null) => {
-    const normalized = slug?.trim().toLowerCase() || null;
-    try {
-      if (normalized) localStorage.setItem(JOIN_COMPANY_KEY, normalized);
-      else localStorage.removeItem(JOIN_COMPANY_KEY);
-    } catch {
-      // ignore storage failures
-    }
-    setBranding(readCachedBranding(cacheKey(normalized)));
-    setCompanySlug(normalized);
-  }, []);
+  const setCompany = useCallback(
+    (slug: string | null, options?: { remember?: boolean }) => {
+      const normalized = slug?.trim().toLowerCase() || null;
+      const remember = options?.remember !== false;
+      try {
+        // Organization branding never becomes a carrier invite.
+        if (remember) {
+          if (normalized) localStorage.setItem(JOIN_COMPANY_KEY, normalized);
+          else localStorage.removeItem(JOIN_COMPANY_KEY);
+        }
+      } catch {
+        // ignore storage failures
+      }
+      setBranding(readCachedBranding(cacheKey(normalized)));
+      setCompanySlug(normalized);
+    },
+    [],
+  );
 
   // Fetch on mount + whenever the tab regains focus so branding changes
   // made by the Owner propagate automatically to all users.

@@ -12,6 +12,8 @@ export interface Profile {
   avatar_url: string | null;
   avatar_storage_path: string | null;
   onboarded: boolean;
+  /** Tenant this worker belongs to. NULL means the account is not attached yet. */
+  organization_id?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -20,6 +22,8 @@ interface AuthContextValue {
   session: Session | null;
   user: User | null;
   profile: Profile | null;
+  /** Active tenant for every workspace query. */
+  organizationId: string | null;
   loading: boolean;
   refreshProfile: () => Promise<void>;
   signOut: () => Promise<void>;
@@ -83,7 +87,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, user, profile, loading, refreshProfile, signOut }}>
+    <AuthContext.Provider
+      value={{
+        session,
+        user,
+        profile,
+        organizationId: profile?.organization_id ?? null,
+        loading,
+        refreshProfile,
+        signOut,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

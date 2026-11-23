@@ -95,7 +95,7 @@ export function MaintenancePanel({ vehicle, onUpdate }: Props) {
         <div className="p-5 space-y-5">
           {/* Oil type — bold standout */}
           <div>
-            <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium flex items-center gap-1.5">
+            <label className="text-[11px] text-muted-foreground font-medium flex items-center gap-1.5">
               <Droplet className="h-3 w-3" /> Oil Type
             </label>
             <Input
@@ -152,18 +152,18 @@ export function MaintenancePanel({ vehicle, onUpdate }: Props) {
           {m && tone ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div className="rounded-lg border border-border bg-muted/30 p-4">
-                <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Next Oil Change</div>
+                <div className="text-[11px] text-muted-foreground font-medium">Next Oil Change</div>
                 <div className="text-2xl font-mono font-semibold mt-1 tabular-nums">{m.next.toLocaleString()} <span className="text-xs text-muted-foreground font-normal">mi</span></div>
               </div>
               <div className={`rounded-lg border p-4 ${tone.cls}`}>
-                <div className="text-[10px] uppercase tracking-wider opacity-80 font-medium">Remaining</div>
+                <div className="text-[11px] opacity-80 font-medium">Remaining</div>
                 <div className="text-2xl font-mono font-semibold mt-1 tabular-nums">
                   {m.remaining.toLocaleString()} <span className="text-xs opacity-80 font-normal">mi</span>
                 </div>
                 <div className="mt-2 h-1.5 rounded-full bg-background/60 overflow-hidden">
-                  <div className={`h-full ${tone.bar} transition-all`} style={{ width: `${m.pct * 100}%` }} />
+                  <div className={`h-full ${tone.bar} transition-colors`} style={{ width: `${m.pct * 100}%` }} />
                 </div>
-                <div className="text-[10px] mt-1 opacity-80">{tone.label}</div>
+                <div className="text-[11px] mt-1 opacity-80">{tone.label}</div>
               </div>
             </div>
           ) : (
@@ -273,7 +273,7 @@ function PmSchedule({ vehicle }: { vehicle: Vehicle }) {
     <div className="rounded-lg border border-border bg-muted/20 p-4 space-y-3">
       <div className="flex items-center justify-between">
         <div>
-          <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">
+          <div className="text-[11px] text-muted-foreground font-medium">
             Scheduled service
           </div>
           <p className="text-[11px] text-muted-foreground mt-0.5">
@@ -291,12 +291,12 @@ function PmSchedule({ vehicle }: { vehicle: Vehicle }) {
             const tone = itemTone(item);
             return (
               <div key={item.id} className="flex items-center gap-2 px-2.5 py-2">
-                <span className={`shrink-0 text-[10px] font-semibold px-1.5 py-0.5 rounded border tabular-nums ${tone.cls}`}>
+                <span className={`shrink-0 text-[11px] font-semibold px-1.5 py-0.5 rounded border tabular-nums ${tone.cls}`}>
                   {tone.label}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="text-xs font-medium truncate">{item.type}</div>
-                  <div className="text-[10px] text-muted-foreground tabular-nums">
+                  <div className="text-[11px] text-muted-foreground tabular-nums">
                     {rem.miles !== null && <>{rem.miles.toLocaleString()} mi</>}
                     {rem.miles !== null && rem.days !== null && ' · '}
                     {rem.days !== null && <>{rem.days} d</>}
@@ -308,7 +308,7 @@ function PmSchedule({ vehicle }: { vehicle: Vehicle }) {
                 <button
                   type="button"
                   onClick={() => logService(item)}
-                  className="shrink-0 text-[10px] px-1.5 py-0.5 rounded border border-border text-muted-foreground hover:text-foreground hover:bg-accent"
+                  className="shrink-0 text-[11px] px-1.5 py-0.5 rounded border border-border text-muted-foreground hover:text-foreground hover:bg-accent"
                   title="Log service at current mileage"
                 >
                   Log service
@@ -365,7 +365,7 @@ function DateField({ label, value, onChange }: { label: string; value?: string; 
   const date = value ? new Date(value) : undefined;
   return (
     <div>
-      <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium flex items-center gap-1.5">
+      <label className="text-[11px] text-muted-foreground font-medium flex items-center gap-1.5">
         <CalendarIcon className="h-3 w-3" /> {label}
       </label>
       <Popover>
@@ -403,7 +403,7 @@ function NumField({
 }) {
   return (
     <div>
-      <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium flex items-center gap-1.5">
+      <label className="text-[11px] text-muted-foreground font-medium flex items-center gap-1.5">
         {icon} {label}
       </label>
       <div className="relative mt-1">
@@ -414,7 +414,7 @@ function NumField({
           onBlur={onBlur}
           className="h-9 font-mono tabular-nums pr-8"
         />
-        {suffix && <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-muted-foreground">{suffix}</span>}
+        {suffix && <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] text-muted-foreground">{suffix}</span>}
       </div>
     </div>
   );

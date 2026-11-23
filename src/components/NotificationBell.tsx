@@ -36,12 +36,12 @@ export function NotificationBell() {
     <div ref={ref} className="relative">
       <button
         onClick={() => setOpen(!open)}
-        className="relative h-9 w-9 rounded-lg border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-all"
+        className="relative h-9 w-9 rounded-lg border border-border bg-card flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
         aria-label={`Notifications${totalUnread > 0 ? ` (${totalUnread} unread)` : ""}`}
       >
         <Bell className="h-4 w-4" />
         {totalUnread > 0 && (
-          <span className="absolute -top-1 -right-1 h-4.5 min-w-[18px] px-1 rounded-full bg-primary text-[9px] font-bold text-primary-foreground flex items-center justify-center tabular-nums shadow-sm">
+          <span className="absolute -top-1 -right-1 h-4.5 min-w-[18px] px-1 rounded-full bg-primary text-[11px] font-bold text-primary-foreground flex items-center justify-center tabular-nums shadow-sm">
             {totalUnread > 9 ? "9+" : totalUnread}
           </span>
         )}
@@ -55,7 +55,7 @@ export function NotificationBell() {
             {totalUnread > 0 && (
               <button
                 onClick={() => { markAllAnnouncementsRead(); markAllNotificationsRead(); }}
-                className="text-[10px] text-primary hover:underline flex items-center gap-1"
+                className="text-[11px] text-primary hover:underline flex items-center gap-1"
               >
                 <CheckCheck className="h-3 w-3" />
                 Mark all read
@@ -98,7 +98,7 @@ export function NotificationBell() {
                     <p className="text-[11px] text-muted-foreground line-clamp-3 mt-0.5">
                       {a.message}
                     </p>
-                    <span className="text-[10px] text-muted-foreground/50 mt-1 block">
+                    <span className="text-[11px] text-muted-foreground/50 mt-1 block">
                       <RelativeTime date={a.created_at} />
                     </span>
                   </div>

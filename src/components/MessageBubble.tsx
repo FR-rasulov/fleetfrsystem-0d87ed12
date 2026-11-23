@@ -279,7 +279,7 @@ export function MessageBubble({
               px-3 py-2.5
               shadow-[0_4px_24px_rgba(0,0,0,0.18)]
               backdrop-blur-sm
-              transition-all duration-200
+              transition-colors duration-200
               overflow-hidden
               ${log.pinned ? "ring-1 ring-primary/40" : ""}
             `}
@@ -291,11 +291,11 @@ export function MessageBubble({
                     flex items-center gap-2
                     mb-2
                     px-2 py-1.5
-                    rounded-2xl
+                    rounded-xl
                     bg-white/[0.03]
                     border border-white/[0.04]
                     hover:bg-white/[0.05]
-                    transition-all duration-200
+                    transition-colors duration-200
                     w-full
                     text-left
                     backdrop-blur-md
@@ -319,7 +319,7 @@ export function MessageBubble({
           )}
 
           {log.pinned && (
-            <div className="flex items-center gap-1 text-[10px] text-primary/80 mb-1">
+            <div className="flex items-center gap-1 text-[11px] text-primary/80 mb-1">
               <Pin className="h-2.5 w-2.5" /> Pinned
             </div>
           )}
@@ -375,7 +375,7 @@ export function MessageBubble({
                               <p className="text-xs font-medium truncate">
                                 {a.name}
                               </p>
-                              <p className="text-[10px] text-muted-foreground">
+                              <p className="text-[11px] text-muted-foreground">
                                 PDF · open
                               </p>
                             </div>
@@ -387,7 +387,7 @@ export function MessageBubble({
                               <p className="text-xs font-medium truncate">
                                 {a.name}
                               </p>
-                              <p className="text-[10px] text-muted-foreground">
+                              <p className="text-[11px] text-muted-foreground">
                                 File · download
                               </p>
                             </div>
@@ -397,7 +397,7 @@ export function MessageBubble({
                         {a.status === "error" && (
                           <div className="absolute inset-0 flex flex-col items-center justify-center bg-destructive/20 gap-1">
                             <AlertTriangle className="h-4 w-4 text-destructive" />
-                            <span className="text-[10px] text-destructive">
+                            <span className="text-[11px] text-destructive">
                               Upload failed
                             </span>
                           </div>
@@ -500,7 +500,7 @@ export function MessageBubble({
                 >
                   {highlight(text, searchQuery)}
                   {log.editedAt && (
-                    <span className="text-[10px] text-muted-foreground/60 ml-1">
+                    <span className="text-[11px] text-muted-foreground/60 ml-1">
                       (edited)
                     </span>
                   )}
@@ -510,7 +510,7 @@ export function MessageBubble({
 
           {/* Footer */}
           <div className="flex items-center justify-end gap-1.5 mt-1">
-            <span className="text-[10px] text-muted-foreground/70">
+            <span className="text-[11px] text-muted-foreground/70">
               {formatActivityTimestamp(log.createdAt)}
             </span>
           </div>
@@ -554,12 +554,12 @@ export function MessageBubble({
                 onClick={() => setConfirmDel(false)}
                 className="
                         h-10 px-4
-                        rounded-2xl
+                        rounded-xl
                         bg-white/[0.04]
                         hover:bg-white/[0.07]
                         border border-white/5
                         text-sm
-                        transition-all
+                        transition-colors
                       "
               >
                 Cancel
@@ -572,13 +572,13 @@ export function MessageBubble({
                 }}
                 className="
                         h-10 px-4
-                        rounded-2xl
+                        rounded-xl
                         bg-red-500
                         hover:bg-red-400
                         text-white
                         text-sm
                         font-medium
-                        transition-all
+                        transition-colors
                       "
               >
                 Delete

@@ -98,12 +98,12 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
         ) : kind === 'pdf' ? (
           <div className="w-full h-full flex flex-col items-center justify-center gap-1 bg-destructive/5">
             <FileType2 className="h-7 w-7 text-destructive/80" />
-            <span className="text-[10px] font-mono text-destructive/80">PDF</span>
+            <span className="text-[11px] font-mono text-destructive/80">PDF</span>
           </div>
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center gap-1">
             <FileText className="h-7 w-7 text-muted-foreground" />
-            <span className="text-[10px] font-mono text-muted-foreground/80">{ext}</span>
+            <span className="text-[11px] font-mono text-muted-foreground/80">{ext}</span>
           </div>
         )}
       </button>
@@ -141,7 +141,7 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') saveEdit(); if (e.key === 'Escape') setEditing(null); }}
-              className="flex-1 bg-transparent border-b border-border focus:outline-none focus:border-primary text-[10px] text-muted-foreground"
+              className="flex-1 bg-transparent border-b border-border focus:outline-none focus:border-primary text-[11px] text-muted-foreground"
             />
             <button onClick={saveEdit} className="text-primary"><Check className="h-3 w-3" /></button>
             <button onClick={() => setEditing(null)} className="text-muted-foreground"><X className="h-3 w-3" /></button>
@@ -149,7 +149,7 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
         ) : (
           <button
             onClick={() => startEdit('name')}
-            className="text-left text-[10px] text-muted-foreground hover:text-foreground transition-colors truncate font-mono"
+            className="text-left text-[11px] text-muted-foreground hover:text-foreground transition-colors truncate font-mono"
             title={file.name}
           >
             {file.name}

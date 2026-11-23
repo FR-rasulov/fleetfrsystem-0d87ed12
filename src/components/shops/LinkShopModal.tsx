@@ -113,7 +113,7 @@ export function LinkShopModal({
         type="button"
         disabled={linked}
         onClick={() => !linked && onLink(shop)}
-        className={`w-full text-left px-3 py-2.5 rounded-lg border transition-all ${
+        className={`w-full text-left px-3 py-2.5 rounded-lg border transition-colors ${
           linked
             ? "bg-muted/20 border-border/40 opacity-60 cursor-not-allowed"
             : "bg-background/40 border-border hover:border-primary/40 hover:bg-primary/[0.05]"
@@ -136,7 +136,7 @@ export function LinkShopModal({
             )}
           </div>
           {linked && (
-            <span className="text-[10px] uppercase tracking-wider text-primary/70 flex items-center gap-1 shrink-0 mt-0.5">
+            <span className="text-[11px] text-primary/70 flex items-center gap-1 shrink-0 mt-0.5">
               <Check className="h-3 w-3" /> Already linked
             </span>
           )}
@@ -210,7 +210,7 @@ export function LinkShopModal({
 
         <div className="max-h-[60vh] overflow-y-auto px-5 py-3 space-y-4">
           <div>
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground/70 font-semibold mb-2">
+            <p className="text-[11px] text-muted-foreground/70 font-semibold mb-2">
               {hasFilters
                 ? `${filtered.length} result${filtered.length === 1 ? "" : "s"}`
                 : "Recently added"}
@@ -258,7 +258,6 @@ export function LinkShopModal({
                       className="
                             text-[11px]
                             font-medium
-                            uppercase
                             tracking-[0.16em]
                             text-primary/70
                             hover:text-primary

@@ -40,13 +40,13 @@ export function VehicleAccordionTabs({ vehicle, onUpdate, onOpenLightbox, defaul
   return (
     <div className="surface-1 rounded-lg border border-border">
       <Tabs value={tab} onValueChange={(v) => setTab(v as TabKey)}>
-        <div className="border-b border-border px-3 pt-3">
-          <TabsList className="bg-muted/40 h-9">
-            <TabsTrigger value="overview" className="text-xs gap-1.5"><LayoutDashboard className="h-3.5 w-3.5" />Overview</TabsTrigger>
-            <TabsTrigger value="maintenance" className="text-xs gap-1.5"><Wrench className="h-3.5 w-3.5" />Maintenance</TabsTrigger>
-            <TabsTrigger value="compliance" className="text-xs gap-1.5"><ShieldCheck className="h-3.5 w-3.5" />Compliance</TabsTrigger>
-            <TabsTrigger value="files" className="text-xs gap-1.5"><FilesIcon className="h-3.5 w-3.5" />Files</TabsTrigger>
-            <TabsTrigger value="history" className="text-xs gap-1.5"><HistoryIcon className="h-3.5 w-3.5" />History</TabsTrigger>
+        <div className="border-b border-border px-2 sm:px-3 pt-2 sm:pt-3">
+          <TabsList className="bg-muted/40 h-auto min-h-9 w-full justify-start flex-wrap sm:flex-nowrap overflow-x-auto p-1 gap-1 scrollbar-none">
+            <TabsTrigger value="overview" className="text-xs gap-1.5 shrink-0"><LayoutDashboard className="h-3.5 w-3.5 shrink-0" />Overview</TabsTrigger>
+            <TabsTrigger value="maintenance" className="text-xs gap-1.5 shrink-0"><Wrench className="h-3.5 w-3.5 shrink-0" />Maintenance</TabsTrigger>
+            <TabsTrigger value="compliance" className="text-xs gap-1.5 shrink-0"><ShieldCheck className="h-3.5 w-3.5 shrink-0" />Compliance</TabsTrigger>
+            <TabsTrigger value="files" className="text-xs gap-1.5 shrink-0"><FilesIcon className="h-3.5 w-3.5 shrink-0" />Files</TabsTrigger>
+            <TabsTrigger value="history" className="text-xs gap-1.5 shrink-0"><HistoryIcon className="h-3.5 w-3.5 shrink-0" />History</TabsTrigger>
           </TabsList>
         </div>
 
@@ -87,18 +87,18 @@ function OverviewPanel({ vehicle }: { vehicle: Vehicle }) {
       <StatCard label="Current Mileage" value={vehicle.currentMileage ? `${vehicle.currentMileage.toLocaleString()} mi` : '—'} sub={vehicle.currentMileageDate ? format(new Date(vehicle.currentMileageDate), 'PP') : 'Not recorded'} />
       <StatCard label="Oil Interval" value={vehicle.oilChangeInterval ? `${vehicle.oilChangeInterval.toLocaleString()} mi` : '—'} sub={vehicle.oilType || 'No oil type set'} />
       <div className={cn('rounded-lg border p-3', tone ? tone.cls : 'border-border bg-muted/30')}>
-        <div className="text-[10px] uppercase tracking-wider opacity-80 font-medium">Miles Remaining</div>
+        <div className="text-[11px] opacity-80 font-medium">Miles Remaining</div>
         <div className="text-xl font-mono font-semibold mt-0.5 tabular-nums">
           {m ? `${m.remaining.toLocaleString()}` : '—'}
         </div>
-        <div className="text-[10px] mt-1 opacity-80">{tone ? tone.label : vehicle.maintenanceEnabled ? 'No data' : 'Tracking off'}</div>
+        <div className="text-[11px] mt-1 opacity-80">{tone ? tone.label : vehicle.maintenanceEnabled ? 'No data' : 'Tracking off'}</div>
       </div>
       <div className={cn('rounded-lg border p-3', ct.cls)}>
-        <div className="text-[10px] uppercase tracking-wider opacity-80 font-medium flex items-center gap-1">
+        <div className="text-[11px] opacity-80 font-medium flex items-center gap-1">
           <ShieldCheck className="h-3 w-3" /> Compliance
         </div>
         <div className="text-xl font-semibold mt-0.5 capitalize">{c.kind}</div>
-        <div className="text-[10px] mt-1 opacity-80">
+        <div className="text-[11px] mt-1 opacity-80">
           {c.active ? `Expires ${format(new Date(c.active.expirationDate), 'PP')}` : 'No active inspection'}
         </div>
       </div>
@@ -109,9 +109,9 @@ function OverviewPanel({ vehicle }: { vehicle: Vehicle }) {
 function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="rounded-lg border border-border bg-muted/30 p-3">
-      <div className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">{label}</div>
+      <div className="text-[11px] text-muted-foreground font-medium">{label}</div>
       <div className="text-xl font-mono font-semibold mt-0.5 tabular-nums">{value}</div>
-      {sub && <div className="text-[10px] text-muted-foreground mt-1 truncate">{sub}</div>}
+      {sub && <div className="text-[11px] text-muted-foreground mt-1 truncate">{sub}</div>}
     </div>
   );
 }
@@ -240,10 +240,10 @@ function CompliancePanel({
                 <span className="font-mono text-base tabular-nums font-semibold">
                   {doc.daysRemaining !== null ? `${doc.daysRemaining}d` : '—'}
                 </span>
-                <span className="text-[10px] opacity-80">{doc.label}</span>
+                <span className="text-[11px] opacity-80">{doc.label}</span>
               </div>
               {doc.active && (
-                <div className="text-[10px] opacity-70">
+                <div className="text-[11px] opacity-70">
                   Expires {format(new Date(doc.active.expirationDate), 'PP')}
                 </div>
               )}
@@ -267,7 +267,7 @@ function CompliancePanel({
           <div className="flex items-center gap-2">
             <ShieldCheck className="h-4 w-4" />
             <h3 className="text-sm font-semibold">Active Inspection</h3>
-            <span className={cn('text-[10px] px-2 py-0.5 rounded-full border capitalize', tone.cls)}>{status.kind}</span>
+            <span className={cn('text-[11px] px-2 py-0.5 rounded-full border capitalize', tone.cls)}>{status.kind}</span>
           </div>
           <Button
             size="sm"
@@ -295,17 +295,17 @@ function CompliancePanel({
               onChange={(d) => d && updateActive({ expirationDate: d })}
             />
             <div>
-              <div className="text-[10px] uppercase tracking-wider opacity-80 font-medium">Days Remaining</div>
+              <div className="text-[11px] opacity-80 font-medium">Days Remaining</div>
               <div className="mt-1 h-9 flex items-center font-mono text-lg tabular-nums">
                 {status.daysRemaining !== null ? status.daysRemaining : '—'}
               </div>
             </div>
             <div>
-              <div className="text-[10px] uppercase tracking-wider opacity-80 font-medium">Status</div>
+              <div className="text-[11px] opacity-80 font-medium">Status</div>
               <div className="mt-1 h-9 flex items-center capitalize text-sm font-medium">{status.label}</div>
             </div>
             <div className="sm:col-span-4">
-              <div className="text-[10px] uppercase tracking-wider opacity-80 font-medium">Notes</div>
+              <div className="text-[11px] opacity-80 font-medium">Notes</div>
               <Textarea
                 defaultValue={active.notes || ''}
                 onBlur={(e) => {
@@ -318,7 +318,7 @@ function CompliancePanel({
             </div>
             {active.attachmentIds.length > 0 && (
               <div className="sm:col-span-4">
-                <div className="text-[10px] uppercase tracking-wider opacity-80 font-medium mb-1.5 flex items-center gap-1">
+                <div className="text-[11px] opacity-80 font-medium mb-1.5 flex items-center gap-1">
                   <Paperclip className="h-3 w-3" /> Inspection Files ({active.attachmentIds.length})
                 </div>
                 <ComplianceFileChips vehicle={vehicle} ids={active.attachmentIds} onOpen={onOpenLightbox} />
@@ -333,18 +333,18 @@ function CompliancePanel({
         <div className="rounded-lg border border-border">
           <div className="px-4 py-2 border-b border-border flex items-center gap-2">
             <Archive className="h-3.5 w-3.5 text-muted-foreground" />
-            <h4 className="text-xs uppercase tracking-wider text-muted-foreground font-medium">Past Inspections ({archived.length})</h4>
+            <h4 className="text-xs text-muted-foreground font-medium">Past Inspections ({archived.length})</h4>
           </div>
           <ul className="divide-y divide-border">
             {archived.map((i) => (
               <li key={i.id} className="px-4 py-2 flex items-center justify-between text-xs">
                 <div className="flex items-center gap-3">
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground/60">{complianceDocLabel(i.kind)}</span>
+                  <span className="text-[11px] text-muted-foreground/60">{complianceDocLabel(i.kind)}</span>
                   <span className="font-mono text-muted-foreground">{format(new Date(i.performedDate), 'PP')}</span>
                   <span className="text-muted-foreground">→</span>
                   <span className="font-mono text-muted-foreground">{format(new Date(i.expirationDate), 'PP')}</span>
                 </div>
-                <span className="text-[10px] text-muted-foreground">{i.attachmentIds.length} file{i.attachmentIds.length === 1 ? '' : 's'}</span>
+                <span className="text-[11px] text-muted-foreground">{i.attachmentIds.length} file{i.attachmentIds.length === 1 ? '' : 's'}</span>
               </li>
             ))}
           </ul>
@@ -474,13 +474,13 @@ function RenewInspectionDialog({
         </div>
 
         <div className="mt-3">
-          <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Notes</label>
+          <label className="text-[11px] text-muted-foreground font-medium">Notes</label>
           <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-1 min-h-[60px]" placeholder="Optional…" />
         </div>
 
         <div className="mt-3">
           <div className="flex items-center justify-between mb-1.5">
-            <label className="text-[10px] uppercase tracking-wider text-muted-foreground font-medium">Attachments</label>
+            <label className="text-[11px] text-muted-foreground font-medium">Attachments</label>
             <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()} disabled={uploading}>
               <Plus className="h-3 w-3 mr-1" />{uploading ? `Uploading ${pendingUploads.length}…` : 'Add files'}
             </Button>
@@ -722,9 +722,9 @@ function HistoryPanel({ vehicle }: { vehicle: Vehicle }) {
           {e.detail && <div className="text-[11px] text-muted-foreground">{e.detail}</div>}
           <div className="flex items-center gap-2 mt-0.5">
             {e.actor && (
-              <span className="text-[10px] text-muted-foreground/70">by {e.actor}</span>
+              <span className="text-[11px] text-muted-foreground/70">by {e.actor}</span>
             )}
-            <span className="text-[10px] text-muted-foreground/70">{format(new Date(e.ts), 'PP p')}</span>
+            <span className="text-[11px] text-muted-foreground/70">{format(new Date(e.ts), 'PP p')}</span>
           </div>
         </li>
       ))}
@@ -738,7 +738,7 @@ function DateField({ label, value, onChange }: { label: string; value?: string; 
   const date = value ? new Date(value) : undefined;
   return (
     <div>
-      <label className="text-[10px] uppercase tracking-wider opacity-80 font-medium flex items-center gap-1.5">
+      <label className="text-[11px] opacity-80 font-medium flex items-center gap-1.5">
         <CalendarIcon className="h-3 w-3" /> {label}
       </label>
       <Popover>

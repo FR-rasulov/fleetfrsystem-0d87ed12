@@ -78,7 +78,7 @@ export function AttachmentTile({ attachment, onOpenLightbox, onRename, onDelete,
         ) : (
           <div className="flex flex-col items-center gap-1">
             <FileText className="h-6 w-6 text-muted-foreground" />
-            <span className="text-[9px] font-mono text-muted-foreground">{ext}</span>
+            <span className="text-[11px] font-mono text-muted-foreground">{ext}</span>
           </div>
         )}
         {legacy && (
@@ -104,7 +104,7 @@ export function AttachmentTile({ attachment, onOpenLightbox, onRename, onDelete,
         )}
       </div>
       {attachment.description && !editing && (
-        <p className="text-[10px] text-muted-foreground px-2 pb-1.5 truncate" title={attachment.description}>{attachment.description}</p>
+        <p className="text-[11px] text-muted-foreground px-2 pb-1.5 truncate" title={attachment.description}>{attachment.description}</p>
       )}
 
       <div className="absolute top-1 right-1 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">

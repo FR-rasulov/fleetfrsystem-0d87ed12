@@ -77,7 +77,7 @@ export function BrandLogo({
             className={cn(
               // p-1 / -m-1 enlarge the touch target without changing the
               // logo's visual position in the layout.
-              "inline-flex cursor-pointer select-none touch-manipulation items-center rounded-md p-1 -m-1 transition-all duration-200",
+              "inline-flex cursor-pointer select-none touch-manipulation items-center rounded-md p-1 -m-1 transition-colors duration-200",
               "hover:opacity-80 active:scale-95",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
               longPress.pressing && "scale-95 opacity-80"
@@ -146,7 +146,7 @@ function LogoPreview({ fallbackIcon: Icon, onClose }: LogoPreviewProps) {
       onClick={onClose}
     >
       <div
-        className="relative flex max-h-[90vh] max-w-[90vw] flex-col items-center gap-5 rounded-2xl border border-border bg-card p-8 shadow-2xl"
+        className="relative flex max-h-[90vh] max-w-[90vw] flex-col items-center gap-5 rounded-xl border border-border bg-card p-8 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -167,7 +167,7 @@ function LogoPreview({ fallbackIcon: Icon, onClose }: LogoPreviewProps) {
               onError={() => setImageFailed(true)}
             />
           ) : (
-            <div className="flex h-24 w-24 items-center justify-center rounded-2xl bg-accent/60">
+            <div className="flex h-24 w-24 items-center justify-center rounded-xl bg-accent/60">
               <Icon className="h-14 w-14 text-primary" />
             </div>
           )}

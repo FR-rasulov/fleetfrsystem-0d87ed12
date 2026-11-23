@@ -127,7 +127,7 @@ export default function Bin() {
               <Icon className="h-3.5 w-3.5" />
               {BIN_CATEGORY_LABELS[cat]}
               <span className={cn(
-                'ml-0.5 h-4 min-w-[16px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center tabular-nums',
+                'ml-0.5 h-4 min-w-[16px] px-1 rounded-full text-[11px] font-bold flex items-center justify-center tabular-nums',
                 counts[cat] > 0 ? 'bg-destructive/15 text-destructive' : 'bg-muted text-muted-foreground'
               )}>
                 {counts[cat]}

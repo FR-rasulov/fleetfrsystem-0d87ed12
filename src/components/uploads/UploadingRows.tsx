@@ -18,7 +18,7 @@ export function UploadingRows({ uploads, className = "" }: Props) {
       {uploads.map((p) => (
         <div
           key={p.id}
-          className="rounded-xl border border-border bg-background/40 px-3 py-2 transition-all animate-in fade-in slide-in-from-top-1"
+          className="rounded-xl border border-border bg-background/40 px-3 py-2 transition-colors animate-in fade-in slide-in-from-top-1"
         >
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-primary/10">
@@ -26,7 +26,7 @@ export function UploadingRows({ uploads, className = "" }: Props) {
             </div>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[12px]">{p.name}</p>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-[11px] text-muted-foreground">
                 Uploading… {Math.round(p.progress)}%
               </p>
             </div>
