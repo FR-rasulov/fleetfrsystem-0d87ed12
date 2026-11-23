@@ -589,7 +589,7 @@ function InspectionEditor({
                     )}
                     <button
                       onClick={() => setAtts(prev => prev.filter(x => x.id !== a.id))}
-                      className="absolute top-0.5 right-0.5 p-0.5 rounded bg-background/80 opacity-0 group-hover:opacity-100 transition-opacity"
+                      className="absolute top-0.5 right-0.5 p-0.5 rounded border border-border bg-background/90 text-muted-foreground/60 transition-colors hover:text-destructive"
                     >
                       <X className="h-3 w-3" />
                     </button>

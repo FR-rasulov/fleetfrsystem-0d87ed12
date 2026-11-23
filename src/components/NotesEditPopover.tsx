@@ -52,7 +52,7 @@ export function NotesEditPopover({ open, onOpenChange, value, onSave, anchor, ti
       <PopoverTrigger asChild>{anchor}</PopoverTrigger>
       <PopoverContent
         align="start"
-        className="w-[420px] p-3"
+        className="w-[calc(100vw-2rem)] max-w-[420px] p-3"
         onInteractOutside={(e) => {
           // Save on outside click if there are changes
           if (draft !== (value || '')) {
@@ -78,7 +78,7 @@ export function NotesEditPopover({ open, onOpenChange, value, onSave, anchor, ti
           autoCapitalize="on"
           lang={/[а-яА-ЯЁё]/.test(draft) ? 'ru' : 'en'}
           placeholder={'12/12/2025 — Picked up\n12/15/2025 — Dropped at shop'}
-          className="w-full resize-y bg-background border border-border rounded-md px-2.5 py-2 text-xs font-mono leading-snug focus:ring-1 focus:ring-ring whitespace-pre-wrap"
+          className="w-full resize-y bg-background border border-border rounded-md px-2.5 py-2 text-xs font-mono leading-snug focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/50 transition-colors duration-150 whitespace-pre-wrap"
           style={{ minHeight: '160px', maxHeight: '320px' }}
         />
         <div className="flex items-center justify-between mt-2">

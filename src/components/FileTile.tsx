@@ -164,8 +164,8 @@ export function FileTile({ file, ownerId, scope, onUpdate, onDelete, onOpenLight
         </div>
       )}
 
-      {/* Hover actions */}
-      <div className="absolute top-1.5 right-1.5 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+      {/* Row actions */}
+      <div className="absolute top-1.5 right-1.5 flex gap-0.5">
         <button onClick={open} title="Open" className="bg-background/90 border border-border rounded p-1 hover:bg-accent">
           <ExternalLink className="h-3 w-3" />
         </button>

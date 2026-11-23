@@ -344,7 +344,7 @@ export default function ControlPanel() {
                       </div>
                       <button
                         onClick={() => removeHandover(note.id)}
-                        className="shrink-0 text-muted-foreground/40 hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
+                        className="shrink-0 text-muted-foreground/40 hover:text-destructive transition-colors"
                         title="Delete handover"
                         aria-label="Delete handover"
                       >

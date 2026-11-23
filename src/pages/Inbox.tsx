@@ -62,7 +62,7 @@ export default function Inbox() {
       className="max-w-3xl mx-auto"
     >
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-6">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Inbox</h1>
           <p className="text-sm text-muted-foreground mt-1">
@@ -97,7 +97,7 @@ export default function Inbox() {
         <button
           onClick={() => setTab("announcements")}
           className={cn(
-            "flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors",
+            "flex-1 flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors",
             tab === "announcements"
               ? "bg-accent text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground"
@@ -114,7 +114,7 @@ export default function Inbox() {
         <button
           onClick={() => setTab("notifications")}
           className={cn(
-            "flex-1 flex items-center justify-center gap-2 px-4 py-2 rounded-md text-sm font-medium transition-colors",
+            "flex-1 flex items-center justify-center gap-1.5 sm:gap-2 px-2 sm:px-4 py-2 rounded-md text-xs sm:text-sm font-medium transition-colors",
             tab === "notifications"
               ? "bg-accent text-foreground shadow-sm"
               : "text-muted-foreground hover:text-foreground"

@@ -1,7 +1,7 @@
 import { UploadProgressBar } from '@/components/uploads/UploadProgressBar';
 import { useState, useEffect, useRef } from 'react';
 import { useFleet } from '@/store/FleetContext';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -143,6 +143,9 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
       <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[85dvh] flex flex-col p-4 sm:p-6 rounded-xl sm:rounded-xl overflow-hidden">
         <DialogHeader className="shrink-0">
           <DialogTitle>{company ? 'Edit Company' : 'Add Company'}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {company ? 'Update this company record.' : 'Add a company to the fleet.'}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 mt-2 gap-4">
           <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1 -mr-1">
@@ -156,8 +159,8 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
                 ) : (
                   <span className="text-xl font-semibold text-muted-foreground">{initials || <Building2 className="h-6 w-6" />}</span>
                 )}
-                <span className="absolute inset-0 bg-background/70 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center text-[11px] text-foreground">
-                  <Upload className="h-4 w-4" />
+                <span className="absolute bottom-1 right-1 flex h-6 w-6 items-center justify-center rounded-md border border-border bg-background/90 text-muted-foreground transition-colors group-hover:text-foreground">
+                  <Upload className="h-3 w-3" />
                 </span>
               </button>
               <UploadProgressBar active={uploadingLogo} label="Uploading logo…" className="w-full mt-2" />
@@ -169,7 +172,7 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
                 <Label className="text-xs">Company Name *</Label>
                 <Input value={name} onChange={e => setName(e.target.value)} />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label className="text-xs">State *</Label>
                   <Select value={state} onValueChange={setState}>
@@ -187,7 +190,7 @@ export function CompanyFormDialog({ open, onOpenChange, company }: CompanyFormDi
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs">DOT #</Label>
               <Input value={dot} onChange={e => setDot(e.target.value)} />

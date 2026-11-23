@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { useFleet } from '@/store/FleetContext';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -122,6 +122,9 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
       <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[85dvh] flex flex-col p-4 sm:p-6 rounded-xl sm:rounded-xl overflow-hidden">
         <DialogHeader className="shrink-0">
           <DialogTitle>{vehicle ? 'Edit Vehicle' : 'Add Vehicle'}</DialogTitle>
+          <DialogDescription className="sr-only">
+            {vehicle ? 'Update this vehicle record.' : 'Add a truck or trailer to the fleet.'}
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 mt-2 gap-4">
           <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1 -mr-1">
@@ -141,7 +144,7 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
             </Select>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs">Type</Label>
               <Select value={type} onValueChange={v => setType(v as typeof type)}>
@@ -159,7 +162,7 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs">VIN</Label>
               <Input value={vin} onChange={e => setVin(e.target.value)} placeholder="Optional" />
@@ -223,7 +226,7 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
             </Select>
           </div>
           {showLeaseFields && (
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
                 <Label className="text-xs">Lease Provider</Label>
                 <Select value={leaseProvider} onValueChange={setLeaseProvider}>
@@ -248,7 +251,7 @@ export function VehicleFormDialog({ open, onOpenChange, companyId, vehicle, defa
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs">State Registered</Label>
               <Select value={stateRegistered} onValueChange={setStateRegistered}>

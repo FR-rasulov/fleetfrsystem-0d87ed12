@@ -1,31 +1,26 @@
 import { useState, useMemo } from 'react';
 import { useFleet } from '@/store/FleetContext';
 import type { WeekDay, Shift } from '@/types';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Plus, Trash2, ChevronUp, ChevronDown } from 'lucide-react';
-import { cn } from '@/lib/utils';
+import { activationFocus, activationProps, cn } from '@/lib/utils';
 import { CompanyAvatar } from '@/components/profile/CompanyAvatar';
 
-const DAYS: { key: WeekDay; label: string; idx: number }[] = [
-  { key: 'mon', label: 'Mon', idx: 0 },
-  { key: 'tue', label: 'Tue', idx: 1 },
-  { key: 'wed', label: 'Wed', idx: 2 },
-  { key: 'thu', label: 'Thu', idx: 3 },
-  { key: 'fri', label: 'Fri', idx: 4 },
-  { key: 'sat', label: 'Sat', idx: 5 },
-  { key: 'sun', label: 'Sun', idx: 6 },
+const DAYS: { key: WeekDay; label: string; full: string; idx: number }[] = [
+  { key: 'mon', label: 'Mon', full: 'Monday', idx: 0 },
+  { key: 'tue', label: 'Tue', full: 'Tuesday', idx: 1 },
+  { key: 'wed', label: 'Wed', full: 'Wednesday', idx: 2 },
+  { key: 'thu', label: 'Thu', full: 'Thursday', idx: 3 },
+  { key: 'fri', label: 'Fri', full: 'Friday', idx: 4 },
+  { key: 'sat', label: 'Sat', full: 'Saturday', idx: 5 },
+  { key: 'sun', label: 'Sun', full: 'Sunday', idx: 6 },
 ];
 
-// One solid tone per shift, no hue-to-hue gradients.
-const SHIFT_TONES = [
-  'bg-blue-600',
-  'bg-emerald-700',
-  'bg-amber-700',
-  'bg-rose-700',
-  'bg-sky-700',
-  'bg-teal-700',
-];
+/** One accent for every shift — the times carry the meaning, not the colour. */
+const SHIFT_TONE = 'border border-primary/20 bg-primary/10 text-primary';
 
 /** Company shifts are stored as wall-clock times in the operating timezone. */
 const BASE_TZ = 'America/New_York';
@@ -58,10 +53,8 @@ function tzOffsetMinutes(tz: string, date: Date): number {
 
 /** Convert a shift in BASE_TZ on a given week-day to TARGET_TZ shifts (handles day rollover). */
 function convertShift(shift: Shift): Array<{ day: WeekDay; start: string; end: string }> {
-  // Use a reference week (any Monday). Pick 2026-01-05 (a Monday) — DST-safe enough since we
-  // recompute the offset for the actual instant. For DST accuracy use current week.
+  // Anchor the week on the most recent Monday in UTC; offsets are recomputed per instant.
   const base = new Date();
-  // shift base to most recent Monday in UTC
   const day = base.getUTCDay() || 7; // 1..7 with Mon=1
   base.setUTCDate(base.getUTCDate() - (day - 1));
   base.setUTCHours(0, 0, 0, 0);
@@ -120,9 +113,9 @@ export function Timetable({ agents: agentsProp }: { agents?: { id: string; name:
   // Real registered users are passed in by the Control Panel.
   const agents = useMemo(() => agentsProp ?? [], [agentsProp]);
 
-  // Build Tashkent-converted shifts per agent/day
+  // Build viewer-timezone-converted shifts per agent/day.
   // NOTE: hooks must be called unconditionally, before any early return
-  const tashkentShifts = useMemo(() => {
+  const convertedShifts = useMemo(() => {
     const map = new Map<string, Map<WeekDay, Array<{ start: string; end: string }>>>();
     for (const sched of state.schedules) {
       const dayMap = new Map<WeekDay, Array<{ start: string; end: string }>>();
@@ -167,7 +160,7 @@ export function Timetable({ agents: agentsProp }: { agents?: { id: string; name:
           editable={false}
           agents={agents}
           getShifts={(aid, d) => {
-            const arr = tashkentShifts.get(aid)?.get(d) || [];
+            const arr = convertedShifts.get(aid)?.get(d) || [];
             return arr.map((s, i) => ({ id: `${aid}-${d}-${i}`, start: s.start, end: s.end, idx: i }));
           }}
         />
@@ -176,8 +169,10 @@ export function Timetable({ agents: agentsProp }: { agents?: { id: string; name:
       {modal && (
         <ShiftModal
           day={modal.day}
+          agentId={modal.agentId}
+          agents={agents}
+          onAgentChange={(agentId) => setModal(m => (m ? { ...m, agentId } : m))}
           shifts={shiftsFor(modal.agentId, modal.day)}
-          agentName={agents.find(a => a.id === modal.agentId)?.name || ''}
           onClose={() => setModal(null)}
           onAdd={(shift) => addShift(modal.agentId, shift)}
           onUpdate={(shift) => updateShift(modal.agentId, shift)}
@@ -203,35 +198,26 @@ function ScheduleTable({
 }) {
   return (
     <div className="surface-1 rounded-xl border border-border/60 overflow-hidden shadow-sm transition-colors duration-200">
-      <div className="px-5 py-3 border-b border-border/50 flex items-baseline justify-between">
+      <div className="px-5 py-3 border-b border-border/50 flex items-baseline justify-between gap-3">
         <div>
           <h3 className="text-sm font-semibold text-foreground">{title}</h3>
           <p className="text-[11px] text-muted-foreground/70 mt-0.5">{subtitle}</p>
         </div>
         {!editable && (
-          <span className="text-[11px] text-muted-foreground/60 px-2 py-0.5 rounded-full bg-muted/40">
-            Read-only
-          </span>
+          <span className="text-[11px] text-muted-foreground/60 shrink-0">Read-only</span>
         )}
       </div>
 
-      {/* Mobile: day-by-day collapsible shift cards */}
+      {/* Mobile: one card per day */}
       <div className="md:hidden divide-y divide-border/50">
-        {agents.map((agent) => (
-          <div key={agent.id} className="p-3 space-y-1.5">
-            <div className="flex items-center gap-2 mb-2">
-              <CompanyAvatar name={agent.name} size="sm" />
-              <span className="text-sm font-semibold text-foreground truncate">{agent.name}</span>
-            </div>
-            {DAYS.map((d) => (
-              <MobileDayRow
-                key={d.key}
-                label={d.label}
-                shifts={getShifts(agent.id, d.key)}
-                onEdit={editable && onCellClick ? () => onCellClick(agent.id, d.key) : undefined}
-              />
-            ))}
-          </div>
+        {DAYS.map((day) => (
+          <MobileDayCard
+            key={day.key}
+            day={day}
+            agents={agents}
+            getShifts={getShifts}
+            onOpen={editable && onCellClick ? (agentId) => onCellClick(agentId, day.key) : undefined}
+          />
         ))}
       </div>
 
@@ -271,24 +257,33 @@ function ScheduleTable({
                   return (
                     <td
                       key={d.key}
+                      {...(clickable
+                        ? activationProps<HTMLTableCellElement>(
+                            () => onCellClick!(agent.id, d.key),
+                            `Edit shift for ${agent.name} on ${d.full}`,
+                            'button',
+                          )
+                        : {})}
                       className={cn(
                         'px-1.5 py-2 align-top min-w-[110px] transition-colors duration-150',
-                        clickable && 'cursor-pointer hover:bg-accent/40 rounded'
+                        clickable && `cursor-pointer hover:bg-accent/40 rounded ${activationFocus}`
                       )}
                       onClick={clickable ? () => onCellClick!(agent.id, d.key) : undefined}
                     >
                       {shifts.length === 0 ? (
-                        <div className="text-[11px] text-muted-foreground/40 italic opacity-70">Off</div>
+                        <span className="inline-flex rounded-md border border-border/60 px-2 py-0.5 text-[11px] text-muted-foreground/60">
+                          Off
+                        </span>
                       ) : (
                         <div className="flex flex-col gap-1">
                           {shifts.map(s => (
                             <div
                               key={s.id}
                               className={cn(
-                                'rounded-full px-2.5 py-1 text-[11px] font-medium text-white tabular-nums',
-                                SHIFT_TONES[s.idx % SHIFT_TONES.length],
+                                'rounded-md px-2.5 py-1 text-[11px] font-medium tabular-nums',
+                                SHIFT_TONE,
                                 'transition-colors duration-150',
-                                editable && 'hover:brightness-110 cursor-pointer'
+                                editable && 'hover:border-primary/40'
                               )}
                             >
                               {s.start} – {s.end}
@@ -308,76 +303,87 @@ function ScheduleTable({
   );
 }
 
-/* ─────────────── Mobile day row ─────────────── */
+/* ─────────────── Mobile day card ─────────────── */
 
-function MobileDayRow({
-  label, shifts, onEdit,
+function MobileDayCard({
+  day, agents, getShifts, onOpen,
 }: {
-  label: string;
-  shifts: Array<{ id: string; start: string; end: string; idx: number }>;
-  onEdit?: () => void;
+  day: { key: WeekDay; label: string; full: string };
+  agents: { id: string; name: string }[];
+  getShifts: (agentId: string, day: WeekDay) => Array<{ id: string; start: string; end: string; idx: number }>;
+  onOpen?: (agentId: string) => void;
 }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="rounded-lg border border-border/60">
-      <button
-        type="button"
-        onClick={() => setOpen(o => !o)}
-        className="flex min-h-[40px] w-full items-center gap-2 px-3 py-2 text-left"
-        aria-expanded={open}
-      >
-        <span className="w-9 shrink-0 text-xs font-medium text-muted-foreground">{label}</span>
-        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
-          {shifts.length === 0 ? (
-            <span className="text-[11px] italic text-muted-foreground/60">Off</span>
-          ) : (
-            shifts.map(s => (
-              <span
-                key={s.id}
-                className={cn(
-                  'rounded-full px-2 py-0.5 text-[11px] font-medium text-white tabular-nums',
-                  SHIFT_TONES[s.idx % SHIFT_TONES.length],
-                )}
-              >
-                {s.start} – {s.end}
-              </span>
-            ))
-          )}
-        </span>
-        <ChevronDown
-          className={cn('h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')}
-        />
-      </button>
-      {open && (
-        <div className="space-y-1 border-t border-border/40 px-3 py-2">
-          {shifts.length === 0 ? (
-            <p className="text-[11px] italic text-muted-foreground/70">No shifts scheduled</p>
-          ) : (
-            shifts.map(s => (
-              <p key={s.id} className="text-[11px] tabular-nums text-muted-foreground">
-                {s.start} – {s.end}
-              </p>
-            ))
-          )}
-          {onEdit && (
-            <Button size="sm" variant="outline" className="mt-1 h-8 text-xs" onClick={onEdit}>
-              <Plus className="mr-1 h-3 w-3" /> Edit shifts
-            </Button>
-          )}
+  const rows = agents.map(agent => ({ agent, shifts: getShifts(agent.id, day.key) }));
+  const total = rows.reduce((n, row) => n + row.shifts.length, 0);
+  const defaultAgentId = (rows.find(row => row.shifts.length > 0) ?? rows[0])?.agent.id;
+
+  const content = (
+    <>
+      <div className="flex items-center gap-2">
+        <span className="text-xs font-semibold text-foreground">{day.full}</span>
+        {total === 0 ? (
+          <span className="inline-flex rounded-md border border-border/60 px-2 py-0.5 text-[11px] text-muted-foreground/60">
+            Off
+          </span>
+        ) : (
+          <span className="text-[11px] tabular-nums text-muted-foreground/70">
+            {total} {total === 1 ? 'shift' : 'shifts'}
+          </span>
+        )}
+        {onOpen && (
+          <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+            <Plus className="h-3 w-3" /> {total === 0 ? 'Add' : 'Edit'}
+          </span>
+        )}
+      </div>
+
+      {total > 0 && rows.map(({ agent, shifts }) => (
+        <div key={agent.id} className="mt-2 flex items-start gap-2">
+          <span className="w-24 shrink-0 truncate text-[11px] text-muted-foreground">{agent.name}</span>
+          <span className="flex min-w-0 flex-1 flex-wrap gap-1">
+            {shifts.length === 0 ? (
+              <span className="text-[11px] text-muted-foreground/50">Off</span>
+            ) : (
+              shifts.map(s => (
+                <span
+                  key={s.id}
+                  className={cn('rounded-md px-2 py-0.5 text-[11px] font-medium tabular-nums', SHIFT_TONE)}
+                >
+                  {s.start} – {s.end}
+                </span>
+              ))
+            )}
+          </span>
         </div>
-      )}
-    </div>
+      ))}
+    </>
+  );
+
+  if (!onOpen || !defaultAgentId) {
+    return <div className="px-3 py-2.5">{content}</div>;
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => onOpen(defaultAgentId)}
+      className="block w-full px-3 py-2.5 text-left transition-colors hover:bg-accent/20 focus-visible:bg-accent/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+    >
+      {content}
+    </button>
   );
 }
 
 /* ─────────────── Modal ─────────────── */
 
 function ShiftModal({
-  day, shifts, agentName, onClose, onAdd, onUpdate, onDelete,
+  day, agentId, agents, onAgentChange, shifts, onClose, onAdd, onUpdate, onDelete,
 }: {
   day: WeekDay;
+  agentId: string;
+  agents: { id: string; name: string }[];
+  onAgentChange: (agentId: string) => void;
   shifts: Shift[];
-  agentName: string;
   onClose: () => void;
   onAdd: (s: Omit<Shift, 'id'>) => void;
   onUpdate: (s: Shift) => void;
@@ -386,7 +392,8 @@ function ShiftModal({
   const [start, setStart] = useState('09:00');
   const [end, setEnd] = useState('17:00');
 
-  const dayLabel = DAYS.find(d => d.key === day)?.label || day;
+  const dayLabel = DAYS.find(d => d.key === day)?.full || day;
+  const agentName = agents.find(a => a.id === agentId)?.name || '';
 
   const handleAdd = () => {
     if (!start || !end || start >= end) return;
@@ -398,14 +405,33 @@ function ShiftModal({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{agentName} — {dayLabel}</DialogTitle>
+          <DialogTitle>{agentName} · {dayLabel}</DialogTitle>
+          <DialogDescription className="sr-only">
+            Review and edit shifts for this staff member on {dayLabel}.
+          </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="shift-staff" className="text-[11px] font-medium text-muted-foreground">
+              Staff member
+            </Label>
+            <Select value={agentId} onValueChange={onAgentChange}>
+              <SelectTrigger id="shift-staff" className="h-9">
+                <SelectValue placeholder="Select staff member" />
+              </SelectTrigger>
+              <SelectContent>
+                {agents.map(a => (
+                  <SelectItem key={a.id} value={a.id}>{a.name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
           <div>
-            <div className="text-[11px] text-muted-foreground font-medium mb-2">Existing shifts</div>
+            <div className="text-[11px] font-medium text-muted-foreground mb-2">Existing shifts</div>
             {shifts.length === 0 ? (
-              <p className="text-xs text-muted-foreground italic">Off (no shifts)</p>
+              <p className="text-xs text-muted-foreground">Off — no shifts scheduled</p>
             ) : (
               <div className="space-y-2">
                 {shifts.map(s => (
@@ -416,7 +442,7 @@ function ShiftModal({
           </div>
 
           <div className="border-t border-border/60 pt-3">
-            <div className="text-[11px] text-muted-foreground font-medium mb-2">Add shift</div>
+            <div className="text-[11px] font-medium text-muted-foreground mb-2">Add shift</div>
             <div className="flex items-center gap-2">
               <TimePicker value={start} onChange={setStart} />
               <span className="text-muted-foreground">–</span>
@@ -451,7 +477,11 @@ function ShiftRow({ shift, onUpdate, onDelete }: { shift: Shift; onUpdate: (s: S
       <TimePicker value={start} onChange={(v) => { setStart(v); save(v, end); }} />
       <span className="text-muted-foreground text-xs">–</span>
       <TimePicker value={end} onChange={(v) => { setEnd(v); save(start, v); }} />
-      <button onClick={onDelete} className="text-muted-foreground hover:text-destructive transition-colors ml-auto">
+      <button
+        onClick={onDelete}
+        aria-label="Delete shift"
+        className="text-muted-foreground hover:text-destructive transition-colors ml-auto"
+      >
         <Trash2 className="h-3.5 w-3.5" />
       </button>
     </div>
@@ -474,7 +504,7 @@ function TimePicker({ value, onChange }: { value: string; onChange: (v: string) 
   };
 
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border border-input bg-background px-1.5 py-1 text-xs">
+    <div className="inline-flex items-center gap-0.5 rounded-md border border-input bg-background px-1.5 py-1 text-xs transition-colors focus-within:border-primary focus-within:ring-1 focus-within:ring-primary/50">
       <NumberSpinner value={h12} min={1} max={12} onChange={(v) => set(v, m, ampm)} />
       <span className="text-muted-foreground">:</span>
       <NumberSpinner value={m} min={0} max={59} step={5} onChange={(v) => set(h12, v, ampm)} />

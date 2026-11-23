@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useFleet } from '@/store/FleetContext';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -117,6 +117,9 @@ export function CaseFormDialog({ open, onOpenChange, editCase }: CaseFormDialogP
       <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[85dvh] flex flex-col p-4 sm:p-6 rounded-xl sm:rounded-xl overflow-hidden">
         <DialogHeader className="shrink-0">
           <DialogTitle>Create New Case</DialogTitle>
+          <DialogDescription className="sr-only">
+            Open a repair case for a company vehicle.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 mt-2 gap-4">
           <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-1 -mr-1">
@@ -125,7 +128,7 @@ export function CaseFormDialog({ open, onOpenChange, editCase }: CaseFormDialogP
             <Input value={caseNumber} onChange={e => setCaseNumber(e.target.value)} placeholder="e.g. 2407#112625" />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs">Company *</Label>
               <Select value={companyId} onValueChange={handleCompanyChange}>
@@ -146,7 +149,7 @@ export function CaseFormDialog({ open, onOpenChange, editCase }: CaseFormDialogP
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs">Driver Name *</Label>
               <Input value={driverName} onChange={e => setDriverName(e.target.value)} placeholder="Auto-filled from vehicle" />
@@ -167,7 +170,7 @@ export function CaseFormDialog({ open, onOpenChange, editCase }: CaseFormDialogP
             <Textarea value={issueDescription} onChange={e => setIssueDescription(e.target.value)} rows={3} />
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs">Agent</Label>
               <Select value={agentId} onValueChange={setAgentId}>
@@ -188,7 +191,7 @@ export function CaseFormDialog({ open, onOpenChange, editCase }: CaseFormDialogP
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label className="text-xs">Resolution Method</Label>
               <Select value={resolutionMethodId} onValueChange={setResolutionMethodId} disabled={!responsibleParty}>

@@ -292,9 +292,9 @@ export function MessageBubble({
                     mb-2
                     px-2 py-1.5
                     rounded-xl
-                    bg-white/[0.03]
-                    border border-white/[0.04]
-                    hover:bg-white/[0.05]
+                    bg-muted/30
+                    border border-border/60
+                    hover:bg-accent/40
                     transition-colors duration-200
                     w-full
                     text-left
@@ -524,12 +524,12 @@ export function MessageBubble({
           <div
             className="
                     w-[92%] max-w-sm
-                    rounded-[28px]
-                    border border-white/10
-                    bg-[#11131A]
+                    rounded-xl
+                    border border-border
+                    bg-card
                     shadow-2xl
                     p-6
-                    animate-in fade-in zoom-in-95 duration-200
+                    animate-in fade-in duration-150
                   "
             onClick={(e) => e.stopPropagation()}
           >
@@ -539,7 +539,7 @@ export function MessageBubble({
               </div>
 
               <div>
-                <h3 className="text-sm font-semibold text-white">
+                <h3 className="text-sm font-semibold text-foreground">
                   Delete message?
                 </h3>
 
@@ -555,9 +555,9 @@ export function MessageBubble({
                 className="
                         h-10 px-4
                         rounded-xl
-                        bg-white/[0.04]
-                        hover:bg-white/[0.07]
-                        border border-white/5
+                        bg-muted/40
+                        hover:bg-muted
+                        border border-border
                         text-sm
                         transition-colors
                       "
@@ -573,9 +573,9 @@ export function MessageBubble({
                 className="
                         h-10 px-4
                         rounded-xl
-                        bg-red-500
-                        hover:bg-red-400
-                        text-white
+                        bg-destructive
+                        hover:bg-destructive/90
+                        text-destructive-foreground
                         text-sm
                         font-medium
                         transition-colors

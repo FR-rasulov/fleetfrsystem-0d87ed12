@@ -28,7 +28,7 @@ import { SHOP_STATUSES, type Shop, type ShopAttachment } from "@/types";
 
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { activationFocus, activationProps, cn } from "@/lib/utils";
 
 import {
   AlertDialog,
@@ -324,7 +324,7 @@ export default function Shops() {
           </div>
         ) : (
           <div className="overflow-x-auto -mx-3 sm:mx-0">
-            <table className="min-w-[800px] sm:min-w-0 w-full">
+            <table className="w-full min-w-[800px]">
               <thead>
                 <tr className="border-b border-border bg-muted/30">
                   <Th>Shop</Th>
@@ -341,8 +341,12 @@ export default function Shops() {
                 {filtered.map((shop) => (
                   <tr
                     key={shop.id}
+                    {...activationProps<HTMLTableRowElement>(
+                      () => setSelectedShop(shop),
+                      `Open ${shop.name} details`,
+                    )}
                     onClick={() => setSelectedShop(shop)}
-                    className={`group hover:bg-accent/30 transition-colors cursor-pointer ${selectedShop?.id === shop.id ? "bg-primary/[0.04]" : ""}`}
+                    className={`group hover:bg-accent/30 transition-colors cursor-pointer ${activationFocus} ${selectedShop?.id === shop.id ? "bg-primary/[0.04]" : ""}`}
                   >
                     {/* SHOP */}
                     <td className="px-3 py-2.5">
@@ -418,13 +422,13 @@ export default function Shops() {
 
                     {/* STATUS */}
                     <td className="px-3 py-2.5">
-                      <span className={`text-[11px] px-2 py-0.5 rounded-full border font-medium ${
+                      <span className={`text-[11px] px-2 py-0.5 rounded-md border font-medium ${
                         shop.status === "Active"
-                          ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20"
+                          ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400"
                           : shop.status === "Preferred"
-                            ? "bg-blue-500/10 text-blue-500 border-blue-500/20"
+                            ? "bg-primary/10 text-primary border-primary/20"
                             : shop.status === "Blocked"
-                              ? "bg-red-500/10 text-red-500 border-red-500/20"
+                              ? "bg-destructive/10 text-destructive border-destructive/20"
                               : "bg-muted text-muted-foreground border-border"
                       }`}>
                         {shop.status}
@@ -436,10 +440,10 @@ export default function Shops() {
                       <div className="flex items-center justify-end gap-0.5">
                         <button
                           onClick={(e) => { e.stopPropagation(); toggleShopPin(shop.id); }}
-                          className={`p-1 transition-opacity ${
+                          className={`p-1 transition-colors ${
                             shop.isPinned
                               ? "text-primary/70 hover:text-primary"
-                              : "text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100"
+                              : "text-muted-foreground/60 hover:text-foreground"
                           }`}
                           title={shop.isPinned ? "Unpin shop" : "Pin shop"}
                           aria-label={`${shop.isPinned ? "Unpin" : "Pin"} ${shop.name}`}
@@ -448,7 +452,7 @@ export default function Shops() {
                         </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); setEditingShop(shop); setModalOpen(true); }}
-                          className="text-muted-foreground hover:text-foreground p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="text-muted-foreground/60 hover:text-foreground p-1 transition-colors"
                           title="Edit"
                           aria-label={`Edit ${shop.name}`}
                         >
@@ -456,7 +460,7 @@ export default function Shops() {
                         </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); setDeleteTarget(shop); }}
-                          className="text-muted-foreground hover:text-destructive p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                          className="text-muted-foreground/60 hover:text-destructive p-1 transition-colors"
                           title="Delete"
                           aria-label={`Delete ${shop.name}`}
                         >
@@ -740,7 +744,7 @@ export default function Shops() {
                     defaultValue={selectedShopExtra?.vettingNotes || ""}
                     onBlur={(e) => saveShopExtra({ vettingNotes: e.target.value || undefined })}
                     placeholder="Insurance carrier, W-9, certifications, tow agreement…"
-                    className="w-full min-h-[60px] rounded-md border border-border bg-background px-2.5 py-1.5 text-xs"
+                    className="w-full min-h-[60px] rounded-md border border-border bg-background px-2.5 py-1.5 text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:border-primary focus-visible:ring-1 focus-visible:ring-primary/50"
                   />
                 </div>
               </div>
@@ -922,7 +926,7 @@ export default function Shops() {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
 
             <AlertDialogAction
-              className="bg-red-500 text-white hover:bg-red-600"
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               onClick={() => {
                 if (deleteTarget) {
                   deleteShop(deleteTarget.id);

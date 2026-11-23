@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { FileType2, FileText as FileTextIcon, Loader2, Trash2, Play } from 'lucide-react';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { getFileType, openInNewTab, triggerDownload, attachmentAlt } from '@/lib/fileUtils';
-import { cn } from '@/lib/utils';
+import { activationFocus, activationProps, cn } from '@/lib/utils';
 
 export interface BrowserAttachment {
   id: string;
@@ -88,7 +88,13 @@ export function AttachmentsBrowser({ attachments, onOpenMedia, onRemove, panelId
                     return (
                       <div
                         key={a.id}
-                        className="relative group rounded overflow-hidden border border-border bg-muted/30 aspect-square cursor-pointer"
+                        {...(uploading
+                          ? {}
+                          : activationProps<HTMLDivElement>(() => onOpenMedia(a.id), `Open ${a.name}`))}
+                        className={cn(
+                          'relative group rounded overflow-hidden border border-border bg-muted/30 aspect-square cursor-pointer',
+                          !uploading && activationFocus,
+                        )}
                         onClick={() => !uploading && onOpenMedia(a.id)}
                       >
                         {a.kind === 'image' ? (
@@ -122,7 +128,7 @@ export function AttachmentsBrowser({ attachments, onOpenMedia, onRemove, panelId
                         {!uploading && onRemove && (
                           <button
                             onClick={e => { e.stopPropagation(); onRemove(a.id); }}
-                            className="absolute top-1 right-1 bg-background/80 rounded p-0.5 opacity-0 group-hover:opacity-100 transition-opacity text-destructive"
+                            className="absolute top-1 right-1 rounded-md border border-border bg-background/90 p-0.5 text-muted-foreground/60 transition-colors hover:text-destructive"
                           >
                             <Trash2 className="h-3 w-3" />
                           </button>
@@ -147,7 +153,19 @@ export function AttachmentsBrowser({ attachments, onOpenMedia, onRemove, panelId
                 return (
                   <div
                     key={a.id}
-                    className="group flex items-center gap-2 px-2 py-1.5 rounded hover:bg-accent/40 cursor-pointer transition-colors"
+                    {...(uploading
+                      ? {}
+                      : activationProps<HTMLDivElement>(
+                          () => {
+                            if (a.kind === 'pdf') openInNewTab(a.url, a.name);
+                            else triggerDownload(a.url, a.name);
+                          },
+                          `${a.kind === 'pdf' ? 'Open' : 'Download'} ${a.name}`,
+                        ))}
+                    className={cn(
+                      'group flex items-center gap-2 px-2 py-1.5 rounded hover:bg-accent/40 cursor-pointer transition-colors',
+                      !uploading && activationFocus,
+                    )}
                     onClick={() => {
                       if (uploading) return;
                       if (a.kind === 'pdf') openInNewTab(a.url, a.name);
@@ -160,7 +178,7 @@ export function AttachmentsBrowser({ attachments, onOpenMedia, onRemove, panelId
                     {!uploading && onRemove && (
                       <button
                         onClick={e => { e.stopPropagation(); onRemove(a.id); }}
-                        className="opacity-0 group-hover:opacity-100 text-destructive transition-opacity"
+                        className="text-muted-foreground/60 transition-colors hover:text-destructive"
                       >
                         <Trash2 className="h-3 w-3" />
                       </button>

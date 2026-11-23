@@ -20,7 +20,7 @@ export function ProfileMenu() {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger aria-label={`Account menu for ${name}`} className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-accent/50 transition-colors outline-none">
+        <DropdownMenuTrigger aria-label={`Account menu for ${name}`} className="flex items-center gap-2 rounded-md px-2 py-1.5 outline-none transition-colors hover:bg-accent/50 focus-visible:bg-accent/60 focus-visible:ring-2 focus-visible:ring-ring">
           <CompanyAvatar name={name} size="sm" />
           <span className="hidden md:inline text-sm font-medium max-w-[140px] truncate">{name}</span>
         </DropdownMenuTrigger>

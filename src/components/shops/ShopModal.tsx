@@ -499,6 +499,11 @@ export function ShopModal({
                         text-[13px]
                         transition-colors
                         hover:border-primary/30
+                        focus-visible:outline-none
+                        focus-visible:border-primary
+                        focus-visible:ring-1
+                        focus-visible:ring-primary/50
+                        data-[state=open]:border-primary/60
                       "
                     >
                       <span
@@ -560,7 +565,7 @@ export function ShopModal({
                             ${
                               active
                                 ? "bg-primary text-primary-foreground"
-                                : "hover:bg-accent text-muted-foreground hover:text-white"
+                                : "hover:bg-accent text-muted-foreground hover:text-foreground"
                             }
                           `}
                         >
@@ -632,7 +637,7 @@ export function ShopModal({
 
             <div className="space-y-3">
               <div>
-                <h3 className="text-[11px] font-medium tracking-[0.14em] text-muted-foreground">
+                <h3 className="text-[11px] font-medium text-muted-foreground">
                   Services
                 </h3>
 
@@ -716,7 +721,7 @@ export function ShopModal({
 
             <div className="space-y-3">
               <div>
-                <h3 className="text-[11px] font-medium tracking-[0.14em] text-muted-foreground">
+                <h3 className="text-[11px] font-medium text-muted-foreground">
                   Attachments
                 </h3>
 

@@ -61,7 +61,7 @@ function SectionHeader({ title, description, count, children }: {
   children?: React.ReactNode;
 }) {
   return (
-    <div className="mb-4 flex items-start justify-between gap-3">
+    <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
       <div>
         <h2 className="text-sm font-semibold">{title}</h2>
         <p className="text-xs text-muted-foreground mt-0.5">{description}</p>
@@ -337,7 +337,7 @@ function StatusColorPicker({ value, onChange, label }: {
               type="button"
               onClick={() => { onChange(c.value); setOpen(false); }}
               className={cn(
-                'h-8 rounded-md border transition-colors',
+                'h-8 rounded-md border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background',
                 value.toLowerCase() === c.value ? 'border-foreground ring-2 ring-ring ring-offset-1 ring-offset-background' : 'border-border',
               )}
               style={{ backgroundColor: c.value }}

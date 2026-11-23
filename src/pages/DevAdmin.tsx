@@ -1,9 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { motion, useAnimation } from "framer-motion";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import {
   AlertCircle,
   Building2,
-  Check,
   CheckCircle2,
   Copy,
   ExternalLink,
@@ -14,7 +13,6 @@ import {
   Lock,
   LogOut,
   Pencil,
-  Plus,
   RefreshCw,
   Save,
   Search,
@@ -28,10 +26,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { useDebounce } from "@/hooks/useDebounce";
 import {
-  devCheckUsername,
-  devCreateCompany,
   devListCompanies,
   devListOwners,
   devLogin,
@@ -42,7 +37,6 @@ import {
   devUpdateCompany,
   getDevAdminKey,
   type DevCompany,
-  type DevCreateCompanyResult,
   type DevOwnerAccount,
 } from "@/lib/devAdminApi";
 import { cn } from "@/lib/utils";
@@ -51,18 +45,6 @@ import { OrganizationsPanel } from "@/components/devadmin/OrganizationsPanel";
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                    */
 /* -------------------------------------------------------------------------- */
-
-function slugify(value: string): string {
-  return (
-    value
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/-+/g, "-")
-      .replace(/^-|-$/g, "") || "company"
-  );
-}
-
-const USERNAME_RE = /^[a-z0-9._-]{3,64}$/;
 
 const currency = new Intl.NumberFormat("en-US", {
   style: "currency",
@@ -201,387 +183,6 @@ function SecretGate({ onUnlocked }: { onUnlocked: () => void }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Provision form                                                             */
-/* -------------------------------------------------------------------------- */
-
-interface ProvisionFormProps {
-  onCreated: (result: DevCreateCompanyResult) => void;
-}
-
-function ProvisionForm({ onCreated }: ProvisionFormProps) {
-  const [name, setName] = useState("");
-  const [dot, setDot] = useState("");
-  const [mc, setMc] = useState("");
-  const [state, setState] = useState("");
-  const [address, setAddress] = useState("");
-  const [username, setUsername] = useState("");
-  const [tempPassword, setTempPassword] = useState("");
-  const [autoPassword, setAutoPassword] = useState(true);
-  const [securityWordSetup, setSecurityWordSetup] = useState(true);
-
-  const [checking, setChecking] = useState(false);
-  const [available, setAvailable] = useState<boolean | null>(null);
-  const [checkedUsername, setCheckedUsername] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [created, setCreated] = useState<DevCreateCompanyResult | null>(null);
-
-  const controls = useAnimation();
-  const warnedUsername = useRef("");
-  const debouncedUsername = useDebounce(username, 350);
-
-  useEffect(() => {
-    const normalized = debouncedUsername.trim().toLowerCase();
-    if (!USERNAME_RE.test(normalized)) {
-      setAvailable(null);
-      setChecking(false);
-      setCheckedUsername("");
-      return;
-    }
-
-    let alive = true;
-    setChecking(true);
-    devCheckUsername(normalized)
-      .then((res) => {
-        if (!alive) return;
-        setAvailable(res.available);
-        setCheckedUsername(normalized);
-        if (!res.available) {
-          void controls.start({
-            x: [0, -10, 10, -8, 8, -4, 4, 0],
-            transition: { duration: 0.45 },
-          });
-          if (warnedUsername.current !== normalized) {
-            warnedUsername.current = normalized;
-            toast.warning("Username already taken", {
-              description: `“${normalized}” is used by another owner account.`,
-            });
-          }
-        }
-      })
-      .catch(() => {
-        if (alive) {
-          setAvailable(null);
-          setCheckedUsername("");
-        }
-      })
-      .finally(() => {
-        if (alive) setChecking(false);
-      });
-
-    return () => {
-      alive = false;
-    };
-  }, [debouncedUsername, controls]);
-
-  const normalizedUsername = username.trim().toLowerCase();
-  const usernameUnique =
-    USERNAME_RE.test(normalizedUsername) &&
-    available === true &&
-    checkedUsername === normalizedUsername;
-  const usernameTaken =
-    USERNAME_RE.test(normalizedUsername) &&
-    available === false &&
-    checkedUsername === normalizedUsername;
-  const passwordOk = autoPassword || tempPassword.length >= 8;
-  const canSubmit =
-    !creating && !!name.trim() && usernameUnique && passwordOk;
-
-  const resetForm = () => {
-    setName("");
-    setDot("");
-    setMc("");
-    setState("");
-    setAddress("");
-    setUsername("");
-    setTempPassword("");
-    setAvailable(null);
-    setCheckedUsername("");
-    setSecurityWordSetup(true);
-    setAutoPassword(true);
-    warnedUsername.current = "";
-  };
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!canSubmit) return;
-    setCreating(true);
-    try {
-      const result = await devCreateCompany({
-        name: name.trim(),
-        dot: dot.trim(),
-        mc: mc.trim(),
-        state: state.trim(),
-        address: address.trim(),
-        username: normalizedUsername,
-        temp_password: autoPassword ? undefined : tempPassword,
-        security_word_setup: securityWordSetup,
-      });
-      setCreated(result);
-      toast.success("Company provisioned", {
-        description: `${result.company.name} is live at /auth?company=${result.company.slug}`,
-      });
-      resetForm();
-      onCreated(result);
-    } catch (err) {
-      const code = errorCode(err);
-      if (code.includes("username_taken")) {
-        setAvailable(false);
-        setCheckedUsername(normalizedUsername);
-        void controls.start({ x: [0, -10, 10, -8, 8, -4, 4, 0] });
-        toast.warning("Username already taken");
-      } else if (code.includes("password_too_short")) {
-        toast.error("Temporary password must be at least 8 characters");
-      } else if (code.includes("unauthorized") || code.includes("invalid_secret")) {
-        devLogout();
-        toast.error("Session expired. Unlock the command center again.");
-        window.location.reload();
-      } else {
-        toast.error("Could not create the company. Try again.");
-      }
-    } finally {
-      setCreating(false);
-    }
-  };
-
-  const previewSlug = slugify(name || "company");
-  const previewUrl = `${window.location.origin}/auth?company=${previewSlug}`;
-
-  return (
-    <section className="rounded-xl border border-white/[0.06] bg-white/[0.02] overflow-hidden">
-      <div className="flex items-center gap-2.5 px-5 py-4 border-b border-white/[0.06]">
-        <div className="h-8 w-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-          <Plus className="h-4 w-4 text-emerald-400" />
-        </div>
-        <div>
-          <h2 className="text-sm font-semibold text-white/80">Provision a company</h2>
-          <p className="text-[11px] text-white/30">Creates the tenant, its branding, and the owner account.</p>
-        </div>
-      </div>
-
-      <form onSubmit={submit} className="p-5 space-y-5">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Company name" required>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Midwest Express Hauling"
-              maxLength={120}
-              required
-              className={inputClass}
-            />
-          </Field>
-          <Field label="State" hint="2-letter code or full name">
-            <input
-              value={state}
-              onChange={(e) => setState(e.target.value)}
-              placeholder="OH"
-              maxLength={40}
-              className={inputClass}
-            />
-          </Field>
-          <Field label="DOT number">
-            <input
-              value={dot}
-              onChange={(e) => setDot(e.target.value)}
-              placeholder="1234567"
-              maxLength={40}
-              className={inputClass}
-            />
-          </Field>
-          <Field label="MC number">
-            <input
-              value={mc}
-              onChange={(e) => setMc(e.target.value)}
-              placeholder="MC-765432"
-              maxLength={40}
-              className={inputClass}
-            />
-          </Field>
-          <div className="md:col-span-2">
-            <Field label="Address">
-              <input
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="1450 Industrial Pkwy, Columbus, OH 43228"
-                maxLength={300}
-                className={inputClass}
-              />
-            </Field>
-          </div>
-        </div>
-
-        {/* Live invite link preview */}
-        <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-4 py-3">
-          <p className="text-[11px] text-white/25 font-medium mb-1.5">
-            Worker invite link (live preview)
-          </p>
-          <div className="flex items-center gap-2 min-w-0">
-            <code className="flex-1 min-w-0 truncate text-xs text-emerald-300/80">
-              {previewUrl}
-            </code>
-            <button
-              type="button"
-              onClick={() => copyText(previewUrl, "Invite link copied")}
-              className="h-8 w-8 shrink-0 rounded-md border border-white/[0.08] text-white/40 hover:text-white/70 hover:bg-white/[0.05] flex items-center justify-center transition-colors"
-              aria-label="Copy invite link"
-            >
-              <Copy className="h-3.5 w-3.5" />
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <Field label="Owner username" required hint="Lowercase letters, numbers, . _ -">
-            <motion.div animate={controls}>
-              <div className="relative">
-                <input
-                  value={username}
-                  onChange={(e) => {
-                    setUsername(e.target.value);
-                    setAvailable(null);
-                  }}
-                  placeholder="midwest-owner"
-                  autoComplete="off"
-                  maxLength={64}
-                  required
-                  aria-invalid={usernameTaken}
-                  className={cn(
-                    inputClass,
-                    "pr-10",
-                    usernameTaken && "border-destructive focus:border-destructive",
-                    usernameUnique && "border-emerald-500/40 focus:border-emerald-500/50",
-                  )}
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2">
-                  {checking ? (
-                    <Loader2 className="h-4 w-4 animate-spin text-white/30" />
-                  ) : usernameUnique ? (
-                    <Check className="h-4 w-4 text-emerald-400" />
-                  ) : usernameTaken ? (
-                    <ShieldAlert className="h-4 w-4 text-destructive" />
-                  ) : null}
-                </span>
-              </div>
-            </motion.div>
-            {usernameTaken ? (
-              <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-md border border-destructive/20 bg-destructive/10 px-2 py-1 text-[11px] text-destructive">
-                <AlertCircle className="h-3 w-3" />
-                Username already in use — choose another
-              </p>
-            ) : usernameUnique ? (
-              <p className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] text-emerald-400/80">
-                <CheckCircle2 className="h-3 w-3" />
-                Username is available
-              </p>
-            ) : normalizedUsername && !USERNAME_RE.test(normalizedUsername) ? (
-              <p className="mt-1.5 text-[11px] text-amber-400/80">
-                Use 3–64 lowercase letters, numbers, dots, dashes or underscores.
-              </p>
-            ) : null}
-          </Field>
-
-          <Field label="Temporary password" required hint="Owner must replace it at first sign-in">
-            <div className="space-y-2">
-              <div className="relative">
-                <input
-                  type="text"
-                  value={autoPassword ? "" : tempPassword}
-                  onChange={(e) => setTempPassword(e.target.value)}
-                  disabled={autoPassword}
-                  placeholder={autoPassword ? "Generated securely on the server" : "At least 8 characters"}
-                  autoComplete="off"
-                  className={cn(inputClass, "pr-10 disabled:opacity-50")}
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2">
-                  <KeyRound className="h-4 w-4 text-white/25" />
-                </span>
-              </div>
-              <label className="inline-flex items-center gap-2 text-[11px] text-white/40 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoPassword}
-                  onChange={(e) => setAutoPassword(e.target.checked)}
-                  className="h-3.5 w-3.5 rounded border-white/20 bg-white/5 accent-emerald-500"
-                />
-                Generate a strong password automatically
-              </label>
-            </div>
-          </Field>
-        </div>
-
-        <label className="flex items-start gap-2.5 rounded-lg border border-white/[0.06] bg-white/[0.02] px-3.5 py-3 cursor-pointer">
-          <input
-            type="checkbox"
-            checked={securityWordSetup}
-            onChange={(e) => setSecurityWordSetup(e.target.checked)}
-            className="mt-0.5 h-4 w-4 rounded border-white/20 bg-white/5 accent-emerald-500"
-          />
-          <span>
-            <span className="block text-xs text-white/60">Prompt the owner to set up a security word</span>
-            <span className="block text-[11px] text-white/30 mt-0.5">
-              The owner creates their own 4+ character word at first sign-in. Turn off for password-only
-              sign-in (no security-word prompt).
-            </span>
-          </span>
-        </label>
-
-        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <button
-            type="submit"
-            disabled={!canSubmit}
-            className="h-11 px-6 rounded-lg bg-emerald-600 text-white text-sm font-medium hover:bg-emerald-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 "
-          >
-            {creating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Building2 className="h-4 w-4" />}
-            Create company
-          </button>
-          {!usernameUnique && normalizedUsername && !usernameTaken && (
-            <span className="text-[11px] text-amber-400/70">
-              Waiting for the uniqueness check before creating…
-            </span>
-          )}
-        </div>
-      </form>
-
-      {created && (
-        <div className="border-t border-emerald-500/15 bg-emerald-500/[0.04] p-5">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-2">
-              <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-              <div>
-                <p className="text-sm font-medium text-emerald-300/90">
-                  {created.company.name} is ready
-                </p>
-                <p className="text-[11px] text-white/30">
-                  Owner <span className="text-white/50">{created.owner.username}</span> ·{" "}
-                  {created.security_word_setup
-                    ? "will set their security word at first sign-in"
-                    : "password-only sign-in (no security word)"}
-                </p>
-              </div>
-            </div>
-            <button
-              onClick={() => setCreated(null)}
-              className="h-8 w-8 rounded-md text-white/30 hover:text-white/60 hover:bg-white/[0.05] flex items-center justify-center"
-              aria-label="Dismiss"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-
-          <div className="mt-4 grid grid-cols-1 lg:grid-cols-2 gap-3">
-            <SecretRow
-              label="Invite link"
-              value={`${window.location.origin}${created.invite_path}`}
-            />
-            <SecretRow label="Temporary password (shown once)" value={created.temp_password} />
-          </div>
-        </div>
-      )}
-    </section>
-  );
-}
-
 function Field({
   label,
   hint,
@@ -609,24 +210,6 @@ function Field({
 
 const inputClass =
   "w-full h-11 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-emerald-500/30 focus:bg-white/[0.06] transition-colors";
-
-function SecretRow({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-lg border border-white/[0.08] bg-[#0d0d0e] px-3 py-2.5">
-      <p className="text-[11px] text-white/25 font-medium mb-1">{label}</p>
-      <div className="flex items-center gap-2 min-w-0">
-        <code className="flex-1 min-w-0 truncate text-xs text-white/70">{value}</code>
-        <button
-          onClick={() => copyText(value, `${label} copied`)}
-          className="h-8 w-8 shrink-0 rounded-md border border-white/[0.08] text-white/40 hover:text-white/70 hover:bg-white/[0.05] flex items-center justify-center transition-colors"
-          aria-label={`Copy ${label}`}
-        >
-          <Copy className="h-3.5 w-3.5" />
-        </button>
-      </div>
-    </div>
-  );
-}
 
 /* -------------------------------------------------------------------------- */
 /* Company cards                                                              */
@@ -916,10 +499,6 @@ export default function DevAdmin() {
     return () => clearInterval(t);
   }, [authed, load]);
 
-  const handleCreated = useCallback(() => {
-    void load(true);
-  }, [load]);
-
   const handleResetPassword = async (owner: OwnerRef) => {
     setBusyAction(`${owner.id}:password`);
     try {
@@ -1056,8 +635,6 @@ export default function DevAdmin() {
           </div>
         </div>
 
-        <ProvisionForm onCreated={handleCreated} />
-
         <section className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
             <div>
@@ -1105,7 +682,7 @@ export default function DevAdmin() {
               <Building2 className="h-8 w-8 text-white/15 mx-auto mb-3" />
               <p className="text-sm text-white/50">No companies yet</p>
               <p className="text-xs text-white/25 mt-1">
-                Provision the first tenant above to generate its invite link and owner account.
+                Carrier companies created inside a tenant workspace will appear here.
               </p>
             </div>
           ) : visibleCompanies.length === 0 ? (
@@ -1320,7 +897,7 @@ function OwnerAccountList({
         <UserRound className="h-7 w-7 text-white/15 mx-auto mb-3" />
         <p className="text-sm text-white/50">No owner accounts yet</p>
         <p className="text-xs text-white/25 mt-1">
-          Provision a company above and its owner login appears here.
+          Owner accounts appear here once an organization is provisioned.
         </p>
       </div>
     );

@@ -57,23 +57,6 @@ export interface DevUpdateCompanyInput {
   address: string;
 }
 
-export interface DevCreateCompanyResult {
-  ok: true;
-  company: {
-    id: string;
-    slug: string;
-    name: string;
-    dot: string | null;
-    mc: string | null;
-    state: string;
-    address: string | null;
-  };
-  owner: { id: string; username: string };
-  temp_password: string;
-  security_word_setup: boolean;
-  invite_path: string;
-}
-
 /** A top-level tenant. Never a carrier company. */
 export interface DevOrganization {
   id: string;
@@ -190,19 +173,6 @@ export async function devCheckUsername(
   username: string,
 ): Promise<{ username: string; available: boolean }> {
   return devCall("check_username", { username });
-}
-
-export async function devCreateCompany(input: {
-  name: string;
-  dot: string;
-  mc: string;
-  state: string;
-  address: string;
-  username: string;
-  temp_password?: string;
-  security_word_setup: boolean;
-}): Promise<DevCreateCompanyResult> {
-  return devCall("create_company", input);
 }
 
 export async function devListOrganizations(): Promise<DevOrganization[]> {

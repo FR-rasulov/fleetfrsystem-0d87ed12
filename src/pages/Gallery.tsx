@@ -620,7 +620,7 @@ export default function Gallery() {
                           </div>
                         )}
                       </button>
-                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none">
+                      <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2 pointer-events-none">
                         <p className="text-[11px] text-white truncate font-medium">
                           {a.name}
                         </p>
@@ -648,7 +648,7 @@ export default function Gallery() {
                             e.stopPropagation();
                             setConfirmDelete(a);
                           }}
-                          className="absolute top-1.5 right-1.5 bg-background/90 rounded p-1 border border-border opacity-0 group-hover:opacity-100 transition-opacity text-destructive hover:bg-destructive hover:text-destructive-foreground"
+                          className="absolute top-1.5 right-1.5 bg-background/90 rounded p-1 border border-border text-destructive hover:bg-destructive hover:text-destructive-foreground"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
@@ -737,7 +737,7 @@ export default function Gallery() {
                             {format(new Date(a.created_at), "MMM d, yyyy")}
                           </td>
                           <td className="px-3 py-2.5">
-                            <div className="flex items-center justify-end gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <div className="flex items-center justify-end gap-0.5">
                               <a
                                 href={a.url}
                                 target="_blank"

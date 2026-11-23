@@ -1,4 +1,5 @@
 import { EmptyState } from "@/components/common/EmptyState";
+import { activationFocus, activationProps } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import { useFleet } from "@/store/FleetContext";
 import { useSearchParams } from "react-router-dom";
@@ -90,26 +91,22 @@ function statusToneClass(status?: string): string {
   if (!status) return "bg-muted text-muted-foreground border-border";
   const s = status.toLowerCase();
   if (s.startsWith("active"))
-    return "bg-emerald-500/10 text-emerald-500 border-emerald-500/20";
+    return "bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400";
   if (s.includes("not active"))
     return "bg-muted text-muted-foreground border-border";
   if (s.includes("not ready"))
-    return "bg-amber-500/10 text-amber-500 border-amber-500/20";
+    return "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400";
   if (s.includes("ready"))
-    return "bg-sky-500/10 text-sky-500 border-sky-500/20";
+    return "bg-muted text-muted-foreground border-border";
   if (s.includes("yard"))
-    return "bg-violet-500/10 text-violet-500 border-violet-500/20";
+    return "bg-muted text-muted-foreground border-border";
   if (s.includes("parking"))
-    return "bg-slate-500/10 text-slate-400 border-slate-500/20";
-  return "bg-primary/10 text-primary border-primary/20";
+    return "bg-muted text-muted-foreground border-border";
+  return "bg-muted text-muted-foreground border-border";
 }
 
 function ownershipToneClass(o?: string): string {
-  if (!o) return "text-muted-foreground";
-  if (o.startsWith("Lease")) return "text-amber-500";
-  if (o.startsWith("Owner Operator")) return "text-sky-500";
-  if (o.startsWith("External")) return "text-violet-400";
-  return "text-foreground";
+  return o ? "text-foreground" : "text-muted-foreground";
 }
 
 function PaymentBadge({ method }: { method: string }) {
@@ -425,7 +422,7 @@ function VehicleRow({
         <div className={`${CELL} flex items-start justify-end gap-0.5`}>
           <button
             onClick={onEdit}
-            className="text-muted-foreground hover:text-foreground p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+            className="text-muted-foreground/60 hover:text-foreground p-1 transition-colors"
             title="Edit"
             aria-label="Edit vehicle"
           >
@@ -433,7 +430,7 @@ function VehicleRow({
           </button>
           <button
             onClick={onDelete}
-            className="text-muted-foreground hover:text-destructive p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+            className="text-muted-foreground/60 hover:text-destructive p-1 transition-colors"
             title="Delete"
             aria-label="Delete vehicle"
           >
@@ -565,7 +562,39 @@ function VehicleCard({
         )}
       </div>
 
-      {v.notes && (
+      {(v.leaseProvider || v.domicileAddress || v.ownerName) && (
+        <div className="space-y-0.5 text-[11px] leading-snug">
+          {v.leaseProvider && (
+            <p className="flex gap-1.5">
+              <span className="shrink-0 text-muted-foreground/70">Lease provider</span>
+              <span className="truncate text-foreground">{v.leaseProvider}</span>
+            </p>
+          )}
+          {v.domicileAddress && (
+            <p className="flex gap-1.5">
+              <span className="shrink-0 text-muted-foreground/70">Domicile</span>
+              <span className="truncate text-foreground">{v.domicileAddress}</span>
+            </p>
+          )}
+          {v.ownerName && (
+            <p className="flex gap-1.5">
+              <span className="shrink-0 text-muted-foreground/70">Owner</span>
+              <span className="truncate text-foreground">{v.ownerName}</span>
+            </p>
+          )}
+        </div>
+      )}
+
+      <div className="space-y-1.5">
+        {v.notes ? (
+          <NotesPreview
+            notes={v.notes}
+            maxLines={2}
+            onEdit={() => setNotesOpen(true)}
+          />
+        ) : (
+          <p className="text-[11px] text-muted-foreground/60">No notes</p>
+        )}
         <NotesEditPopover
           open={notesOpen}
           onOpenChange={setNotesOpen}
@@ -573,16 +602,15 @@ function VehicleCard({
           onSave={(next) => onUpdate({ notes: next || undefined })}
           title={`Notes — Unit ${v.unitNumber}`}
           anchor={
-            <span>
-              <NotesPreview
-                notes={v.notes}
-                maxLines={2}
-                onEdit={() => setNotesOpen(true)}
-              />
-            </span>
+            <button
+              type="button"
+              className="inline-flex h-7 items-center gap-1 rounded-md border border-border px-2 text-[11px] font-medium text-muted-foreground transition-colors hover:border-foreground/20 hover:text-foreground"
+            >
+              <Pencil className="h-3 w-3" /> Edit notes
+            </button>
           }
         />
-      )}
+      </div>
 
       <button
         onClick={() => setExpanded((e) => !e)}
@@ -1247,8 +1275,8 @@ export default function Companies() {
                 />
               </div>
             ) : (
-              <div className="surface-1 rounded-lg border border-border overflow-hidden">
-                <table className="w-full">
+              <div className="surface-1 rounded-lg border border-border overflow-x-auto">
+                <table className="w-full min-w-[560px]">
                   <thead>
                     <tr className="border-b border-border">
                       <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">
@@ -1276,8 +1304,12 @@ export default function Companies() {
                       return (
                         <tr
                           key={c.id}
+                          {...activationProps<HTMLTableRowElement>(
+                            () => navigate(`/cases/${c.id}`),
+                            `Open case ${c.caseNumber}`,
+                          )}
                           onClick={() => navigate(`/cases/${c.id}`)}
-                          className="hover:bg-accent/50 cursor-pointer transition-colors"
+                          className={`hover:bg-accent/50 cursor-pointer transition-colors ${activationFocus}`}
                         >
                           <td className="px-4 py-2.5 text-xs font-mono">
                             {c.caseNumber}
@@ -1387,7 +1419,7 @@ export default function Companies() {
                       {company.mc && ` · MC ${company.mc}`}
                     </p>
                   </button>
-                  <div className="flex gap-0.5 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="flex gap-0.5 shrink-0">
                     <Button
                       variant="ghost"
                       size="sm"

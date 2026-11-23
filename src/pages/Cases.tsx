@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CaseFormDialog } from '@/components/CaseFormDialog';
-import { cn } from '@/lib/utils';
+import { activationFocus, activationProps, cn } from '@/lib/utils';
 import { exportCasesToExcel, exportCasesToCsv, exportCasesToPdf, buildExportRows, type CaseCostSplit } from '@/lib/caseExport';
 import { useFleetExtras } from '@/lib/fleetExtras';
 import {
@@ -452,7 +452,7 @@ export default function Cases() {
         ) : (
           <>
           {/* Mobile cards */}
-          <div className="md:hidden">
+          <div className="lg:hidden">
             <label className="flex items-center gap-2 px-3 py-2 border-b border-border text-xs text-muted-foreground">
               <Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Select all cases" className="!min-h-0 !h-5 !w-5" />
               Select all ({filtered.length})
@@ -490,23 +490,23 @@ export default function Cases() {
           </div>
 
           {/* Desktop table */}
-          <div className="hidden md:block overflow-x-auto">
-            <table className="w-full">
+          <div className="hidden lg:block overflow-x-auto">
+            <table className="w-full table-fixed">
               <thead>
                 <tr className="border-b border-border">
-                  <th className="w-10 pl-4 py-2.5">
+                  <th className="w-11 pl-4 py-2.5">
                     <Checkbox checked={allSelected ? true : someSelected ? 'indeterminate' : false} onCheckedChange={toggleAll} aria-label="Select all cases" />
                   </th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">Case #</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">Vehicle</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5 hidden xl:table-cell">Model • Year</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5 hidden xl:table-cell">VIN</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5 hidden md:table-cell">Driver</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">Company</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5 hidden lg:table-cell">Issue</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5">Status</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5 hidden md:table-cell">Paid</th>
-                  <th className="text-left text-[11px] font-medium text-muted-foreground px-4 py-2.5 hidden sm:table-cell">Date</th>
+                  <th className="w-[88px] px-4 py-2.5 text-left text-[11px] font-medium text-muted-foreground">Case #</th>
+                  <th className="w-24 px-4 py-2.5 text-left text-[11px] font-medium text-muted-foreground">Vehicle</th>
+                  <th className="hidden w-[118px] px-4 py-2.5 text-left text-[11px] font-medium text-muted-foreground 2xl:table-cell">Model • Year</th>
+                  <th className="hidden w-28 px-4 py-2.5 text-left text-[11px] font-medium text-muted-foreground 2xl:table-cell">VIN</th>
+                  <th className="hidden w-[104px] px-4 py-2.5 text-left text-[11px] font-medium text-muted-foreground lg:table-cell">Driver</th>
+                  <th className="w-32 px-4 py-2.5 text-left text-[11px] font-medium text-muted-foreground">Company</th>
+                  <th className="hidden px-4 py-2.5 text-left text-[11px] font-medium text-muted-foreground lg:table-cell">Issue</th>
+                  <th className="w-32 px-4 py-2.5 text-left text-[11px] font-medium text-muted-foreground">Status</th>
+                  <th className="hidden w-[136px] px-4 py-2.5 text-left text-[11px] font-medium text-muted-foreground xl:table-cell">Paid</th>
+                  <th className="hidden w-[108px] px-4 py-2.5 text-left text-[11px] font-medium text-muted-foreground xl:table-cell">Date</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -517,8 +517,12 @@ export default function Cases() {
                   return (
                     <tr
                       key={c.id}
+                      {...activationProps<HTMLTableRowElement>(
+                        () => navigate(`/cases/${c.id}`),
+                        `Open case ${c.caseNumber}`,
+                      )}
                       onClick={() => navigate(`/cases/${c.id}`)}
-                      className={cn('group hover:bg-accent/50 cursor-pointer transition-colors', selected.has(c.id) && 'bg-primary/5')}
+                      className={cn('group hover:bg-accent/50 cursor-pointer transition-colors', activationFocus, selected.has(c.id) && 'bg-primary/5')}
                     >
                       <td className="w-10 pl-4 py-2.5" onClick={e => e.stopPropagation()}>
                         <Checkbox checked={selected.has(c.id)} onCheckedChange={() => toggleOne(c.id)} aria-label={`Select case ${c.caseNumber}`} />
@@ -526,7 +530,7 @@ export default function Cases() {
                       <td className="px-4 py-2.5">
                         <span className="text-xs font-mono font-medium whitespace-nowrap">{c.caseNumber}</span>
                       </td>
-                      <td className="px-4 py-2.5 text-sm">
+                      <td className="px-4 py-2.5 text-sm break-words">
                         {vehicle ? (
                           <span>
                             <span className="text-muted-foreground text-xs">{vehicle.type}</span>{' '}
@@ -534,17 +538,17 @@ export default function Cases() {
                           </span>
                         ) : '—'}
                       </td>
-                      <td className="px-4 py-2.5 text-xs text-muted-foreground hidden xl:table-cell">{formatModelYear(vehicle) || '—'}</td>
-                      <td className="px-4 py-2.5 hidden xl:table-cell" onClick={e => e.stopPropagation()}><VinDisplay vin={vehicle?.vin} /></td>
-                      <td className="px-4 py-2.5 text-sm hidden md:table-cell">{c.driverName}</td>
-                      <td className="px-4 py-2.5 text-sm">{company?.name || '—'}</td>
+                      <td className="px-4 py-2.5 text-xs text-muted-foreground hidden 2xl:table-cell break-words">{formatModelYear(vehicle) || '—'}</td>
+                      <td className="px-4 py-2.5 hidden 2xl:table-cell" onClick={e => e.stopPropagation()}><VinDisplay vin={vehicle?.vin} /></td>
+                      <td className="px-4 py-2.5 text-sm hidden lg:table-cell break-words">{c.driverName}</td>
+                      <td className="px-4 py-2.5 text-sm break-words">{company?.name || '—'}</td>
                       <td className="px-4 py-2.5 text-sm hidden lg:table-cell">
-                        <span className="truncate block max-w-[250px] text-muted-foreground">{c.issueDescription}</span>
+                        <span className="block truncate text-muted-foreground" title={c.issueDescription}>{c.issueDescription}</span>
                       </td>
                       <td className="px-4 py-2.5">
                         <span className="whitespace-nowrap">{status && <StatusBadge name={status.name} color={status.color} />}</span>
                       </td>
-                      <td className="px-4 py-2.5 hidden md:table-cell">
+                      <td className="px-4 py-2.5 hidden xl:table-cell">
                         {(() => {
                           const total = paymentsByCase.get(c.id) || 0;
                           const savings = savingsByCase.get(c.id);
@@ -565,7 +569,7 @@ export default function Cases() {
                           return <span className="text-muted-foreground text-xs">—</span>;
                         })()}
                       </td>
-                      <td className="px-4 py-2.5 text-xs text-muted-foreground hidden sm:table-cell whitespace-nowrap">
+                      <td className="px-4 py-2.5 text-xs text-muted-foreground hidden xl:table-cell whitespace-nowrap">
                         {format(new Date(c.createdAt), 'MMM d, yyyy')}
                       </td>
                     </tr>

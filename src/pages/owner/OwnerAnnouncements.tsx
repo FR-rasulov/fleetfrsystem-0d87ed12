@@ -121,7 +121,7 @@ export default function OwnerAnnouncements() {
           </div>
 
           {/* User selection */}
-          <div className="border border-white/[0.06] rounded-lg">
+          <div className="rounded-lg border border-white/[0.06] transition-colors focus-within:border-emerald-500/30">
             <div className="flex items-center gap-2 p-3 border-b border-white/[0.06]">
               <Search className="h-3.5 w-3.5 text-white/20" />
               <input

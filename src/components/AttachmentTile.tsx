@@ -70,7 +70,12 @@ export function AttachmentTile({ attachment, onOpenLightbox, onRename, onDelete,
 
   return (
     <div className="group relative rounded-md border border-border bg-card overflow-hidden flex flex-col">
-      <div onClick={handleClick} className={`cursor-pointer ${previewH} flex items-center justify-center bg-muted/40 overflow-hidden relative`}>
+      <button
+        type="button"
+        onClick={handleClick}
+        aria-label={`Open ${attachment.name}`}
+        className={`relative flex w-full cursor-pointer items-center justify-center bg-muted/40 ${previewH} overflow-hidden focus-visible:outline-none focus-visible:after:pointer-events-none focus-visible:after:absolute focus-visible:after:inset-0 focus-visible:after:z-10 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring`}
+      >
         {attachment.type === 'image' && !legacy ? (
           <img src={attachment.url} alt={attachmentAlt(attachment.name)} className="w-full h-full object-cover" />
         ) : attachment.type === 'video' && !legacy ? (
@@ -86,7 +91,7 @@ export function AttachmentTile({ attachment, onOpenLightbox, onRename, onDelete,
             <AlertTriangle className="h-2.5 w-2.5" />
           </span>
         )}
-      </div>
+      </button>
       <div className="px-2 py-1.5 text-[11px] flex items-center gap-1 min-h-[28px]">
         {editing ? (
           <>
@@ -107,7 +112,7 @@ export function AttachmentTile({ attachment, onOpenLightbox, onRename, onDelete,
         <p className="text-[11px] text-muted-foreground px-2 pb-1.5 truncate" title={attachment.description}>{attachment.description}</p>
       )}
 
-      <div className="absolute top-1 right-1 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
+      <div className="absolute top-1 right-1 flex gap-0.5">
         <button
           type="button"
           onClick={e => { e.stopPropagation(); handleClick(); }}

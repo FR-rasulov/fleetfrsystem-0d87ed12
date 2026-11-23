@@ -65,7 +65,7 @@ export function NotesPreview({ notes, maxLines = 5, onEdit }: NotesPreviewProps)
           <button
             type="button"
             onClick={onEdit}
-            className="opacity-0 group-hover/notes:opacity-100 transition-opacity text-[11px] text-muted-foreground hover:text-foreground inline-flex items-center gap-0.5"
+            className="text-[11px] text-muted-foreground/70 hover:text-foreground inline-flex items-center gap-0.5 transition-colors"
             title="Edit notes"
           >
             <Pencil className="h-2.5 w-2.5" /> edit

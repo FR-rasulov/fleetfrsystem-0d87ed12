@@ -29,6 +29,13 @@
       "when": 1795438490189,
       "tag": "0003_organizations",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795440000000,
+      "tag": "0004_approved_staff_directory",
+      "breakpoints": true
     }
   ]
 }

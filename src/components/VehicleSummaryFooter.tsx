@@ -5,24 +5,16 @@ interface Props {
   label: string; // e.g. "trucks" or "trailers"
 }
 
-/** Status tone matches the inline dropdown tones. */
+/** Only real state changes get a colour; everything else stays neutral. */
 function statusTone(status: string): string {
   const s = status.toLowerCase();
-  if (s.startsWith('active')) return 'bg-emerald-500/15 text-emerald-500 border-emerald-500/25';
-  if (s.includes('not active')) return 'bg-muted text-muted-foreground border-border';
-  if (s.includes('not ready')) return 'bg-amber-500/15 text-amber-500 border-amber-500/25';
-  if (s.includes('ready')) return 'bg-sky-500/15 text-sky-500 border-sky-500/25';
-  if (s.includes('yard')) return 'bg-violet-500/15 text-violet-500 border-violet-500/25';
-  if (s.includes('parking')) return 'bg-slate-500/15 text-slate-400 border-slate-500/25';
-  return 'bg-primary/15 text-primary border-primary/25';
+  if (s.startsWith('active')) return 'bg-emerald-500/15 text-emerald-600 border-emerald-500/25 dark:text-emerald-400';
+  if (s.includes('not ready')) return 'bg-amber-500/15 text-amber-600 border-amber-500/25 dark:text-amber-400';
+  return 'bg-muted text-muted-foreground border-border';
 }
 
-function ownershipTone(o: string): string {
-  if (o.startsWith('Lease')) return 'bg-amber-500/15 text-amber-500 border-amber-500/25';
-  if (o.startsWith('Owner Operator')) return 'bg-sky-500/15 text-sky-500 border-sky-500/25';
-  if (o.startsWith('External')) return 'bg-violet-500/15 text-violet-500 border-violet-500/25';
-  if (o.startsWith('Company')) return 'bg-emerald-500/15 text-emerald-500 border-emerald-500/25';
-  return 'bg-muted text-muted-foreground border-border';
+function ownershipTone(_o: string): string {
+  return 'bg-muted/60 text-muted-foreground border-border';
 }
 
 function tally(values: (string | undefined)[]): { key: string; count: number }[] {

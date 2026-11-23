@@ -65,7 +65,7 @@ export function InlineNotes({ value, onSave, placeholder = 'Add notes…' }: Inl
       autoCorrect="on"
       autoCapitalize="on"
       lang={/[а-яА-ЯЁё]/.test(local) ? 'ru' : 'en'}
-      className="w-full resize-none bg-transparent text-xs leading-snug text-foreground placeholder:text-muted-foreground/50 px-2 py-1.5 rounded border border-transparent hover:border-border focus:border-ring focus:bg-background/50 transition-colors font-normal whitespace-pre-wrap overflow-y-auto"
+      className="w-full resize-none bg-transparent text-xs leading-snug text-foreground placeholder:text-muted-foreground/50 px-2 py-1.5 rounded border border-transparent hover:border-border focus:outline-none focus:border-primary focus:bg-background/50 focus:ring-1 focus:ring-primary/50 transition-colors font-normal whitespace-pre-wrap overflow-y-auto"
       style={{ minHeight: '28px', maxHeight: '66px' }}
     />
   );

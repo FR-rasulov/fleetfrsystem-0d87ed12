@@ -1166,7 +1166,7 @@ export default function CaseDetail() {
                   className="group inline-flex items-center gap-1 rounded px-1 font-mono text-xs text-muted-foreground hover:text-foreground hover:bg-muted transition-colors cursor-pointer"
                 >
                   · VIN {vehicle.vin}
-                  <CopyIcon className="h-3 w-3 opacity-0 group-hover:opacity-100 transition-opacity" />
+                  <CopyIcon className="h-3 w-3 text-muted-foreground/60 transition-colors" />
                 </button>
               )}
             </span>
@@ -1195,7 +1195,7 @@ export default function CaseDetail() {
           >
             <SelectTrigger
               aria-label="Change status"
-              className="h-auto w-auto inline-flex gap-0 p-0 border-0 bg-transparent shadow-none focus:ring-0 focus:ring-offset-0 [&>svg:last-child]:hidden"
+              className="h-auto w-auto inline-flex gap-0 rounded-md border-0 bg-transparent p-0 shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset [&>svg:last-child]:hidden"
             >
               <span className="inline-flex items-center gap-1 hover:opacity-90 transition-opacity">
                 {status && (
@@ -1232,7 +1232,7 @@ export default function CaseDetail() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start lg:items-stretch lg:flex-1 lg:min-h-0">
         {/* Left: Info + Payments + Service Stops + Attachments */}
         <div className="lg:col-span-1 flex flex-col gap-4 transition-colors duration-200 ease-out lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1">
-          <div className="surface-1 rounded-xl border border-white/[0.06] p-5">
+          <div className="surface-1 rounded-xl border border-border/60 p-5">
             <h3 className="text-xs font-semibold text-muted-foreground mb-3">
               Details
             </h3>
@@ -1423,7 +1423,7 @@ export default function CaseDetail() {
           </div>
 
           {/* Payments */}
-          <div className="surface-1 rounded-xl border border-white/[0.06] p-5">
+          <div className="surface-1 rounded-xl border border-border/60 p-5">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-semibold text-muted-foreground">
                 Payments
@@ -1710,7 +1710,7 @@ export default function CaseDetail() {
           </div>
 
           {/* Service Stops */}
-          <div className="surface-1 rounded-xl border border-white/[0.06] p-5">
+          <div className="surface-1 rounded-xl border border-border/60 p-5">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-[11px] font-semibold tracking-[0.18em] text-muted-foreground/70">
                 Service Stops
@@ -1766,13 +1766,13 @@ export default function CaseDetail() {
                             group
                             relative
                             rounded-xl
-                            border border-white/[0.05]
-                            bg-gradient-to-b from-white/[0.03] to-white/[0.01]
+                            border border-border/60
+                            bg-card
                             px-4 py-3
                             text-sm
                             transition-colors duration-200
                             hover:border-primary/15
-                            hover:bg-white/[0.04]
+                            hover:bg-accent/40
                             space-y-2
                           "
                   >
@@ -1786,7 +1786,7 @@ export default function CaseDetail() {
                         onClick={() =>
                           setDeleteStopTarget({ id: s.id, name: s.shopName })
                         }
-                        className="opacity-0 group-hover:opacity-100 focus:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
+                        className="text-muted-foreground/60 hover:text-destructive transition-colors"
                         aria-label="Delete service stop"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1806,8 +1806,8 @@ export default function CaseDetail() {
                         className="
                             flex items-start gap-2
                             rounded-lg
-                            border border-white/[0.04]
-                            bg-black/20
+                            border border-border/60
+                            bg-muted/40
                             px-2.5 py-2
                             text-[12px]
                             text-muted-foreground/85
@@ -1824,7 +1824,7 @@ export default function CaseDetail() {
           </div>
 
           {/* Linked Shops (from Shops directory) */}
-          <div className="surface-1 rounded-xl border border-white/[0.06] p-5">
+          <div className="surface-1 rounded-xl border border-border/60 p-5">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-semibold text-muted-foreground">
                 Linked Shops
@@ -1856,13 +1856,13 @@ export default function CaseDetail() {
                           group
                           relative
                           rounded-xl
-                          border border-white/[0.05]
-                          bg-gradient-to-b from-white/[0.03] to-white/[0.01]
+                          border border-border/60
+                          bg-card
                           px-4 py-3
                           text-sm
                           transition-colors duration-200
                           hover:border-primary/15
-                          hover:bg-white/[0.04]
+                          hover:bg-accent/40
                           space-y-2
                         "
                     >
@@ -1875,7 +1875,7 @@ export default function CaseDetail() {
                               name: cs.shopNameSnapshot,
                             })
                           }
-                          className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive transition-opacity"
+                          className="text-muted-foreground/60 hover:text-destructive transition-colors"
                           aria-label="Unlink shop"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
@@ -1906,8 +1906,8 @@ export default function CaseDetail() {
                                 h-8
                                 rounded-md
 
-                                border border-white/[0.04]
-                                bg-black/20
+                                border border-border/60
+                                bg-muted/40
 
                                 px-2.5
 
@@ -1918,14 +1918,11 @@ export default function CaseDetail() {
 
                                 transition-colors duration-200
 
-                                hover:border-white/[0.06]
-                                hover:bg-black/25
+                                hover:border-border
+                                hover:bg-accent/40
 
-                                focus:border-primary/20
-                                focus:bg-black/30
+                                focus:bg-accent/60
                                 focus:text-foreground
-                                focus:ring-1
-                                focus:ring-primary/10
                               "
                       />
                     </div>
@@ -1946,7 +1943,7 @@ export default function CaseDetail() {
             open={!!deleteStopTarget}
             onOpenChange={(o) => !o && setDeleteStopTarget(null)}
           >
-            <AlertDialogContent className="bg-[#0B0D12] border-border">
+            <AlertDialogContent className="border-border">
               <AlertDialogHeader>
                 <AlertDialogTitle>Delete service stop?</AlertDialogTitle>
                 <AlertDialogDescription>
@@ -1978,7 +1975,7 @@ export default function CaseDetail() {
             open={!!unlinkShopTarget}
             onOpenChange={(o) => !o && setUnlinkShopTarget(null)}
           >
-            <AlertDialogContent className="bg-[#0B0D12] border-border">
+            <AlertDialogContent className="border-border">
               <AlertDialogHeader>
                 <AlertDialogTitle>Remove linked shop?</AlertDialogTitle>
                 <AlertDialogDescription>
@@ -2006,7 +2003,7 @@ export default function CaseDetail() {
           </AlertDialog>
 
           {/* Attachments */}
-          <div className="surface-1 rounded-xl border border-white/[0.06] p-5">
+          <div className="surface-1 rounded-xl border border-border/60 p-5">
             <div className="flex items-center justify-between mb-3">
               <h3 className="text-xs font-semibold text-muted-foreground">
                 Attachments
@@ -2093,7 +2090,7 @@ export default function CaseDetail() {
                       }
                     }}
                     placeholder="Search messages..."
-                    className="h-7 text-xs w-48"
+                    className="h-7 w-40 text-xs sm:w-48"
                     autoFocus
                   />
                 )}
@@ -2417,7 +2414,7 @@ export default function CaseDetail() {
 
         transition-colors duration-200
 
-        hover:bg-white/[0.06]
+        hover:bg-accent/60
         hover:text-foreground
       "
                     >

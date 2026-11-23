@@ -147,7 +147,7 @@ export function LinkShopModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl bg-[#0B0D12] border-border p-0 overflow-hidden">
+      <DialogContent className="max-w-2xl border-border p-0 overflow-hidden">
         <DialogHeader className="px-5 py-4 border-b border-border">
           <DialogTitle>Link a shop to this case</DialogTitle>
           <DialogDescription className="sr-only">
@@ -166,7 +166,7 @@ export function LinkShopModal({
               autoFocus
             />
           </div>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <Select value={stateFilter} onValueChange={setStateFilter}>
               <SelectTrigger className="h-8 text-xs">
                 <SelectValue placeholder="State" />
@@ -258,7 +258,6 @@ export function LinkShopModal({
                       className="
                             text-[11px]
                             font-medium
-                            tracking-[0.16em]
                             text-primary/70
                             hover:text-primary
                             transition-colors

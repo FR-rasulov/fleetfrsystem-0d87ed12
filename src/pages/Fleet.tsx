@@ -20,13 +20,10 @@ type Tab = 'trucks' | 'trailers';
 function statusToneClass(status?: string): string {
   if (!status) return 'bg-muted text-muted-foreground border-border';
   const s = status.toLowerCase();
-  if (s.startsWith('active')) return 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20';
+  if (s.startsWith('active')) return 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400';
   if (s.includes('not active')) return 'bg-muted text-muted-foreground border-border';
-  if (s.includes('not ready')) return 'bg-amber-500/10 text-amber-500 border-amber-500/20';
-  if (s.includes('ready')) return 'bg-sky-500/10 text-sky-500 border-sky-500/20';
-  if (s.includes('yard')) return 'bg-violet-500/10 text-violet-500 border-violet-500/20';
-  if (s.includes('parking')) return 'bg-slate-500/10 text-slate-400 border-slate-500/20';
-  return 'bg-primary/10 text-primary border-primary/20';
+  if (s.includes('not ready')) return 'bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400';
+  return 'bg-muted text-muted-foreground border-border';
 }
 
 export default function Fleet() {
@@ -127,7 +124,7 @@ export default function Fleet() {
 
       {/* Sticky controls */}
       <div className="sticky top-0 z-20 -mx-3 sm:-mx-1 px-3 sm:px-1 py-2 sm:py-3 bg-background/85 backdrop-blur border-b border-border mb-4">
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none sm:flex-nowrap sm:overflow-visible sm:pb-0 sm:mx-0 sm:px-0">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none lg:flex-nowrap lg:overflow-visible lg:pb-0 sm:mx-0 sm:px-0">
           <div className="flex shrink-0 bg-muted/40 rounded-md p-0.5 border border-border">
             <TabButton active={tab === 'trucks'} onClick={() => setTab('trucks')}>
               <TruckIcon className="h-3.5 w-3.5 mr-1.5" /> Trucks <span className="ml-1.5 opacity-60">{totals.trucks}</span>
@@ -175,7 +172,7 @@ export default function Fleet() {
           </div>
         ) : (
           <div className="overflow-x-auto -mx-3 sm:mx-0">
-            <table className="min-w-[800px] sm:min-w-0 w-full">
+            <table className="w-full min-w-[800px]">
               <thead>
                 <tr className="border-b border-border bg-muted/30">
                   <Th>Unit</Th>
@@ -218,7 +215,7 @@ export default function Fleet() {
                       <td className="px-3 py-2.5 text-xs text-muted-foreground">{v.stateRegistered || '—'}</td>
                       <td className="px-3 py-2.5">
                         {v.status ? (
-                          <span className={cn('text-[11px] px-2 py-0.5 rounded-full border', statusToneClass(v.status))}>{v.status}</span>
+                          <span className={cn('text-[11px] px-2 py-0.5 rounded-md border', statusToneClass(v.status))}>{v.status}</span>
                         ) : <span className="text-muted-foreground text-xs">—</span>}
                       </td>
                       <td className="px-3 py-2.5 text-right text-xs text-muted-foreground">{caseIds.length || '—'}</td>
@@ -226,7 +223,7 @@ export default function Fleet() {
                         <div className="flex items-center justify-end gap-0.5">
                           <button
                             onClick={() => setEditVehicle(v)}
-                            className="text-muted-foreground hover:text-foreground p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="text-muted-foreground/60 hover:text-foreground p-1 transition-colors"
                             title="Edit"
                             aria-label={`Edit ${v.type} ${v.unitNumber}`}
                           >
@@ -234,7 +231,7 @@ export default function Fleet() {
                           </button>
                           <button
                             onClick={async () => { if (await confirm({ title: `Delete ${v.type} ${v.unitNumber}?`, description: 'This action cannot be undone.', confirmText: 'Delete', destructive: true })) deleteVehicle(v.id); }}
-                            className="text-muted-foreground hover:text-destructive p-1 opacity-0 group-hover:opacity-100 transition-opacity"
+                            className="text-muted-foreground/60 hover:text-destructive p-1 transition-colors"
                             title="Delete"
                             aria-label={`Delete ${v.type} ${v.unitNumber}`}
                           >

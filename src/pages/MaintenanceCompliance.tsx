@@ -24,7 +24,7 @@ import { computeMaintenance } from '@/components/MaintenancePanel';
 import { VehicleAccordionTabs } from '@/components/vehicle/VehicleAccordionTabs';
 import { Lightbox } from '@/components/Lightbox';
 import type { Vehicle } from '@/types';
-import { cn } from '@/lib/utils';
+import { activationFocus, activationProps, cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { exportFleetToExcel, exportFleetToCsv, exportFleetToPdf, buildFleetExportRows, categoryLabelFn } from '@/lib/fleetExport';
 import { exportComplianceAuditCsv, exportComplianceAuditPdf } from '@/lib/complianceAudit';
@@ -67,7 +67,7 @@ function InlineMileage({ value, onSave }: { value?: number; onSave: (mileage: nu
         aria-label="Update odometer"
       >
         {value ? value.toLocaleString() : '—'}
-        <Pencil className="h-2.5 w-2.5 opacity-0 group-hover/odo:opacity-70" />
+        <Pencil className="h-2.5 w-2.5 opacity-60" />
       </button>
     );
   }
@@ -795,8 +795,12 @@ export default function MaintenanceCompliance() {
               return (
                 <div
                   key={r.v.id}
+                  {...activationProps<HTMLDivElement>(
+                    () => openPanel(r.v.id, 'overview'),
+                    `Open ${r.v.unitNumber} compliance details`,
+                  )}
                   onClick={() => openPanel(r.v.id, 'overview')}
-                  className="px-3 py-3 hover:bg-accent/30 cursor-pointer transition-colors space-y-2"
+                  className={`px-3 py-3 hover:bg-accent/30 cursor-pointer transition-colors space-y-2 ${activationFocus}`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-sm font-semibold">{r.v.unitNumber}</span>
@@ -882,8 +886,12 @@ export default function MaintenanceCompliance() {
                 return (
                   <tr
                     key={r.v.id}
+                    {...activationProps<HTMLTableRowElement>(
+                      () => openPanel(r.v.id, 'overview'),
+                      `Open ${r.v.unitNumber} compliance details`,
+                    )}
                     onClick={() => openPanel(r.v.id, 'overview')}
-                    className="border-b border-border last:border-b-0 hover:bg-accent/30 cursor-pointer transition-colors"
+                    className={`border-b border-border last:border-b-0 hover:bg-accent/30 cursor-pointer transition-colors ${activationFocus}`}
                   >
                     <td className="px-3 py-2 font-mono text-sm font-semibold align-top">
                       <div className="flex flex-col gap-1">
@@ -1024,7 +1032,7 @@ function ActionIcon({
       <TooltipTrigger asChild>
         <button
           onClick={onClick}
-          className="h-7 w-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors focus:outline-none focus:ring-2 focus:ring-ring"
+          className="h-7 w-7 inline-flex items-center justify-center rounded-md text-muted-foreground hover:text-foreground hover:bg-accent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={label}
         >
           {children}
