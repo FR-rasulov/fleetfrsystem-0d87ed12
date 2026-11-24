@@ -1,5 +1,7 @@
 # Roadmap
 
+- [ ] Record the complete operational walkthrough, including company and global oil/DOT flows, using approved labeled examples without changing existing records; exclude Dev Admin and Owner Portal.
+
 - [x] Owner portal sign-in reset (temporary password, lockout cleared, case-insensitive username)
 - [x] Warm empty states (company cases, dashboard, vehicle files)
 - [x] Cases: open new-case form from "Add first case" buttons (?new=1)
