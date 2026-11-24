@@ -22,3 +22,8 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Walkthrough captures and session tokens
+walkthrough_recordings/
+artifacts/.session.json
+__pycache__/
