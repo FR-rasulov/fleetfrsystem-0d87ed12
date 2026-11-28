@@ -1,3 +1,4 @@
+import { neutralizeFormula } from './csvSafe';
 import type { ReportConfig } from "./exportReport";
 import { buildReportWorkbook, downloadWorkbook } from "./exportReport";
 import { format } from "date-fns";
@@ -263,7 +264,8 @@ export function exportFleetToCsv(
   if (rows.length === 0) return;
   const esc = (v: string | number | null | undefined) => {
     const raw = v === null || v === undefined ? "" : String(v);
-    return /[",\r\n]/.test(raw) ? `"${raw.replace(/"/g, '""')}"` : raw;
+    const safe = neutralizeFormula(raw);
+    return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
   };
   const lines: string[] = [];
   lines.push(esc(`${creatorName ? `${creatorName} — ` : ""}Fleet Maintenance & Compliance Report`));

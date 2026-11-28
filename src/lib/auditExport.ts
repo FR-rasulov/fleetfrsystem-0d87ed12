@@ -1,3 +1,4 @@
+import { neutralizeFormula } from './csvSafe';
 import { format } from "date-fns";
 
 export interface AuditEvent {
@@ -55,7 +56,7 @@ function download(blob: Blob, filename: string) {
 }
 
 export function exportAuditCsv(rows: AuditRow[], filename: string) {
-  const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+  const esc = (v: string) => `"${neutralizeFormula(v).replace(/"/g, '""')}"`;
   const lines = [
     HEADERS.map(esc).join(","),
     ...rows.map((r) => [r.time, r.user, r.email, r.action, r.entity, r.details].map(esc).join(",")),

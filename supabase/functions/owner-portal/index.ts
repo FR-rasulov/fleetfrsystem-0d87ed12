@@ -202,7 +202,7 @@ async function userCompanyId(req: Request): Promise<string | null> {
 }
 
 async function isCompanyMember(companyId: string | null, userId: string): Promise<boolean> {
-  if (!companyId) return true;
+  if (!companyId) return false;
   const { data } = await admin
     .from("access_requests")
     .select("user_id")
@@ -934,7 +934,7 @@ Deno.serve(async (req) => {
       case "set_user_role": {
         const { user_id, role } = body;
         if (!isStr(user_id, 64)) return json({ error: "invalid_user" }, 400);
-        if (!(await isCompanyMember(companyId, user_id as string))) {
+        if (!(await isTenantMember(ctx, user_id as string))) {
           return json({ error: "not_in_company" }, 403);
         }
         if (role === null || role === "none") {

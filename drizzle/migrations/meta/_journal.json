@@ -43,6 +43,13 @@
       "when": 1795496507195,
       "tag": "0005_drop_open_vehicle_events_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795852615764,
+      "tag": "0006_restrict_organization_for_company",
+      "breakpoints": true
     }
   ]
 }

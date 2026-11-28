@@ -1,3 +1,4 @@
+import { neutralizeFormula } from './csvSafe';
 import { format } from 'date-fns';
 import type { Company, InspectionStatus, Vehicle, WeeklyInspection } from '@/types';
 import { COMPLIANCE_DOCS, computeDocumentStatus, computeComplianceStatus, type ComplianceKind } from './compliance';
@@ -114,7 +115,7 @@ function summaryLine(input: ComplianceAuditInput): string {
 /** Instant CSV audit pack: compliance register + recent inspection log. */
 export function exportComplianceAuditCsv(input: ComplianceAuditInput): void {
   if (input.vehicles.length === 0) return;
-  const esc = (v: string) => (/[",\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
+  const esc = (v: string) => { const s = neutralizeFormula(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const lines: string[] = [];
 
   lines.push(esc(`${input.creatorName ? `${input.creatorName} — ` : ''}Fleet Compliance Audit`));

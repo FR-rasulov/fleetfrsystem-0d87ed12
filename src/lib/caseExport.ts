@@ -1,3 +1,4 @@
+import { neutralizeFormula } from './csvSafe';
 import type { ReportConfig } from "./exportReport";
 import { buildReportWorkbook, downloadWorkbook } from "./exportReport";
 import { format } from "date-fns";
@@ -199,7 +200,8 @@ function downloadBlobFile(blob: Blob, filename: string) {
 
 function csvCell(value: string | number | null | undefined): string {
   const raw = value === null || value === undefined ? "" : String(value);
-  return /[",\r\n]/.test(raw) ? `"${raw.replace(/"/g, '""')}"` : raw;
+  const safe = neutralizeFormula(raw);
+  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 /**

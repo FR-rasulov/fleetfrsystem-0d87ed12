@@ -25,7 +25,7 @@ export async function uploadFile(scope: StorageScope, ownerId: string, file: Fil
   });
   if (error) throw error;
   // Private bucket: use signed URL instead of public URL for authenticated access
-  const { data: signed } = await supabase.storage.from('attachments').createSignedUrl(path, 60 * 60 * 24 * 365); // 1 year
+  const { data: signed } = await supabase.storage.from('attachments').createSignedUrl(path, 60 * 60); // 1 hour
   return { url: signed?.signedUrl || '', path, name: file.name, type: detectFileType(file), mimeType: file.type || '' };
 }
 
@@ -49,7 +49,7 @@ export async function resolveAttachmentUrl(attachment: {
   const path = attachment.storagePath || attachment.storage_path;
   if (path) {
     try {
-      const { data } = await supabase.storage.from('attachments').createSignedUrl(path, 60 * 60 * 24 * 365); // 1 year
+      const { data } = await supabase.storage.from('attachments').createSignedUrl(path, 60 * 60); // 1 hour
       if (data?.signedUrl) return data.signedUrl;
     } catch {
       // fall through to stored url
