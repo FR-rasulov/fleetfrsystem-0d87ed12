@@ -478,6 +478,9 @@ export default function CaseDetail() {
   const [stopNote, setStopNote] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [showSearch, setShowSearch] = useState(false);
+  // Small screens split the case into two views instead of stacking 1,500px of
+  // forms above the conversation.
+  const [mobileView, setMobileView] = useState<"activity" | "details">("activity");
   const [caption, setCaption] = useState("");
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [lightbox, setLightbox] = useState<{
@@ -1051,7 +1054,9 @@ export default function CaseDetail() {
       : parties;
 
   return (
-    <div className="max-w-6xl mx-auto animate-fade-in lg:h-[calc(100dvh-7.5rem)] lg:flex lg:flex-col lg:overflow-hidden">
+    <div
+      className="max-w-6xl mx-auto animate-fade-in lg:flex lg:flex-col lg:min-h-0 [@media(min-width:1024px)_and_(min-height:820px)]:h-[calc(100dvh-7.5rem)] [@media(min-width:1024px)_and_(min-height:820px)]:overflow-hidden"
+    >
       {lightbox && (
         <LightboxGallery
           items={lightbox.items}
@@ -1229,9 +1234,50 @@ export default function CaseDetail() {
         </h1>
       </div>
 
+      {/* Segmented view switch — mobile/tablet only */}
+      <div
+        role="group"
+        aria-label="Case sections"
+        className="flex lg:hidden p-1 bg-secondary/50 rounded-xl border border-border/60 mb-4"
+      >
+        {(
+          [
+            { id: "activity" as const, label: `Activity & Dispatch (${logs.length})` },
+            { id: "details" as const, label: "Details, Stops & Costs" },
+          ]
+        ).map((tab) => {
+          const active = mobileView === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setMobileView(tab.id)}
+              aria-pressed={active}
+              className={`relative flex-1 py-1.5 text-xs font-medium rounded-lg transition-colors duration-150 ${
+                active ? "text-foreground" : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="case-mobile-view"
+                  transition={{ type: "spring", stiffness: 280, damping: 26 }}
+                  className="absolute inset-0 rounded-lg bg-background border border-border/60 shadow-sm"
+                  aria-hidden="true"
+                />
+              )}
+              <span className="relative z-10">{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6 items-start lg:items-stretch lg:flex-1 lg:min-h-0">
         {/* Left: Info + Payments + Service Stops + Attachments */}
-        <div className="lg:col-span-1 flex flex-col gap-4 transition-colors duration-200 ease-out lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1">
+        <div
+          className={`lg:col-span-1 flex-col gap-4 transition-colors duration-200 ease-out lg:h-full lg:min-h-0 lg:overflow-y-auto lg:pr-1 ${
+            mobileView === "details" ? "flex" : "hidden"
+          } lg:flex`}
+        >
           <div className="surface-1 rounded-xl border border-border/60 p-5">
             <h3 className="text-xs font-semibold text-muted-foreground mb-3">
               Details
@@ -2060,7 +2106,15 @@ export default function CaseDetail() {
         </div>
 
         {/* Right: Timeline */}
-        <div className="lg:col-span-2 flex transition-colors duration-200 ease-out min-h-[500px] lg:min-h-0 lg:h-full h-[80dvh]">
+        {/*
+          Conversation pane. Mobile keeps a bounded viewport-height chat; short
+          laptops get a guaranteed 580px floor instead of a crushed timeline.
+        */}
+        <div
+          className={`lg:col-span-2 transition-colors duration-200 ease-out h-[80dvh] lg:h-full lg:min-h-0 [@media(min-width:1024px)_and_(max-height:819px)]:h-auto [@media(min-width:1024px)_and_(max-height:819px)]:min-h-[580px] ${
+            mobileView === "activity" ? "flex" : "hidden"
+          } lg:flex`}
+        >
           <div
             className={`surface-1 rounded-lg border flex flex-col w-full h-full relative ${isDragging ? "border-primary border-2" : "border-border"}`}
             onDrop={handleDrop}
