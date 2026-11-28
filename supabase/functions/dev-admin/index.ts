@@ -271,15 +271,8 @@ Deno.serve(async (req) => {
         return json({ ok: true, organization: row ?? null });
       }
 
-      case "companies": {
-        const { data, error } = await admin.rpc("admin_company_directory");
-        if (error) {
-          console.error("admin_company_directory failed", error.message);
-          return json({ error: "load_failed" }, 500);
-        }
-        return json({ companies: data ?? [] });
-      }
-
+      // Owner directory: each account now carries its TENANT organization
+      // (organization_id / name / slug), never a carrier company.
       case "owner_accounts": {
         const { data, error } = await admin.rpc("admin_owner_accounts");
         if (error) {
@@ -287,37 +280,6 @@ Deno.serve(async (req) => {
           return json({ error: "load_failed" }, 500);
         }
         return json({ owners: data ?? [] });
-      }
-
-      case "update_company": {
-        const companyId = body.company_id;
-        if (!isStr(companyId, 64)) return json({ error: "invalid_company" }, 400);
-        const name = optionalStr(body.name, 120).trim();
-        if (!name) return json({ error: "invalid_name" }, 400);
-
-        const { data, error } = await admin.rpc("admin_update_company", {
-          p_company_id: companyId,
-          p_name: name,
-          p_dot: optionalStr(body.dot, 40).trim(),
-          p_mc: optionalStr(body.mc, 40).trim(),
-          p_state: optionalStr(body.state, 40).trim(),
-          p_address: optionalStr(body.address, 300).trim(),
-        });
-
-        if (error) {
-          const message = error.message ?? "";
-          if (message.includes("company_not_found")) {
-            return json({ error: "company_not_found" }, 404);
-          }
-          if (message.includes("invalid_name")) {
-            return json({ error: "invalid_name" }, 400);
-          }
-          console.error("admin_update_company failed", message);
-          return json({ error: "update_failed" }, 500);
-        }
-
-        const row = Array.isArray(data) ? data[0] : data;
-        return json({ ok: true, company: row ?? null });
       }
 
       case "check_username": {
@@ -335,77 +297,6 @@ Deno.serve(async (req) => {
           return json({ error: "check_failed" }, 500);
         }
         return json({ username, available: !data });
-      }
-
-      case "create_company": {
-        const name = optionalStr(body.name, 120).trim();
-        const dot = optionalStr(body.dot, 40).trim();
-        const mc = optionalStr(body.mc, 40).trim();
-        const state = optionalStr(body.state, 40).trim();
-        const address = optionalStr(body.address, 300).trim();
-        const username = normalizeUsername(body.username);
-        const securityWordSetup = body.security_word_setup !== false;
-
-        if (!name) return json({ error: "invalid_name" }, 400);
-        if (!/^[a-z0-9._-]{3,64}$/.test(username)) {
-          return json({ error: "invalid_username" }, 400);
-        }
-
-        const providedPassword =
-          typeof body.temp_password === "string" ? body.temp_password : "";
-        if (providedPassword && providedPassword.length < 8) {
-          return json({ error: "password_too_short" }, 400);
-        }
-        const tempPassword = providedPassword || generateTempPassword();
-
-        const { data, error } = await admin.rpc("admin_provision_company", {
-          p_name: name,
-          p_dot: dot,
-          p_mc: mc,
-          p_state: state,
-          p_address: address,
-          p_username: username,
-          p_temp_password: tempPassword,
-          p_security_word_required: securityWordSetup,
-        });
-
-        if (error) {
-          const message = error.message ?? "";
-          if (message.includes("username_taken")) {
-            return json({ error: "username_taken" }, 409);
-          }
-          if (message.includes("password_too_short")) {
-            return json({ error: "password_too_short" }, 400);
-          }
-          if (message.includes("invalid_username")) {
-            return json({ error: "invalid_username" }, 400);
-          }
-          console.error("admin_provision_company failed", message);
-          return json({ error: "create_failed" }, 500);
-        }
-
-        const row = Array.isArray(data) ? data[0] : data;
-        if (!row?.company_id) return json({ error: "create_failed" }, 500);
-
-        // When `securityWordSetup` is true the hash stays NULL and the owner is
-        // prompted to create a word at first sign-in. When false the account is
-        // flagged as password-only and skips that step.
-        return json({
-          ok: true,
-          company: {
-            id: row.company_id,
-            slug: row.company_slug,
-            name,
-            dot: dot || null,
-            mc: mc || null,
-            state,
-            address: address || null,
-          },
-          owner: { id: row.owner_id, username },
-          temp_password: tempPassword,
-          security_word_setup: securityWordSetup,
-          invite_path: `/auth?company=${row.company_slug}`,
-        });
       }
 
       case "reset_password": {

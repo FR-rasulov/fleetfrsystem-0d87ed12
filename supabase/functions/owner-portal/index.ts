@@ -105,8 +105,12 @@ async function ownerContext(ownerId: string): Promise<OwnerContext> {
     .maybeSingle();
 
   const companyId: string | null = account?.company_id ?? null;
-  const organizationId: string | null = account?.organization_id ?? null;
   const company = companyId ? await companyById(companyId) : null;
+  // The tenant is always the organization. A legacy row that predates
+  // organization scoping borrows the tenant of the carrier it was created
+  // under, so no owner path ever falls back to company-level tenancy.
+  const organizationId: string | null =
+    account?.organization_id ?? (await organizationForCompanyId(companyId));
   const organization = organizationId ? await organizationById(organizationId) : null;
   return { ownerId, companyId, company, organizationId, organization };
 }
@@ -147,7 +151,28 @@ async function organizationBySlug(slug: string): Promise<OrganizationIdentity | 
   return (data as OrganizationIdentity | null) ?? null;
 }
 
-/** Branding for one tenant: organization row, then company row, then global. */
+/** Tenant id of a carrier — only used to resolve legacy unscoped accounts. */
+async function organizationForCompanyId(companyId: string | null): Promise<string | null> {
+  if (!companyId) return null;
+  const { data } = await admin
+    .from("companies")
+    .select("organization_id")
+    .eq("id", companyId)
+    .maybeSingle();
+  return (data?.organization_id as string | null) ?? null;
+}
+
+/** Tenant identity behind a carrier (invite links, legacy worker requests). */
+async function organizationForCompany(companyId: string): Promise<OrganizationIdentity | null> {
+  const organizationId = await organizationForCompanyId(companyId);
+  return organizationId ? organizationById(organizationId) : null;
+}
+
+/**
+ * Branding for one tenant: the organization's row, then the global default.
+ * Carriers never own a brand — a legacy carrier link is answered with the
+ * branding of the tenant that owns it.
+ */
 async function brandingFor(
   company: CompanyIdentity | null,
   organization: OrganizationIdentity | null = null,
@@ -155,28 +180,22 @@ async function brandingFor(
   let q = admin
     .from("company_branding")
     .select("name, logo_storage_path, logo_url");
-  if (organization) q = q.eq("organization_id", organization.id);
-  else q = company ? q.eq("company_id", company.id) : q.is("company_id", null);
-  const { data } = await q.limit(1).maybeSingle();
+  q = organization
+    ? q.eq("organization_id", organization.id)
+    : q.is("organization_id", null);
+  // A tenant may still carry one legacy row per carrier; the most recently
+  // updated row is the tenant's current brand.
+  const { data } = await q.order("updated_at", { ascending: false }).limit(1).maybeSingle();
 
   const signed = await signedBrandingUrl(data?.logo_storage_path ?? null);
   return {
-    name: data?.name ?? organization?.name ?? company?.name ?? DEFAULT_BRAND_NAME,
-    // A signed URL from the private bucket wins; otherwise a tenant may have a
-    // public logo URL on its company record.
-    logo_url: signed ?? data?.logo_url ?? company?.logo_url ?? null,
+    name: data?.name ?? organization?.name ?? DEFAULT_BRAND_NAME,
+    // A signed URL from the private bucket wins; older rows may hold a public
+    // logo URL instead.
+    logo_url: signed ?? data?.logo_url ?? null,
     company,
     organization,
   };
-}
-
-async function ownerCompanyId(ownerId: string): Promise<string | null> {
-  const { data } = await admin
-    .from("owner_accounts")
-    .select("company_id")
-    .eq("id", ownerId)
-    .maybeSingle();
-  return data?.company_id ?? null;
 }
 
 /** Company of the signed-in worker (Supabase auth JWT), if any. */
@@ -201,26 +220,6 @@ async function userCompanyId(req: Request): Promise<string | null> {
   return request?.company_id ?? null;
 }
 
-async function isCompanyMember(companyId: string | null, userId: string): Promise<boolean> {
-  if (!companyId) return false;
-  const { data } = await admin
-    .from("access_requests")
-    .select("user_id")
-    .eq("company_id", companyId)
-    .eq("user_id", userId)
-    .maybeSingle();
-  return !!data;
-}
-
-async function companyWorkerIds(companyId: string | null): Promise<string[]> {
-  if (!companyId) return [];
-  const { data } = await admin
-    .from("access_requests")
-    .select("user_id")
-    .eq("company_id", companyId);
-  return [...new Set((data ?? []).map((r: { user_id: string }) => r.user_id))];
-}
-
 /** Organization of the signed-in worker (Supabase auth JWT), if any. */
 async function userOrganizationId(req: Request): Promise<string | null> {
   const header = req.headers.get("Authorization") ?? "";
@@ -241,13 +240,15 @@ async function userOrganizationId(req: Request): Promise<string | null> {
 
   const { data: request } = await admin
     .from("access_requests")
-    .select("organization_id")
+    .select("organization_id, company_id")
     .eq("user_id", data.user.id)
     .order("created_at", { ascending: false })
     .limit(1)
     .maybeSingle();
 
-  return (request?.organization_id as string | null) ?? null;
+  if (request?.organization_id) return request.organization_id as string;
+  // A legacy request that only carries a carrier: resolve its tenant.
+  return organizationForCompanyId((request?.company_id as string | null) ?? null);
 }
 
 /** Every worker of a tenant (approved or still pending). */
@@ -281,46 +282,25 @@ async function organizationMetrics(organizationId: string | null) {
   };
 }
 
-/** Tenant-aware membership check (organization first, company fallback). */
+/** Membership check: a user belongs to the owner's tenant organization or not at all. */
 async function isTenantMember(ctx: OwnerContext | null, userId: string): Promise<boolean> {
-  if (!ctx) return false;
-  if (ctx.organizationId) {
-    const { data } = await admin
-      .from("access_requests")
-      .select("user_id")
-      .eq("organization_id", ctx.organizationId)
-      .eq("user_id", userId)
-      .maybeSingle();
-    return !!data;
-  }
-  return isCompanyMember(ctx.companyId, userId);
+  if (!ctx?.organizationId) return false;
+  const { data } = await admin
+    .from("access_requests")
+    .select("user_id")
+    .eq("organization_id", ctx.organizationId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  return !!data;
 }
 
-/** Find the branding row id for a tenant (null target = global row). */
-async function brandingRowId(companyId: string | null): Promise<string | null> {
-  let q = admin.from("company_branding").select("id");
-  q = companyId ? q.eq("company_id", companyId) : q.is("company_id", null);
-  const { data } = await q.maybeSingle();
-  return data?.id ?? null;
-}
-
-async function brandingRowFor(
-  organizationId: string | null,
-  companyId: string | null,
-) {
+/** The branding row a tenant edits (null tenant = the global default row). */
+async function brandingRowFor(organizationId: string | null) {
   let q = admin.from("company_branding").select("id, name, logo_storage_path");
-  if (organizationId) q = q.eq("organization_id", organizationId);
-  else q = companyId ? q.eq("company_id", companyId) : q.is("company_id", null);
-  const { data } = await q.limit(1).maybeSingle();
-  return data ?? null;
-}
-
-async function brandingRow(companyId: string | null) {
-  let q = admin
-    .from("company_branding")
-    .select("id, name, logo_storage_path");
-  q = companyId ? q.eq("company_id", companyId) : q.is("company_id", null);
-  const { data } = await q.limit(1).maybeSingle();
+  q = organizationId
+    ? q.eq("organization_id", organizationId)
+    : q.is("organization_id", null);
+  const { data } = await q.order("updated_at", { ascending: false }).limit(1).maybeSingle();
   return data ?? null;
 }
 
@@ -404,10 +384,13 @@ Deno.serve(async (req) => {
       if (!slug) return json({ error: "invalid_company" }, 400);
       const company = await companyBySlug(slug);
       if (!company) return json({ found: false }, 404);
-      const branding = await brandingFor(company);
+      // A carrier link resolves to the tenant that owns the carrier.
+      const organization = await organizationForCompany(company.id);
+      const branding = await brandingFor(company, organization);
       return json({
         found: true,
         company,
+        organization,
         branding: { name: branding.name, logo_url: branding.logo_url },
       });
     }
@@ -443,8 +426,10 @@ Deno.serve(async (req) => {
 
       const workerCompanyId = await userCompanyId(req);
       if (workerCompanyId) {
+        // A worker attached to a carrier is branded by that carrier's tenant.
         const company = await companyById(workerCompanyId);
-        return json(await brandingFor(company));
+        const organization = await organizationForCompany(workerCompanyId);
+        return json(await brandingFor(company, organization));
       }
 
       // Invite links: organization slug first, then the legacy company slug.
@@ -453,7 +438,9 @@ Deno.serve(async (req) => {
         const organization = await organizationBySlug(slug);
         if (organization) return json(await brandingFor(null, organization));
         const company = await companyBySlug(slug);
-        if (company) return json(await brandingFor(company));
+        if (company) {
+          return json(await brandingFor(company, await organizationForCompany(company.id)));
+        }
       }
 
       return json(await brandingFor(null));
@@ -477,7 +464,6 @@ Deno.serve(async (req) => {
     }
 
     const ctx = ownerId ? await ownerContext(ownerId) : null;
-    const companyId = ctx?.companyId ?? null;
     const organizationId = ctx?.organizationId ?? null;
 
     switch (action) {
@@ -520,18 +506,8 @@ Deno.serve(async (req) => {
       }
 
       case "overview": {
-        const workerIds = organizationId
-          ? await organizationWorkerIds(organizationId)
-          : await companyWorkerIds(companyId);
-
-        // Every read below is pinned to the owner's tenant.
-        const tenantScope = organizationId
-          ? { column: "organization_id" as const, value: organizationId }
-          : companyId
-            ? { column: "company_id" as const, value: companyId }
-            : null;
-
-        if (!tenantScope) {
+        // Every read below is pinned to the owner's TENANT (organization).
+        if (!organizationId) {
           return json({
             profiles: [],
             lastSeen: [],
@@ -543,13 +519,15 @@ Deno.serve(async (req) => {
             payments: [],
             roles: [],
             company: ctx?.company ?? null,
-            organization: ctx?.organization ?? null,
+            organization: null,
             metrics: null,
           });
         }
 
+        const workerIds = await organizationWorkerIds(organizationId);
+
         const scoped = (table: string, columns: string) =>
-          admin.from(table).select(columns).eq(tenantScope.column, tenantScope.value);
+          admin.from(table).select(columns).eq("organization_id", organizationId);
 
         const [profiles, lastSeen, activity, cases, vehicles, companies, roles] =
           await Promise.all([
@@ -616,7 +594,7 @@ Deno.serve(async (req) => {
           const { data } = await admin
             .from("shops")
             .select("id, status")
-            .eq(tenantScope.column, tenantScope.value);
+            .eq("organization_id", organizationId);
           scopedShops = data ?? [];
         }
 
@@ -644,9 +622,7 @@ Deno.serve(async (req) => {
           return json({ error: "invalid_range" }, 400);
         }
 
-        const workerIds = organizationId
-          ? await organizationWorkerIds(organizationId)
-          : await companyWorkerIds(companyId);
+        const workerIds = await organizationWorkerIds(organizationId);
         if (!workerIds.length) return json({ events: [] });
 
         const requestedUser = isStr(body.user_id, 64) ? (body.user_id as string) : null;
@@ -696,9 +672,7 @@ Deno.serve(async (req) => {
       }
 
       case "announcements": {
-        const workerIds = organizationId
-          ? await organizationWorkerIds(organizationId)
-          : await companyWorkerIds(companyId);
+        const workerIds = await organizationWorkerIds(organizationId);
 
         const [profiles, announcements] = await Promise.all([
           workerIds.length
@@ -732,7 +706,7 @@ Deno.serve(async (req) => {
         if (!isUuidArray(recipient_ids ?? []) || !isUuidArray(excluded_ids ?? [])) {
           return json({ error: "invalid_recipients" }, 400);
         }
-        // The RPC itself scopes recipients to the owner's company.
+        // The RPC itself scopes recipients to the owner's organization.
         const { data, error } = await admin.rpc("owner_create_announcement", {
           p_token: body.token,
           p_title: (title as string).trim(),
@@ -762,7 +736,7 @@ Deno.serve(async (req) => {
           // Cap payload ~4.5 MB base64 (~3.3 MB binary) — logos are small.
           if (b64.length > 4_500_000) return json({ error: "logo_too_large" }, 400);
           const ext = mime === "image/svg+xml" ? "svg" : mime.split("/")[1];
-          const folder = companyId ?? "global";
+          const folder = organizationId ?? "global";
           const path = `${folder}/logo-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
           const { error: upErr } = await admin.storage
             .from("branding")
@@ -775,7 +749,7 @@ Deno.serve(async (req) => {
         }
 
         // Preserve the existing logo unless a new one was uploaded.
-        const existing = await brandingRowFor(organizationId, companyId);
+        const existing = await brandingRowFor(organizationId);
         const oldPath: string | null = existing?.logo_storage_path ?? null;
         const finalPath = newLogoPath ?? oldPath;
         const values = {
@@ -790,7 +764,7 @@ Deno.serve(async (req) => {
           ? await admin.from("company_branding").update(values).eq("id", existing.id)
           : await admin
               .from("company_branding")
-              .insert({ ...values, company_id: companyId, organization_id: organizationId });
+              .insert({ ...values, organization_id: organizationId });
 
         if (error) {
           console.error("update_branding failed", error.message);
@@ -808,38 +782,16 @@ Deno.serve(async (req) => {
           ok: true,
           branding: {
             name,
-            logo_url: (await signedBrandingUrl(finalPath)) ?? ctx?.company?.logo_url ?? null,
+            logo_url: (await signedBrandingUrl(finalPath)) ?? null,
           },
         });
       }
 
       case "reset_branding": {
-        if (!companyId) {
-          const existing = await brandingRow(null);
-          const { error } = existing
-            ? await admin
-                .from("company_branding")
-                .update({
-                  name: DEFAULT_BRAND_NAME,
-                  logo_url: null,
-                  logo_storage_path: null,
-                  updated_by: ownerId,
-                  updated_at: new Date().toISOString(),
-                })
-                .eq("id", existing.id)
-            : await admin.from("company_branding").insert({
-                name: DEFAULT_BRAND_NAME,
-                company_id: null,
-                updated_by: ownerId,
-              });
-          if (error) return json({ error: "reset_failed" }, 400);
-          return json({ ok: true, branding: { name: DEFAULT_BRAND_NAME, logo_url: null } });
-        }
-
-        const existing = await brandingRowFor(organizationId, companyId);
+        const existing = await brandingRowFor(organizationId);
         const oldPath: string | null = existing?.logo_storage_path ?? null;
         const defaultName =
-          ctx?.organization?.name ?? ctx?.company?.name ?? DEFAULT_BRAND_NAME;
+          (organizationId ? ctx?.organization?.name : null) ?? DEFAULT_BRAND_NAME;
         const { error } = existing
           ? await admin
               .from("company_branding")
@@ -853,7 +805,6 @@ Deno.serve(async (req) => {
               .eq("id", existing.id)
           : await admin.from("company_branding").insert({
               name: defaultName,
-              company_id: companyId,
               organization_id: organizationId,
               updated_by: ownerId,
             });
@@ -868,7 +819,7 @@ Deno.serve(async (req) => {
           ok: true,
           branding: {
             name: defaultName,
-            logo_url: ctx?.company?.logo_url ?? null,
+            logo_url: null,
           },
         });
       }
@@ -879,9 +830,8 @@ Deno.serve(async (req) => {
           .select("*")
           .order("created_at", { ascending: false })
           .limit(500);
-        if (organizationId) q = q.eq("organization_id", organizationId);
-        else if (companyId) q = q.eq("company_id", companyId);
-        else return json({ requests: [] });
+        if (!organizationId) return json({ requests: [] });
+        q = q.eq("organization_id", organizationId);
         const { data, error } = await q;
         if (error) return json({ error: "load_failed" }, 400);
         return json({ requests: data ?? [] });
@@ -894,13 +844,13 @@ Deno.serve(async (req) => {
           return json({ error: "invalid_decision" }, 400);
         }
 
-        let requestQuery = admin
+        if (!organizationId) return json({ error: "no_tenant" }, 403);
+        const { data: requestRow } = await admin
           .from("access_requests")
           .select("user_id, company_id, organization_id")
-          .eq("user_id", user_id);
-        if (organizationId) requestQuery = requestQuery.eq("organization_id", organizationId);
-        else if (companyId) requestQuery = requestQuery.eq("company_id", companyId);
-        const { data: requestRow } = await requestQuery.maybeSingle();
+          .eq("user_id", user_id)
+          .eq("organization_id", organizationId)
+          .maybeSingle();
         if (!requestRow) return json({ error: "request_not_found" }, 404);
 
         await admin.from("user_roles").delete().eq("user_id", user_id);
@@ -911,22 +861,18 @@ Deno.serve(async (req) => {
           if (error) return json({ error: "role_update_failed" }, 400);
 
           // Approval pins the worker to this tenant for every future query.
-          if (organizationId) {
-            await admin
-              .from("profiles")
-              .update({ organization_id: organizationId })
-              .eq("id", user_id);
-          }
+          await admin
+            .from("profiles")
+            .update({ organization_id: organizationId })
+            .eq("id", user_id);
         }
 
         const status = decision === "approve" ? "approved" : "denied";
-        let updateQuery = admin
+        const { error } = await admin
           .from("access_requests")
           .update({ status, decided_at: new Date().toISOString() })
-          .eq("user_id", user_id);
-        if (organizationId) updateQuery = updateQuery.eq("organization_id", organizationId);
-        else if (companyId) updateQuery = updateQuery.eq("company_id", companyId);
-        const { error } = await updateQuery;
+          .eq("user_id", user_id)
+          .eq("organization_id", organizationId);
         if (error) return json({ error: "update_failed" }, 400);
         return json({ ok: true, status });
       }

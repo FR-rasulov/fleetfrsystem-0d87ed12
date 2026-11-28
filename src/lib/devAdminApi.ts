@@ -8,35 +8,12 @@ import { supabase } from "@/integrations/supabase/client";
  */
 const DEV_ADMIN_KEY = "fleetops_dev_admin_key";
 
-export interface DevCompany {
-  id: string;
-  name: string;
-  slug: string;
-  dot: string | null;
-  mc: string | null;
-  state: string | null;
-  address: string | null;
-  created_at: string;
-  trucks: number;
-  trailers: number;
-  active_workers: number;
-  pending_requests: number;
-  total_cases: number;
-  resolved_cases: number;
-  payment_volume: number;
-  owner_id: string | null;
-  owner_username: string | null;
-  owner_health: "Active" | "Locked" | "Pending Setup" | null;
-  owner_must_change: boolean | null;
-  owner_security_word_set: boolean | null;
-}
-
 export interface DevOwnerAccount {
   id: string;
   username: string;
-  company_id: string | null;
-  company_name: string | null;
-  company_slug: string | null;
+  organization_id: string | null;
+  organization_name: string | null;
+  organization_slug: string | null;
   must_change_password: boolean;
   security_word_required: boolean;
   security_word_set: boolean;
@@ -46,15 +23,6 @@ export interface DevOwnerAccount {
   active_sessions: number;
   last_seen_at: string | null;
   health: "Active" | "Locked" | "Pending Setup" | null;
-}
-
-export interface DevUpdateCompanyInput {
-  company_id: string;
-  name: string;
-  dot: string;
-  mc: string;
-  state: string;
-  address: string;
 }
 
 /** A top-level tenant. Never a carrier company. */
@@ -155,18 +123,9 @@ export function devCall<T = unknown>(
   return invokeDev<T>(action, payload);
 }
 
-export async function devListCompanies(): Promise<DevCompany[]> {
-  const res = await devCall<{ companies: DevCompany[] }>("companies");
-  return res.companies ?? [];
-}
-
 export async function devListOwners(): Promise<DevOwnerAccount[]> {
   const res = await devCall<{ owners: DevOwnerAccount[] }>("owner_accounts");
   return res.owners ?? [];
-}
-
-export async function devUpdateCompany(input: DevUpdateCompanyInput): Promise<void> {
-  await devCall("update_company", { ...input });
 }
 
 export async function devCheckUsername(

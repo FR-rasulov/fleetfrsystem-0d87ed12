@@ -1,42 +1,31 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   AlertCircle,
-  Building2,
-  CheckCircle2,
   Copy,
-  ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
   Loader2,
   Lock,
   LogOut,
-  Pencil,
   RefreshCw,
-  Save,
-  Search,
   Shield,
   ShieldAlert,
   ShieldCheck,
-  Truck,
   Unlock,
   UserRound,
-  Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  devListCompanies,
   devListOwners,
   devLogin,
   devLogout,
   devResetPassword,
   devResetSecurityWord,
   devUnlockAccount,
-  devUpdateCompany,
   getDevAdminKey,
-  type DevCompany,
   type DevOwnerAccount,
 } from "@/lib/devAdminApi";
 import { cn } from "@/lib/utils";
@@ -45,17 +34,6 @@ import { OrganizationsPanel } from "@/components/devadmin/OrganizationsPanel";
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                    */
 /* -------------------------------------------------------------------------- */
-
-const currency = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 0,
-});
-
-function formatVolume(value: number | string | null | undefined) {
-  const n = Number(value ?? 0);
-  return currency.format(Number.isFinite(n) ? n : 0);
-}
 
 async function copyText(text: string, label = "Copied") {
   try {
@@ -183,36 +161,8 @@ function SecretGate({ onUnlocked }: { onUnlocked: () => void }) {
   );
 }
 
-function Field({
-  label,
-  hint,
-  required,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  required?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[11px] font-medium text-white/40">
-          {label}
-          {required && <span className="text-rose-400/70 ml-1">*</span>}
-        </span>
-        {hint && <span className="text-[11px] text-white/20 truncate">{hint}</span>}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-const inputClass =
-  "w-full h-11 bg-white/[0.04] border border-white/[0.08] rounded-lg px-3 text-sm text-white/80 placeholder:text-white/20 outline-none focus:border-emerald-500/30 focus:bg-white/[0.06] transition-colors";
-
 /* -------------------------------------------------------------------------- */
-/* Company cards                                                              */
+/* Shared bits                                                                */
 /* -------------------------------------------------------------------------- */
 
 const HEALTH_TONE: Record<string, string> = {
@@ -221,7 +171,7 @@ const HEALTH_TONE: Record<string, string> = {
   "Pending Setup": "text-amber-400 border-amber-500/20 bg-amber-500/10",
 };
 
-function HealthBadge({ health }: { health: DevCompany["owner_health"] }) {
+function HealthBadge({ health }: { health: DevOwnerAccount["health"] }) {
   const key = health ?? "Pending Setup";
   const icon =
     key === "Active" ? (
@@ -244,153 +194,9 @@ function HealthBadge({ health }: { health: DevCompany["owner_health"] }) {
   );
 }
 
-function Metric({
-  label,
-  value,
-  icon: Icon,
-  tone,
-}: {
-  label: string;
-  value: string | number;
-  icon: React.ElementType;
-  tone: string;
-}) {
-  return (
-    <div className="rounded-lg border border-white/[0.05] bg-white/[0.02] px-3 py-2.5">
-      <div className="flex items-center gap-1.5 mb-1">
-        <Icon className={cn("h-3 w-3", tone)} />
-        <span className="text-[11px] text-white/25 truncate">{label}</span>
-      </div>
-      <p className="text-base font-semibold text-white/80 tabular-nums truncate">{value}</p>
-    </div>
-  );
-}
-
 interface OwnerRef {
   id: string;
   username: string | null;
-}
-
-interface CompanyCardProps {
-  company: DevCompany;
-  busyAction: string | null;
-  onEdit: (company: DevCompany) => void;
-  onResetPassword: (company: DevCompany) => void;
-  onResetSecurityWord: (company: DevCompany) => void;
-  onUnlock: (company: DevCompany) => void;
-}
-
-function CompanyCard({
-  company,
-  busyAction,
-  onEdit,
-  onResetPassword,
-  onResetSecurityWord,
-  onUnlock,
-}: CompanyCardProps) {
-  const inviteUrl = `${window.location.origin}/auth?company=${company.slug}`;
-  const ownerKey = company.owner_id ?? company.id;
-  const isBusy = (action: string) => busyAction === `${ownerKey}:${action}`;
-
-  return (
-    <motion.article
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      className="rounded-xl border border-white/[0.06] bg-white/[0.02] overflow-hidden flex flex-col"
-    >
-      <div className="p-4 sm:p-5 border-b border-white/[0.05]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-white/85 truncate">{company.name}</h3>
-            <p className="text-[11px] text-white/30 truncate mt-0.5">
-              {[company.state, company.dot && `DOT ${company.dot}`, company.mc && `MC ${company.mc}`]
-                .filter(Boolean)
-                .join(" · ") || "No authority details"}
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <HealthBadge health={company.owner_health} />
-            <button
-              onClick={() => onEdit(company)}
-              className="h-9 w-9 rounded-md border border-white/[0.07] text-white/35 hover:text-white/70 hover:bg-white/[0.05] flex items-center justify-center transition-colors"
-              aria-label={`Edit ${company.name}`}
-              title="Edit company"
-            >
-              <Pencil className="h-3 w-3" />
-            </button>
-          </div>
-        </div>
-
-        <div className="mt-3 flex items-center justify-between gap-2 rounded-lg border border-white/[0.05] bg-white/[0.02] px-2.5 py-2">
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-white/40 min-w-0">
-            <UserRound className="h-3 w-3 shrink-0" />
-            <span className="truncate">{company.owner_username ?? "No owner yet"}</span>
-          </span>
-          <span className="text-[11px] text-white/25 shrink-0">/{company.slug}</span>
-        </div>
-      </div>
-
-      <div className="p-4 sm:p-5 grid grid-cols-2 sm:grid-cols-3 gap-2">
-        <Metric label="Trucks" value={Number(company.trucks)} icon={Truck} tone="text-amber-400" />
-        <Metric label="Trailers" value={Number(company.trailers)} icon={Truck} tone="text-sky-400" />
-        <Metric label="Active workers" value={Number(company.active_workers)} icon={Users} tone="text-emerald-400" />
-        <Metric label="Pending" value={Number(company.pending_requests)} icon={UserRound} tone="text-violet-400" />
-        <Metric
-          label="Breakdown cases"
-          value={`${Number(company.resolved_cases)}/${Number(company.total_cases)}`}
-          icon={CheckCircle2}
-          tone="text-blue-400"
-        />
-        <Metric label="Volume" value={formatVolume(company.payment_volume)} icon={Building2} tone="text-emerald-400" />
-      </div>
-
-      <div className="px-4 sm:px-5 pb-4">
-        <div className="flex items-center gap-2 rounded-lg border border-white/[0.06] bg-[#0d0d0e] px-2.5 py-2">
-          <code className="flex-1 min-w-0 truncate text-[11px] text-emerald-300/70">{inviteUrl}</code>
-          <button
-            onClick={() => copyText(inviteUrl, "Invite link copied")}
-            className="h-8 w-8 shrink-0 rounded-md text-white/35 hover:text-white/70 hover:bg-white/[0.05] flex items-center justify-center"
-            aria-label="Copy invite link"
-          >
-            <Copy className="h-3.5 w-3.5" />
-          </button>
-          <a
-            href={inviteUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="h-8 w-8 shrink-0 rounded-md text-white/35 hover:text-white/70 hover:bg-white/[0.05] flex items-center justify-center"
-            aria-label="Open invite link"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-          </a>
-        </div>
-      </div>
-
-      <div className="mt-auto px-4 sm:px-5 pb-4 sm:pb-5 grid grid-cols-3 gap-2">
-        <ActionButton
-          onClick={() => onResetPassword(company)}
-          busy={isBusy("password")}
-          disabled={!company.owner_id || !!busyAction}
-          icon={KeyRound}
-          label="Password"
-        />
-        <ActionButton
-          onClick={() => onResetSecurityWord(company)}
-          busy={isBusy("word")}
-          disabled={!company.owner_id || !!busyAction}
-          icon={Shield}
-          label="Word"
-        />
-        <ActionButton
-          onClick={() => onUnlock(company)}
-          busy={isBusy("unlock")}
-          disabled={!company.owner_id || !!busyAction}
-          icon={Unlock}
-          label="Unlock"
-        />
-      </div>
-    </motion.article>
-  );
 }
 
 function ActionButton({
@@ -425,74 +231,48 @@ function ActionButton({
 
 export default function DevAdmin() {
   const [authed, setAuthed] = useState(() => !!getDevAdminKey());
-  const [companies, setCompanies] = useState<DevCompany[]>([]);
   const [loading, setLoading] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [reveal, setReveal] = useState<{ username: string; password: string } | null>(null);
   const [owners, setOwners] = useState<DevOwnerAccount[]>([]);
   const [ownersError, setOwnersError] = useState(false);
-  const [editing, setEditing] = useState<DevCompany | null>(null);
-  const [query, setQuery] = useState("");
 
   const handleAuthFailure = useCallback(() => {
     devLogout();
     setAuthed(false);
-    setCompanies([]);
     setOwners([]);
-    setEditing(null);
+    setOwnersError(false);
   }, []);
 
-  const load = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true);
-    setLoadError(null);
-
-    // Load the two datasets independently: a missing owner RPC must not take
-    // the company directory down with it.
-    const [companyResult, ownerResult] = await Promise.allSettled([
-      devListCompanies(),
-      devListOwners(),
-    ]);
-
-    const authFailed = [companyResult, ownerResult].some(
-      (result) =>
-        result.status === "rejected" &&
-        /unauthorized|invalid_secret/.test(errorCode(result.reason)),
-    );
-    if (authFailed) {
-      handleAuthFailure();
-      toast.error("Dev session expired. Unlock the command center again.");
-      setLoading(false);
-      return;
-    }
-
-    if (companyResult.status === "fulfilled") {
-      setCompanies(companyResult.value);
-    } else {
-      const code = errorCode(companyResult.reason);
-      setLoadError(
-        code.includes("dev_admin_not_configured")
-          ? "DEV_ADMIN_SECRET is not configured on the server."
-          : "Could not load companies.",
-      );
-    }
-
-    if (ownerResult.status === "fulfilled") {
-      setOwners(ownerResult.value);
-      setOwnersError(false);
-    } else {
-      setOwners([]);
-      setOwnersError(true);
-    }
-
-    setLoading(false);
-  }, [handleAuthFailure]);
+  const load = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true);
+      try {
+        // Organizations are the only tenant source: the command center never
+        // loads operational carrier companies.
+        const data = await devListOwners();
+        setOwners(data);
+        setOwnersError(false);
+      } catch (err) {
+        if (/unauthorized|invalid_secret/.test(errorCode(err))) {
+          handleAuthFailure();
+          toast.error("Dev session expired. Unlock the command center again.");
+          return;
+        }
+        setOwners([]);
+        setOwnersError(true);
+      } finally {
+        setLoading(false);
+      }
+    },
+    [handleAuthFailure],
+  );
 
   useEffect(() => {
     if (authed) void load();
   }, [authed, load]);
 
-  // Keep the KPI overview live without a manual refresh.
+  // Keep owner credential health live without a manual refresh.
   useEffect(() => {
     if (!authed) return;
     const t = setInterval(() => void load(true), 60_000);
@@ -551,32 +331,9 @@ export default function DevAdmin() {
     }
   };
 
-  const visibleCompanies = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return companies;
-    return companies.filter((c) =>
-      [c.name, c.slug, c.owner_username, c.state, c.dot, c.mc]
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase()
-        .includes(q),
-    );
-  }, [companies, query]);
-
   if (!authed) {
     return <SecretGate onUnlocked={() => setAuthed(true)} />;
   }
-
-  const totals = companies.reduce(
-    (acc, c) => ({
-      companies: acc.companies + 1,
-      trucks: acc.trucks + Number(c.trucks),
-      workers: acc.workers + Number(c.active_workers),
-      pending: acc.pending + Number(c.pending_requests),
-      volume: acc.volume + Number(c.payment_volume),
-    }),
-    { companies: 0, trucks: 0, workers: 0, pending: 0, volume: 0 },
-  );
 
   return (
     <div className="min-h-screen bg-[#0a0a0b] text-white/80">
@@ -606,10 +363,8 @@ export default function DevAdmin() {
               onClick={() => {
                 devLogout();
                 setAuthed(false);
-                setCompanies([]);
                 setOwners([]);
                 setOwnersError(false);
-                setEditing(null);
               }}
               className="h-10 px-3 rounded-lg border border-white/[0.08] bg-white/[0.03] text-xs text-white/50 hover:text-red-400 hover:border-red-500/20 hover:bg-red-500/5 transition-colors flex items-center gap-2"
             >
@@ -621,106 +376,8 @@ export default function DevAdmin() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-8 space-y-5 sm:space-y-6">
-        {/* Top-level tenants (organizations) — separated from carrier companies */}
+        {/* Top-level tenants (organizations) — the authoritative tenant view */}
         <OrganizationsPanel onAuthFailure={handleAuthFailure} />
-
-        {/* KPI strip */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
-          <Kpi label="Companies" value={totals.companies} icon={Building2} tone="text-blue-400" />
-          <Kpi label="Trucks" value={totals.trucks} icon={Truck} tone="text-amber-400" />
-          <Kpi label="Active workers" value={totals.workers} icon={Users} tone="text-emerald-400" />
-          <Kpi label="Pending" value={totals.pending} icon={UserRound} tone="text-violet-400" />
-          <div className="col-span-2 sm:col-span-1">
-            <Kpi label="Payment volume" value={formatVolume(totals.volume)} icon={Building2} tone="text-emerald-400" />
-          </div>
-        </div>
-
-        <section className="space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-            <div>
-              <h2 className="text-base font-semibold text-white/85">Companies</h2>
-              <p className="text-xs text-white/30 mt-0.5">
-                Per-tenant fleet, workforce, cases and credential health.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="relative flex-1 sm:w-64">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-white/20" />
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search companies, owners…"
-                  aria-label="Search companies"
-                  className="h-11 sm:h-10 w-full bg-white/[0.04] border border-white/[0.08] rounded-lg pl-8 pr-3 text-xs text-white/70 placeholder:text-white/20 outline-none focus:border-emerald-500/25 transition-colors"
-                />
-              </div>
-              <span className="text-[11px] text-white/25 tabular-nums shrink-0">
-                {companies.length} tenant{companies.length === 1 ? "" : "s"}
-              </span>
-            </div>
-          </div>
-
-          {loading && companies.length === 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="h-72 rounded-xl bg-white/[0.03] border border-white/[0.06] animate-pulse" />
-              ))}
-            </div>
-          ) : loadError ? (
-            <div className="rounded-xl border border-red-500/10 bg-red-500/5 p-8 text-center">
-              <AlertCircle className="h-7 w-7 text-red-400/50 mx-auto mb-3" />
-              <p className="text-sm text-red-400/70">{loadError}</p>
-              <button
-                onClick={() => void load()}
-                className="mt-3 text-xs text-white/40 hover:text-white/60 underline"
-              >
-                Try again
-              </button>
-            </div>
-          ) : companies.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-white/[0.08] p-12 text-center">
-              <Building2 className="h-8 w-8 text-white/15 mx-auto mb-3" />
-              <p className="text-sm text-white/50">No companies yet</p>
-              <p className="text-xs text-white/25 mt-1">
-                Carrier companies created inside a tenant workspace will appear here.
-              </p>
-            </div>
-          ) : visibleCompanies.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-white/[0.08] p-12 text-center">
-              <Search className="h-8 w-8 text-white/15 mx-auto mb-3" />
-              <p className="text-sm text-white/50">No companies match “{query}”</p>
-              <button
-                onClick={() => setQuery("")}
-                className="mt-2 text-xs text-white/40 hover:text-white/60 underline"
-              >
-                Clear search
-              </button>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {visibleCompanies.map((company) => (
-                <CompanyCard
-                  key={company.id}
-                  company={company}
-                  busyAction={busyAction}
-                  onEdit={setEditing}
-                  onResetPassword={(c) =>
-                    c.owner_id &&
-                    handleResetPassword({ id: c.owner_id, username: c.owner_username })
-                  }
-                  onResetSecurityWord={(c) =>
-                    c.owner_id &&
-                    handleResetSecurityWord({ id: c.owner_id, username: c.owner_username })
-                  }
-                  onUnlock={(c) =>
-                    c.owner_id &&
-                    handleUnlock({ id: c.owner_id, username: c.owner_username })
-                  }
-                />
-              ))}
-            </div>
-          )}
-        </section>
 
         <section className="space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
@@ -754,17 +411,6 @@ export default function DevAdmin() {
           )}
         </section>
       </main>
-
-      {editing && (
-        <EditCompanyDialog
-          company={editing}
-          onClose={() => setEditing(null)}
-          onSaved={() => {
-            setEditing(null);
-            void load(true);
-          }}
-        />
-      )}
 
       {reveal && (
         <div
@@ -931,9 +577,9 @@ function OwnerAccountList({
                         {owner.username}
                       </p>
                       <p className="text-[11px] text-white/30 truncate">
-                        {owner.company_name ?? "Unassigned"}
-                        {owner.company_slug && (
-                          <span className="text-white/20"> / {owner.company_slug}</span>
+                        {owner.organization_name ?? "Unassigned"}
+                        {owner.organization_slug && (
+                          <span className="text-white/20"> / {owner.organization_slug}</span>
                         )}
                       </p>
                     </div>
@@ -990,8 +636,8 @@ function OwnerAccountList({
               <div className="min-w-0">
                 <p className="text-sm font-medium text-white/80 truncate">{owner.username}</p>
                 <p className="text-[11px] text-white/30 truncate">
-                  {owner.company_name ?? "Unassigned"}
-                  {owner.company_slug && ` / ${owner.company_slug}`}
+                  {owner.organization_name ?? "Unassigned"}
+                  {owner.organization_slug && ` / ${owner.organization_slug}`}
                 </p>
               </div>
               <HealthBadge health={owner.health} />
@@ -1030,220 +676,6 @@ function OwnerAccountList({
           </div>
         ))}
       </div>
-    </div>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Edit company                                                               */
-/* -------------------------------------------------------------------------- */
-
-function EditCompanyDialog({
-  company,
-  onClose,
-  onSaved,
-}: {
-  company: DevCompany;
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [name, setName] = useState(company.name);
-  const [dot, setDot] = useState(company.dot ?? "");
-  const [mc, setMc] = useState(company.mc ?? "");
-  const [state, setState] = useState(company.state ?? "");
-  const [address, setAddress] = useState(company.address ?? "");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const inviteUrl = `${window.location.origin}/auth?company=${company.slug}`;
-
-  const submit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!name.trim()) {
-      setError("Company name is required");
-      return;
-    }
-    setSaving(true);
-    setError("");
-    try {
-      await devUpdateCompany({
-        company_id: company.id,
-        name: name.trim(),
-        dot: dot.trim(),
-        mc: mc.trim(),
-        state: state.trim(),
-        address: address.trim(),
-      });
-      toast.success("Company updated", {
-        description: `${name.trim()} saved. The invite slug /${company.slug} stays the same.`,
-      });
-      onSaved();
-    } catch (err) {
-      const code = errorCode(err);
-      if (code.includes("unauthorized") || code.includes("invalid_secret")) {
-        toast.error("Dev session expired. Unlock the command center again.");
-      } else if (code.includes("company_not_found")) {
-        setError("That company no longer exists.");
-      } else {
-        setError("Could not save the company.");
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div
-      className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4"
-      onClick={onClose}
-    >
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 8 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-lg max-h-[92vh] overflow-y-auto overscroll-contain rounded-xl border border-white/[0.08] bg-[#0d0d0e] shadow-2xl"
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-lg bg-blue-500/10 border border-blue-500/20 flex items-center justify-center">
-              <Pencil className="h-4 w-4 text-blue-400" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold text-white/85">Edit company</h3>
-              <p className="text-[11px] text-white/30">
-                Authority details and display name for <span className="text-white/50">{company.slug}</span>
-              </p>
-            </div>
-          </div>
-          <button
-            onClick={onClose}
-            className="h-8 w-8 rounded-md text-white/30 hover:text-white/60 hover:bg-white/[0.05] flex items-center justify-center"
-            aria-label="Close"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <form onSubmit={submit} className="p-5 space-y-4">
-          <Field label="Company name" required>
-            <input
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Midwest Express Logistics"
-              maxLength={120}
-              required
-              className={inputClass}
-            />
-          </Field>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="DOT number">
-              <input
-                value={dot}
-                onChange={(e) => setDot(e.target.value)}
-                placeholder="1234567"
-                maxLength={40}
-                className={inputClass}
-              />
-            </Field>
-            <Field label="MC number">
-              <input
-                value={mc}
-                onChange={(e) => setMc(e.target.value)}
-                placeholder="MC-765432"
-                maxLength={40}
-                className={inputClass}
-              />
-            </Field>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="State">
-              <input
-                value={state}
-                onChange={(e) => setState(e.target.value)}
-                placeholder="OH"
-                maxLength={40}
-                className={inputClass}
-              />
-            </Field>
-            <Field label="Address">
-              <input
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                placeholder="1450 Industrial Pkwy, Columbus, OH"
-                maxLength={300}
-                className={inputClass}
-              />
-            </Field>
-          </div>
-
-          <div className="rounded-lg border border-white/[0.06] bg-white/[0.02] px-3.5 py-2.5">
-            <p className="text-[11px] text-white/25 font-medium mb-1.5">
-              Worker invite link (unchanged)
-            </p>
-            <div className="flex items-center gap-2 min-w-0">
-              <code className="flex-1 min-w-0 truncate text-[11px] text-emerald-300/70">
-                {inviteUrl}
-              </code>
-              <button
-                type="button"
-                onClick={() => copyText(inviteUrl, "Invite link copied")}
-                className="h-8 w-8 shrink-0 rounded-md border border-white/[0.08] text-white/40 hover:text-white/70 hover:bg-white/[0.05] flex items-center justify-center transition-colors"
-                aria-label="Copy invite link"
-              >
-                <Copy className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          </div>
-
-          {error && (
-            <p className="inline-flex items-center gap-1.5 text-[11px] text-red-400/80">
-              <AlertCircle className="h-3 w-3" /> {error}
-            </p>
-          )}
-
-          <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={saving}
-              className="h-11 sm:h-10 px-4 rounded-lg border border-white/[0.08] text-sm text-white/50 hover:text-white/80 hover:bg-white/[0.04] disabled:opacity-40 transition-colors"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={saving || !name.trim()}
-              className="h-11 sm:h-10 px-5 rounded-lg bg-blue-600 text-white text-sm font-medium hover:bg-blue-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
-            >
-              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-              Save changes
-            </button>
-          </div>
-        </form>
-      </motion.div>
-    </div>
-  );
-}
-
-function Kpi({
-  label,
-  value,
-  icon: Icon,
-  tone,
-}: {
-  label: string;
-  value: string | number;
-  icon: React.ElementType;
-  tone: string;
-}) {
-  return (
-    <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-3.5 py-3">
-      <div className="flex items-center justify-between gap-2 mb-1.5">
-        <span className="text-[11px] text-white/25 truncate">{label}</span>
-        <Icon className={cn("h-3.5 w-3.5 shrink-0", tone)} />
-      </div>
-      <p className="text-lg sm:text-xl font-semibold text-white/85 tabular-nums truncate">{value}</p>
     </div>
   );
 }

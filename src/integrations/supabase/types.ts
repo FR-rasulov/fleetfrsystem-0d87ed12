@@ -1534,31 +1534,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      admin_company_directory: {
-        Args: never
-        Returns: {
-          active_workers: number
-          address: string
-          created_at: string
-          dot: string
-          id: string
-          mc: string
-          name: string
-          owner_health: string
-          owner_id: string
-          owner_must_change: boolean
-          owner_security_word_set: boolean
-          owner_username: string
-          payment_volume: number
-          pending_requests: number
-          resolved_cases: number
-          slug: string
-          state: string
-          total_cases: number
-          trailers: number
-          trucks: number
-        }[]
-      }
       admin_organization_directory: {
         Args: never
         Returns: {
@@ -1583,9 +1558,9 @@ export type Database = {
         Args: never
         Returns: {
           active_sessions: number
-          company_id: string
-          company_name: string
-          company_slug: string
+          organization_id: string
+          organization_name: string
+          organization_slug: string
           created_at: string
           failed_attempts: number
           health: string
@@ -1596,23 +1571,6 @@ export type Database = {
           security_word_set: boolean
           updated_at: string
           username: string
-        }[]
-      }
-      admin_provision_company: {
-        Args: {
-          p_address: string
-          p_dot: string
-          p_mc: string
-          p_name: string
-          p_security_word_required?: boolean
-          p_state: string
-          p_temp_password: string
-          p_username: string
-        }
-        Returns: {
-          company_id: string
-          company_slug: string
-          owner_id: string
         }[]
       }
       admin_provision_organization: {
@@ -1649,25 +1607,6 @@ export type Database = {
         Returns: undefined
       }
       admin_unlock_owner: { Args: { p_owner_id: string }; Returns: undefined }
-      admin_update_company: {
-        Args: {
-          p_address: string
-          p_company_id: string
-          p_dot: string
-          p_mc: string
-          p_name: string
-          p_state: string
-        }
-        Returns: {
-          address: string
-          dot: string
-          id: string
-          mc: string
-          name: string
-          slug: string
-          state: string
-        }[]
-      }
       claim_company_access: {
         Args: { p_company_slug?: string }
         Returns: {
