@@ -1,7 +1,9 @@
-import { ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, ReactNode, useEffect, useRef, useState } from "react";
+import { AnimatePresence } from "framer-motion";
 import { Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import AppLoader from "@/components/system/AppLoader";
+import { GATE_PRESENCE_MODE } from "@/lib/bootMotion";
 import { supabase } from "@/integrations/supabase/client";
 import { AccessStatusScreen, AccessStatus } from "@/components/auth/AccessStatusScreen";
 import { claimCompanyAccess, claimOrganizationAccess } from "@/lib/ownerApi";
@@ -74,35 +76,47 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return () => { alive = false; clearInterval(t); window.removeEventListener("focus", onFocus); };
   }, [uid]);
 
-  if (loading) return <AppLoader />;
-  if (!session) {
-    if (location.pathname === "/auth" || location.pathname === "/reset-password") {
-      return <>{children}</>;
-    }
-    return <Navigate to="/auth" replace />;
-  }
-  if (status === null) return <AppLoader />;
+  // One persistent AnimatePresence: the loader is kept mounted for its own
+  // optical dissolve instead of vanishing the instant auth resolves.
+  let view: ReactNode;
 
-  // Approved but not attached to any tenant: send them back to /auth with an
-  // informative empty state instead of showing an empty workspace.
-  if (
+  if (loading || (session && status === null)) {
+    view = <AppLoader key="gate-loader" />;
+  } else if (!session) {
+    view =
+      location.pathname === "/auth" || location.pathname === "/reset-password" ? (
+        <Fragment key="gate-content">{children}</Fragment>
+      ) : (
+        <Navigate key="gate-redirect-auth" to="/auth" replace />
+      );
+  } else if (
+    // Approved but not attached to any tenant: send them back to /auth with an
+    // informative empty state instead of showing an empty workspace.
     status === "approved" &&
     !celebrate &&
-    profile &&
+    !!profile &&
     profile.id === uid &&
     !profile.organization_id
   ) {
-    return <Navigate to="/auth?reason=no-org" replace />;
-  }
-
-  if (status !== "approved" || celebrate) {
-    return (
+    view = <Navigate key="gate-redirect-org" to="/auth?reason=no-org" replace />;
+  } else if (status !== "approved" || celebrate) {
+    view = (
       <AccessStatusScreen
+        key="gate-status"
         status={celebrate ? "approved" : status}
         email={session.user.email ?? ""}
         onContinue={() => setCelebrate(false)}
       />
     );
+  } else {
+    view = <Fragment key="gate-content">{children}</Fragment>;
   }
-  return <>{children}</>;
+
+  // Default (sync) presence on purpose: the next view mounts underneath while
+  // the loader dissolves, so there is never a blank frame.
+  return (
+    <AnimatePresence mode={GATE_PRESENCE_MODE} initial={false}>
+      {view}
+    </AnimatePresence>
+  );
 }

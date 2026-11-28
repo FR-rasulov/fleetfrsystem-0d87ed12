@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import AppLoader from "./components/system/AppLoader";
+import {
+  BOOT_FLAG_KEY,
+  FIRST_BOOT_MIN_MS,
+  RETURNING_BOOT_MIN_MS,
+  SHELL_ENTER_TRANSITION,
+} from "@/lib/bootMotion";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom";
@@ -62,41 +68,62 @@ function ProtectedApp() {
   const { loading: fleetLoading } = useFleet();
   const { loading: authLoading } = useAuth();
 
-  const [showLoader, setShowLoader] = useState(() => {
-    return !localStorage.getItem("app_loaded_once");
-  });
+  const [minDisplayMs] = useState(() =>
+    localStorage.getItem(BOOT_FLAG_KEY) ? RETURNING_BOOT_MIN_MS : FIRST_BOOT_MIN_MS,
+  );
+  const [minElapsed, setMinElapsed] = useState(false);
+
+  // Guaranteed minimum display: the loader is never cut off mid-animation.
+  useEffect(() => {
+    const t = setTimeout(() => setMinElapsed(true), minDisplayMs);
+    return () => clearTimeout(t);
+  }, [minDisplayMs]);
+
+  const ready = !fleetLoading && !authLoading;
 
   useEffect(() => {
-    if (!fleetLoading && !authLoading) {
-      localStorage.setItem("app_loaded_once", "true");
-      const t = setTimeout(() => setShowLoader(false), 120);
-      return () => clearTimeout(t);
-    }
-  }, [fleetLoading, authLoading]);
+    if (ready) localStorage.setItem(BOOT_FLAG_KEY, "true");
+  }, [ready]);
 
-  if ((fleetLoading || authLoading) && showLoader) return <AppLoader />;
+  const showLoader = !ready || !minElapsed;
 
   return (
-    <AppLayout>
-      <Suspense fallback={<PageFallback />}>
-      <Routes>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/cases" element={<Cases />} />
-        <Route path="/cases/:id" element={<CaseDetail />} />
-        <Route path="/fleet" element={<Fleet />} />
-        <Route path="/gallery" element={<Gallery />} />
-        <Route path="/companies" element={<Companies />} />
-        <Route path="/shops" element={<Shops />} />
-        <Route path="/maintenance-compliance" element={<MaintenanceCompliance />} />
-        <Route path="/reports" element={<Reports />} />
-        <Route path="/control-panel" element={<ControlPanel />} />
-        <Route path="/settings" element={<SettingsPage />} />
-        <Route path="/inbox" element={<Inbox />} />
-        <Route path="/bin" element={<Bin />} />
-        <Route path="*" element={<NotFound />} />
-      </Routes>
-      </Suspense>
-    </AppLayout>
+    // mode="wait" keeps the loader on screen until its own exit animation has
+    // finished, so the dashboard never interrupts the dissolve.
+    <AnimatePresence mode="wait">
+      {showLoader ? (
+        <AppLoader key="boot-loader" />
+      ) : (
+        <motion.div
+          key="app-shell"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={SHELL_ENTER_TRANSITION}
+          className="min-h-screen"
+        >
+          <AppLayout>
+            <Suspense fallback={<PageFallback />}>
+            <Routes>
+              <Route path="/" element={<Dashboard />} />
+              <Route path="/cases" element={<Cases />} />
+              <Route path="/cases/:id" element={<CaseDetail />} />
+              <Route path="/fleet" element={<Fleet />} />
+              <Route path="/gallery" element={<Gallery />} />
+              <Route path="/companies" element={<Companies />} />
+              <Route path="/shops" element={<Shops />} />
+              <Route path="/maintenance-compliance" element={<MaintenanceCompliance />} />
+              <Route path="/reports" element={<Reports />} />
+              <Route path="/control-panel" element={<ControlPanel />} />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="/inbox" element={<Inbox />} />
+              <Route path="/bin" element={<Bin />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+            </Suspense>
+          </AppLayout>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
 
