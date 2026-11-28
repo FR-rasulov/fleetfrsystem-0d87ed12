@@ -663,21 +663,21 @@ export default function MaintenanceCompliance() {
           {/* Mobile filter overflow: scrollable row */}
           <div className="flex md:hidden gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none">
             <Select value={companyId} onValueChange={setCompanyId}>
-              <SelectTrigger className="h-8 text-xs w-[130px] shrink-0"><SelectValue placeholder="Company" /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs shrink-0 !w-auto whitespace-nowrap"><SelectValue placeholder="Company" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All companies</SelectItem>
                 {state.companies.map((c) => (<SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>))}
               </SelectContent>
             </Select>
             <Select value={driver} onValueChange={setDriver}>
-              <SelectTrigger className="h-8 text-xs w-[120px] shrink-0"><SelectValue placeholder="Driver" /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs shrink-0 !w-auto whitespace-nowrap"><SelectValue placeholder="Driver" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All drivers</SelectItem>
                 {drivers.map((d) => (<SelectItem key={d} value={d}>{d}</SelectItem>))}
               </SelectContent>
             </Select>
             <Select value={recordCategory} onValueChange={setRecordCategory}>
-              <SelectTrigger className="h-8 text-xs w-[130px] shrink-0"><SelectValue placeholder="Category" /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs shrink-0 !w-auto whitespace-nowrap"><SelectValue placeholder="Category" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Records</SelectItem>
                 <SelectItem value="maintenance">Maintenance Only</SelectItem>
@@ -685,7 +685,7 @@ export default function MaintenanceCompliance() {
               </SelectContent>
             </Select>
             <Select value={pmFilter} onValueChange={setPmFilter}>
-              <SelectTrigger className="h-8 text-xs w-[120px] shrink-0"><SelectValue placeholder="PM" /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs shrink-0 !w-auto whitespace-nowrap"><SelectValue placeholder="PM" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">PM: All</SelectItem>
                 <SelectItem value="valid">Valid</SelectItem>
@@ -696,7 +696,7 @@ export default function MaintenanceCompliance() {
               </SelectContent>
             </Select>
             <Select value={compFilter} onValueChange={setCompFilter}>
-              <SelectTrigger className="h-8 text-xs w-[130px] shrink-0"><SelectValue placeholder="Compliance" /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs shrink-0 !w-auto whitespace-nowrap"><SelectValue placeholder="Compliance" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Comp: All</SelectItem>
                 <SelectItem value="valid">Valid</SelectItem>
@@ -707,7 +707,7 @@ export default function MaintenanceCompliance() {
               </SelectContent>
             </Select>
             <Select value={dueWindow} onValueChange={setDueWindow}>
-              <SelectTrigger className="h-8 text-xs w-[130px] shrink-0"><SelectValue placeholder="Window" /></SelectTrigger>
+              <SelectTrigger className="h-8 text-xs shrink-0 !w-auto whitespace-nowrap"><SelectValue placeholder="Window" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Any window</SelectItem>
                 <SelectItem value="15">Due in 15 days</SelectItem>
