@@ -50,6 +50,13 @@
       "when": 1795852615764,
       "tag": "0006_restrict_organization_for_company",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797397983812,
+      "tag": "0007_remove_open_vehicle_event_access",
+      "breakpoints": true
     }
   ]
 }
