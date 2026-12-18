@@ -699,6 +699,14 @@ interface FleetContextValue {
   updatePayment: (payment: Payment) => void;
   deletePayment: (id: string) => void;
   addNote: (caseId: string, message: string, replyToId?: string) => void;
+  addLog: (
+    caseId: string,
+    type: ActivityLogEntry["type"],
+    message: string,
+    metadata?: Record<string, string>,
+    replyToId?: string,
+    attachmentId?: string,
+  ) => void;
   updateLog: (log: ActivityLogEntry) => void;
   deleteLog: (id: string) => void;
   togglePinLog: (id: string) => void;
@@ -2037,6 +2045,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       addLog(caseId, "note", message, undefined, replyToId);
       logActivity({ action: "note.added", entityType: "case", entityId: caseId, metadata: { hasReply: String(!!replyToId) } });
     },
+    addLog,
     updateLog: (log) => {
       dispatch({ type: "UPDATE_LOG", payload: log });
       const { id, ...patch } = logToRow(log);

@@ -33,7 +33,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import type { ActivityLogEntry } from "@/types";
+import type { ActivityLogEntry, Vehicle } from "@/types";
 import { getFileType, openInNewTab, triggerDownload } from "@/lib/fileUtils";
 import { uploadFile } from "@/lib/storage";
 import { CaseFormDialog } from "@/components/CaseFormDialog";
@@ -233,6 +233,58 @@ function InlineSelectEdit({
   );
 }
 
+/* ── Vehicle operational status tone (semantic HSL utilities) ── */
+function statusToneClass(status?: string): string {
+  if (!status) return "bg-muted text-muted-foreground border-border";
+  const s = status.toLowerCase();
+  if (s.includes("out of service") || s.includes("inactive"))
+    return "bg-rose-500/10 text-rose-600 border-rose-500/20 dark:text-rose-400";
+  if (s.includes("in shop") || s.includes("breakdown") || s.includes("not ready"))
+    return "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400";
+  if (s.startsWith("active"))
+    return "bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400";
+  return "bg-muted text-muted-foreground border-border";
+}
+
+/* ── Compact vehicle status pill select ── */
+function VehicleStatusSelect({
+  vehicle,
+  statuses,
+  onChange,
+}: {
+  vehicle: Vehicle;
+  statuses: string[];
+  onChange: (targetVehicle: Vehicle, newStatus: string) => void;
+}) {
+  const value = vehicle.status || undefined;
+  const options =
+    value && !statuses.includes(value) ? [value, ...statuses] : statuses;
+  return (
+    <span
+      className="inline-flex items-center"
+      onClick={(e) => e.stopPropagation()}
+      onPointerDown={(e) => e.stopPropagation()}
+    >
+      <Select value={value} onValueChange={(v) => onChange(vehicle, v)}>
+        <SelectTrigger
+          aria-label={`Change operational status for ${vehicle.type} ${vehicle.unitNumber}`}
+          onClick={(e) => e.stopPropagation()}
+          className={`h-6 w-auto max-w-[150px] shrink-0 gap-1 rounded-md border px-2 py-0.5 text-xs font-medium shadow-none transition-all hover:brightness-110 active:scale-[0.98] focus:ring-1 focus:ring-ring [&>svg]:h-3 [&>svg]:w-3 ${statusToneClass(vehicle.status)}`}
+        >
+          <SelectValue placeholder="Set status" className="truncate" />
+        </SelectTrigger>
+        <SelectContent onClick={(e) => e.stopPropagation()}>
+          {options.map((s) => (
+            <SelectItem key={s} value={s}>
+              {s}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </span>
+  );
+}
+
 /* ── Inline system log row (status changes, case created) ── */
 function SystemLog({ log }: { log: ActivityLogEntry }) {
   const actorName = log.actorSnapshot?.displayName;
@@ -421,6 +473,8 @@ export default function CaseDetail() {
     deleteLog,
     togglePinLog,
     deleteCase,
+    updateVehicle,
+    addLog,
   } = useFleet();
   const { users: companyUsers } = useCompanyUsers();
   const [showLinkShopModal, setShowLinkShopModal] = useState(false);
@@ -646,6 +700,15 @@ export default function CaseDetail() {
   const vehicle = caseData
     ? state.vehicles.find((v) => v.id === caseData.vehicleId)
     : undefined;
+  const linkedVehicle = vehicle
+    ? vehicle.type === "Truck"
+      ? state.vehicles.find(
+          (v) => v.type === "Trailer" && v.linkedTruckId === vehicle.id,
+        )
+      : vehicle.type === "Trailer" && vehicle.linkedTruckId
+        ? state.vehicles.find((v) => v.id === vehicle.linkedTruckId)
+        : undefined
+    : undefined;
   const agent = caseData
     ? companyUsers.find((u) => u.id === caseData.agentId)
     : undefined;
@@ -661,6 +724,7 @@ export default function CaseDetail() {
   const isFinal = status?.isFinal || false;
   const paymentMethods = state.dropdowns.paymentMethods;
   const categories = state.dropdowns.categories;
+  const vehicleStatuses = state.dropdowns.vehicleStatuses;
   const parties = state.dropdowns.responsibleParties;
 
   const pinnedLogs = useMemo(() => logs.filter((l) => l.pinned), [logs]);
@@ -711,6 +775,31 @@ export default function CaseDetail() {
   const updateField = (field: string, value: string | undefined) => {
     updateCase({ ...caseData, [field]: value });
   };
+
+  const handleVehicleStatusChange = useCallback(
+    async (targetVehicle: Vehicle, newStatus: string) => {
+      if (!caseData) return;
+      const prevStatus = targetVehicle.status || "Unset";
+      if (prevStatus === newStatus) return;
+      await updateVehicle({ ...targetVehicle, status: newStatus });
+      addLog(
+        caseData.id,
+        "status_change",
+        `Operational Status for ${targetVehicle.type} ${targetVehicle.unitNumber} updated from "${prevStatus}" to "${newStatus}".`,
+        {
+          author: "System / Dispatch",
+          authorRole: "System",
+          vehicleId: targetVehicle.id,
+          from: prevStatus,
+          to: newStatus,
+        },
+      );
+      sonnerToast.success(
+        `${targetVehicle.type} ${targetVehicle.unitNumber} status set to ${newStatus}`,
+      );
+    },
+    [caseData, updateVehicle, addLog],
+  );
 
   const resizeComposer = useCallback((el: HTMLTextAreaElement | null) => {
     if (!el) return;
@@ -1146,10 +1235,30 @@ export default function CaseDetail() {
             <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <span>
                 {vehicle.type}{" "}
-                <span className="font-medium text-foreground">
+                <span className="font-mono font-semibold text-foreground">
                   {vehicle.unitNumber}
                 </span>
               </span>
+              <VehicleStatusSelect
+                vehicle={vehicle}
+                statuses={vehicleStatuses}
+                onChange={handleVehicleStatusChange}
+              />
+              {linkedVehicle && (
+                <span className="flex flex-wrap items-center gap-1">
+                  <span className="text-xs text-muted-foreground">
+                    + {linkedVehicle.type}{" "}
+                    <span className="font-mono font-semibold text-foreground">
+                      {linkedVehicle.unitNumber}
+                    </span>
+                  </span>
+                  <VehicleStatusSelect
+                    vehicle={linkedVehicle}
+                    statuses={vehicleStatuses}
+                    onChange={handleVehicleStatusChange}
+                  />
+                </span>
+              )}
               {vehicle.model && (
                 <span className="text-foreground/80">· {vehicle.model}</span>
               )}
@@ -1329,6 +1438,31 @@ export default function CaseDetail() {
                   }
                 />
               </div>
+              {vehicle && (
+                <div className="flex items-center justify-between gap-2 pl-2 text-sm">
+                  <span className="text-xs text-muted-foreground">Status</span>
+                  <VehicleStatusSelect
+                    vehicle={vehicle}
+                    statuses={vehicleStatuses}
+                    onChange={handleVehicleStatusChange}
+                  />
+                </div>
+              )}
+              {linkedVehicle && (
+                <div className="flex items-center justify-between gap-2 pl-2 text-sm">
+                  <span className="flex min-w-0 items-center gap-1 truncate text-xs text-muted-foreground">
+                    <span>+ {linkedVehicle.type}</span>
+                    <span className="truncate font-mono font-semibold text-foreground">
+                      {linkedVehicle.unitNumber}
+                    </span>
+                  </span>
+                  <VehicleStatusSelect
+                    vehicle={linkedVehicle}
+                    statuses={vehicleStatuses}
+                    onChange={handleVehicleStatusChange}
+                  />
+                </div>
+              )}
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Driver</span>
                 <InlineEdit

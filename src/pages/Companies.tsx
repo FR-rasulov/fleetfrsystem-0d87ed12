@@ -90,18 +90,14 @@ type TabKey =
 function statusToneClass(status?: string): string {
   if (!status) return "bg-muted text-muted-foreground border-border";
   const s = status.toLowerCase();
-  if (s.startsWith("active"))
-    return "bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400";
   if (s.includes("not active"))
     return "bg-muted text-muted-foreground border-border";
-  if (s.includes("not ready"))
+  if (s.includes("out of service") || s.includes("inactive"))
+    return "bg-rose-500/10 text-rose-600 border-rose-500/20 dark:text-rose-400";
+  if (s.includes("in shop") || s.includes("breakdown") || s.includes("not ready"))
     return "bg-amber-500/10 text-amber-600 border-amber-500/20 dark:text-amber-400";
-  if (s.includes("ready"))
-    return "bg-muted text-muted-foreground border-border";
-  if (s.includes("yard"))
-    return "bg-muted text-muted-foreground border-border";
-  if (s.includes("parking"))
-    return "bg-muted text-muted-foreground border-border";
+  if (s.startsWith("active"))
+    return "bg-emerald-500/10 text-emerald-600 border-emerald-500/20 dark:text-emerald-400";
   return "bg-muted text-muted-foreground border-border";
 }
 
