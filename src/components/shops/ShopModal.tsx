@@ -51,7 +51,7 @@ import {
 interface ShopModalProps {
   open: boolean;
   onClose: () => void;
-  onSave: (shop: Partial<Shop>) => void;
+  onSave: (shop: Partial<Shop> & { preferredCompanyIds?: string[] }) => void | Promise<void>;
   initialData?: Shop | null;
 }
 
@@ -133,6 +133,7 @@ export function ShopModal({
     discountNotes: "",
     status: "Active",
     attachments: [] as any[],
+    preferredCompanyIds: [] as string[],
   });
 
   useEffect(() => {
@@ -150,6 +151,7 @@ export function ShopModal({
         discountNotes: initialData.discountNotes || "",
         status: initialData.status || "Active",
         attachments: initialData.attachments || [],
+        preferredCompanyIds: state.shopCompanyPrefs[initialData.id] || [],
       });
     } else {
       setForm({
@@ -165,8 +167,10 @@ export function ShopModal({
         discountNotes: "",
         status: "Active",
         attachments: [],
+        preferredCompanyIds: [],
       });
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialData, open]);
 
   const toggleService = (service: string) => {
@@ -308,6 +312,7 @@ export function ShopModal({
       discountNotes: form.discountNotes,
       status: form.status as Shop["status"],
       attachments: form.attachments,
+      preferredCompanyIds: form.preferredCompanyIds,
     });
 
     onClose();
@@ -715,6 +720,50 @@ export function ShopModal({
                   className="min-h-[120px] rounded-xl text-[13px]"
                 />
               </div>
+            </div>
+
+            {/* COMPANY PREFERENCES */}
+            <div className="space-y-2">
+              <div>
+                <h3 className="text-[11px] font-medium text-muted-foreground">
+                  Preferred by companies
+                </h3>
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Recorded company preferences used by shop recommendations. This does not auto-assign the shop.
+                </p>
+              </div>
+              {state.companies.length === 0 ? (
+                <p className="text-[11px] text-muted-foreground">No companies recorded yet.</p>
+              ) : (
+                <div className="flex flex-wrap gap-1.5">
+                  {state.companies.map((company) => {
+                    const active = form.preferredCompanyIds.includes(company.id);
+                    return (
+                      <button
+                        key={company.id}
+                        type="button"
+                        onClick={() =>
+                          setForm((p) => ({
+                            ...p,
+                            preferredCompanyIds: active
+                              ? p.preferredCompanyIds.filter((id) => id !== company.id)
+                              : [...p.preferredCompanyIds, company.id],
+                          }))
+                        }
+                        aria-pressed={active}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
+                          active
+                            ? "border-primary bg-primary/10 text-primary"
+                            : "border-border text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        {active && <Check className="h-3 w-3" />}
+                        {company.name}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
 
             {/* ATTACHMENTS */}

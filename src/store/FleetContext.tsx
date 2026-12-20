@@ -49,6 +49,21 @@ import {
   DEFAULT_OPERATIONAL_OUTCOMES,
   DEFAULT_SHOP_SERVICES,
 } from "@/types";
+import {
+  DEFAULT_AUTO_STATUS_SYNC,
+  normalizeAutoStatusSync,
+  mappedStatusForCategory,
+  autoSyncReason,
+  type AutoStatusSyncConfig,
+} from "@/lib/vehicleStatusSync";
+import { orgConfigKey, saveOrgConfig, type OrgConfigKey } from "@/lib/orgConfig";
+
+export interface CaseWorkScope {
+  includePm: boolean;
+  includeDot: boolean;
+  updatedAt: string;
+  updatedBy?: { id: string; name: string };
+}
 
 /** Tables that support soft delete (Bin). */
 export type BinTable = "cases" | "vehicles" | "companies" | "shops" | "attachments";
@@ -81,6 +96,9 @@ interface State {
   shops: Shop[];
   caseShops: CaseShop[];
   vehicleEvents: VehicleEvent[];
+  autoStatusSync: AutoStatusSyncConfig;
+  shopCompanyPrefs: Record<string, string[]>;
+  caseWorkScopes: Record<string, CaseWorkScope>;
 }
 
 const initialState: State = {
@@ -121,6 +139,9 @@ const initialState: State = {
   partyMethodMap: {},
   shops: [],
   caseShops: [],
+  autoStatusSync: { ...DEFAULT_AUTO_STATUS_SYNC },
+  shopCompanyPrefs: {},
+  caseWorkScopes: {},
 };
 
 type Action =
@@ -668,7 +689,7 @@ interface FleetContextValue {
   updateCompany: (company: Company) => void;
   deleteCompany: (id: string) => void;
   addVehicle: (data: Omit<Vehicle, "id">) => Promise<Vehicle>;
-  updateVehicle: (vehicle: Vehicle) => void;
+  updateVehicle: (vehicle: Vehicle) => Promise<boolean>;
   deleteVehicle: (id: string) => void;
   addCase: (
     data: Omit<
@@ -680,11 +701,26 @@ interface FleetContextValue {
       | "doneDate"
       | "serviceStops"
     >,
-  ) => Promise<Case>;
-  updateCase: (c: Case) => void;
-  patchCase: (id: string, updater: (c: Case) => Case) => void;
+  ) => Promise<Case | null>;
+  updateCase: (c: Case) => Promise<boolean>;
+  patchCase: (id: string, updater: (c: Case) => Case) => Promise<boolean>;
   deleteCase: (id: string) => void;
-  updateCaseStatus: (caseId: string, statusId: string) => void;
+  updateCaseStatus: (caseId: string, statusId: string) => Promise<boolean>;
+  /** Change a vehicle's operational status with concurrency guard, vehicle history, and case activity. */
+  changeVehicleStatus: (args: {
+    vehicleId: string;
+    newStatus: string;
+    reason: string;
+    caseId?: string;
+    caseNumber?: string;
+    expectedStatus?: string | null;
+  }) => Promise<{ ok: boolean; conflict?: boolean }>;
+  setAutoStatusSync: (config: AutoStatusSyncConfig) => Promise<boolean>;
+  setShopCompanyPrefs: (prefs: Record<string, string[]>) => Promise<boolean>;
+  setCaseWorkScope: (
+    caseId: string,
+    patch: { includePm?: boolean; includeDot?: boolean },
+  ) => Promise<boolean>;
   addAttachment: (
     caseId: string,
     attachment: Omit<Attachment, "id" | "createdAt">,
@@ -739,7 +775,7 @@ interface FleetContextValue {
   /** Permanently delete a row already in the Bin (removes its storage files too). */
   permanentlyDeleteEntity: (table: BinTable, id: string) => Promise<void>;
   toggleShopPin: (id: string) => Promise<void>;
-  addCaseShop: (caseId: string, shop: Shop) => void;
+  addCaseShop: (caseId: string, shop: Shop) => Promise<boolean>;
   updateCaseShopNote: (id: string, note: string) => void;
   removeCaseShop: (id: string) => void;
   removeServiceStop: (id: string) => Promise<void>;
@@ -1102,6 +1138,29 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       }
     });
 
+    // Organization-scoped settings live under org-prefixed app_config keys.
+    const orgCfgValue = (key: OrgConfigKey): unknown => {
+      const row = (cfg.data || []).find(
+        (r: any) => r.key === orgConfigKey(key, organizationIdRef.current),
+      );
+      return row?.value;
+    };
+    const rawPrefs = orgCfgValue("shop_company_prefs");
+    const shopCompanyPrefs: Record<string, string[]> =
+      rawPrefs && typeof rawPrefs === "object" && !Array.isArray(rawPrefs)
+        ? (Object.fromEntries(
+            Object.entries(rawPrefs as Record<string, unknown>)
+              .filter(([, v]) => Array.isArray(v))
+              .map(([k, v]) => [k, (v as unknown[]).filter((x): x is string => typeof x === "string")]),
+          ) as Record<string, string[]>)
+        : {};
+    const rawScopes = orgCfgValue("case_work_scopes");
+    const caseWorkScopes: Record<string, CaseWorkScope> =
+      rawScopes && typeof rawScopes === "object" && !Array.isArray(rawScopes)
+        ? (rawScopes as Record<string, CaseWorkScope>)
+        : {};
+    const autoStatusSync = normalizeAutoStatusSync(orgCfgValue("auto_status_sync"));
+
     // Build party→methods map
     const partyMap: PartyMethodMap = {};
     (rpms.data || []).forEach((r: any) => {
@@ -1164,6 +1223,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         resolutionMethods,
         operationalOutcomes,
         partyMethodMap: partyMap,
+        autoStatusSync,
+        shopCompanyPrefs,
+        caseWorkScopes,
         // Never fall back to the in-memory list: when every shop has been
         // deleted or binned, the database is the source of truth (empty here).
         shops: shopsRes.error
@@ -1343,6 +1405,148 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     [],
   );
 
+  /**
+   * Change one vehicle's operational status with a database-side concurrency
+   * guard. No state, activity or history is written when the write fails or
+   * when another edit changed the status first.
+   */
+  const changeVehicleStatus = useCallback(
+    async ({
+      vehicleId,
+      newStatus,
+      reason,
+      caseId,
+      caseNumber,
+      expectedStatus,
+    }: {
+      vehicleId: string;
+      newStatus: string;
+      reason: string;
+      caseId?: string;
+      caseNumber?: string;
+      expectedStatus?: string | null;
+    }): Promise<{ ok: boolean; conflict?: boolean }> => {
+      const latest = stateRef.current.vehicles.find((v) => v.id === vehicleId);
+      if (!latest) return { ok: false };
+      if (!stateRef.current.dropdowns.vehicleStatuses.includes(newStatus)) return { ok: false };
+      const prev = latest.status ?? null;
+      if (expectedStatus !== undefined && (prev ?? null) !== (expectedStatus ?? null)) {
+        return { ok: false, conflict: true };
+      }
+      if (prev === newStatus) return { ok: true };
+      trackMutation();
+      try {
+        let query = supabase
+          .from("vehicles")
+          .update({ status: newStatus })
+          .eq("id", vehicleId);
+        query = prev === null ? query.is("status", null) : query.eq("status", prev);
+        const { data, error } = await query.select("id");
+        if (error) throw error;
+        if (!data || data.length === 0) {
+          // Someone else changed the status between our read and write.
+          return { ok: false, conflict: true };
+        }
+        dispatch({ type: "UPDATE_VEHICLE", payload: { ...latest, status: newStatus } });
+        const actor = getCurrentActor();
+        const now = new Date().toISOString();
+        const event: VehicleEvent = {
+          id: uuid(),
+          vehicleId,
+          action: "vehicle.status_changed",
+          field: "status",
+          previousValue: prev ?? undefined,
+          newValue: newStatus,
+          metadata: { reason, caseId, caseNumber, unit: latest.unitNumber },
+          actorId: actor?.id,
+          actorSnapshot: actor?.snapshot,
+          createdAt: now,
+        };
+        dispatch({ type: "ADD_VEHICLE_EVENT", payload: event });
+        supabase
+          .from("vehicle_events")
+          .insert({
+            id: event.id,
+            vehicle_id: event.vehicleId,
+            action: event.action,
+            field: event.field || null,
+            previous_value: event.previousValue || null,
+            new_value: event.newValue || null,
+            metadata: (event.metadata || {}) as any,
+            actor_id: event.actorId || null,
+            actor_snapshot: (event.actorSnapshot as any) || null,
+            created_at: event.createdAt,
+          })
+          .then(({ error: evErr }: any) => {
+            if (evErr) logErr("insert vehicle_event (status)", evErr);
+          });
+        if (caseId) {
+          addLog(
+            caseId,
+            "status_change",
+            `Operational status for ${latest.type} ${latest.unitNumber} changed from "${prev ?? "Unset"}" to "${newStatus}" — ${reason}`,
+            {
+              vehicleId,
+              from: prev ?? "Unset",
+              to: newStatus,
+              reason,
+              ...(caseNumber ? { caseNumber } : {}),
+            },
+          );
+        }
+        logActivity({
+          action: "vehicle.status_changed",
+          entityType: "vehicle",
+          entityId: vehicleId,
+          metadata: {
+            unit: latest.unitNumber,
+            from: prev ?? "Unset",
+            to: newStatus,
+            reason,
+            ...(caseNumber ? { caseNumber } : {}),
+          },
+        });
+        return { ok: true };
+      } catch (e) {
+        logErr("change vehicle status", e);
+        return { ok: false };
+      } finally {
+        completeMutation();
+      }
+    },
+    [addLog, trackMutation, completeMutation],
+  );
+
+  /**
+   * Apply the configured category → vehicle status mapping for a non-final
+   * case. Final cases never auto-change; the dispatcher is offered a release.
+   */
+  const syncVehicleStatusForCase = useCallback(
+    async (caseAfter: Case, trigger: string) => {
+      const cfg = stateRef.current.autoStatusSync;
+      if (!cfg.enabled) return;
+      if (!caseAfter.vehicleId) return;
+      const caseStatus = stateRef.current.statuses.find((s) => s.id === caseAfter.statusId);
+      if (caseStatus?.isFinal) return;
+      const vehicleStatuses = stateRef.current.dropdowns.vehicleStatuses;
+      const target = mappedStatusForCategory(cfg, caseAfter.category, vehicleStatuses);
+      if (!target) return;
+      const vehicle = stateRef.current.vehicles.find((v) => v.id === caseAfter.vehicleId);
+      if (!vehicle) return;
+      // Only explicit assigned vehicle; linked truck/trailer is never touched.
+      if (vehicle.status === target) return;
+      const reason = `${autoSyncReason(caseAfter, target)} Trigger: ${trigger}.`;
+      await changeVehicleStatus({
+        vehicleId: vehicle.id,
+        newStatus: target,
+        reason,
+        caseId: caseAfter.id,
+        caseNumber: caseAfter.caseNumber,
+      });
+    },
+    [changeVehicleStatus],
+  );
+
   const value: FleetContextValue = {
     state,
     loading,
@@ -1351,6 +1555,76 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     dropdowns: state.dropdowns,
 
     refetch: fetchAll,
+
+    changeVehicleStatus,
+    setAutoStatusSync: async (config) => {
+      const prev = stateRef.current.autoStatusSync;
+      const normalized = normalizeAutoStatusSync(config);
+      dispatch({ type: "LOAD_STATE", payload: { autoStatusSync: normalized } });
+      const ok = await saveOrgConfig("auto_status_sync", organizationIdRef.current, normalized);
+      if (!ok) dispatch({ type: "LOAD_STATE", payload: { autoStatusSync: prev } });
+      return ok;
+    },
+    setShopCompanyPrefs: async (prefs) => {
+      const prev = stateRef.current.shopCompanyPrefs;
+      dispatch({ type: "LOAD_STATE", payload: { shopCompanyPrefs: prefs } });
+      const ok = await saveOrgConfig("shop_company_prefs", organizationIdRef.current, prefs);
+      if (!ok) dispatch({ type: "LOAD_STATE", payload: { shopCompanyPrefs: prev } });
+      return ok;
+    },
+    setCaseWorkScope: async (caseId, patch) => {
+      const prevMap = stateRef.current.caseWorkScopes;
+      const prev = prevMap[caseId];
+      const includePm = patch.includePm ?? prev?.includePm ?? false;
+      const includeDot = patch.includeDot ?? prev?.includeDot ?? false;
+      if (
+        (prev?.includePm ?? false) === includePm &&
+        (prev?.includeDot ?? false) === includeDot
+      ) {
+        // Repeated submission: no write, no duplicate activity entry.
+        return true;
+      }
+      const actor = getCurrentActor();
+      const nextEntry: CaseWorkScope = {
+        includePm,
+        includeDot,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actor ? { id: actor.id, name: actor.snapshot.displayName } : undefined,
+      };
+      const nextMap = { ...prevMap, [caseId]: nextEntry };
+      dispatch({ type: "LOAD_STATE", payload: { caseWorkScopes: nextMap } });
+      const ok = await saveOrgConfig("case_work_scopes", organizationIdRef.current, nextMap);
+      if (!ok) {
+        dispatch({ type: "LOAD_STATE", payload: { caseWorkScopes: prevMap } });
+        return false;
+      }
+      const added: string[] = [];
+      const removed: string[] = [];
+      if (includePm !== (prev?.includePm ?? false)) {
+        (includePm ? added : removed).push("PM service");
+      }
+      if (includeDot !== (prev?.includeDot ?? false)) {
+        (includeDot ? added : removed).push("Annual DOT inspection");
+      }
+      const parts = [
+        added.length ? `included ${added.join(" and ")}` : "",
+        removed.length ? `removed ${removed.join(" and ")}` : "",
+      ]
+        .filter(Boolean)
+        .join("; ");
+      const c = stateRef.current.cases.find((x) => x.id === caseId);
+      addLog(
+        caseId,
+        "updated",
+        `Work scope updated on Case ${c?.caseNumber || ""}: ${parts}`,
+        {
+          scope: "case_work_scope",
+          includePm: String(includePm),
+          includeDot: String(includeDot),
+        },
+      );
+      return true;
+    },
 
     addCompany: async (data) => {
       const company: Company = {
@@ -1495,13 +1769,15 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           issueDescription: c.issueDescription,
         });
         logActivity({ action: "case.created", entityType: "case", entityId: c.id, metadata: { caseNumber: c.caseNumber, companyId: c.companyId, vehicleId: c.vehicleId, driverName: c.driverName, category: c.category } });
+        await syncVehicleStatusForCase(c, "case created");
+        return c;
       } catch (e) {
         logErr("insert case", e);
         dispatch({ type: "DELETE_CASE", payload: c.id });
+        return null;
       } finally {
         completeMutation();
       }
-      return c;
     },
     updateCase: async (c) => {
       const existing = stateRef.current.cases.find((x) => x.id === c.id);
@@ -1525,18 +1801,28 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
               { fields: changes.fields.join(','), caseNumber: c.caseNumber },
             );
           }
+          if (
+            existing.category !== c.category ||
+            existing.vehicleId !== c.vehicleId ||
+            existing.statusId !== c.statusId
+          ) {
+            // Re-evaluate the affected (new) unit only; never restore the old unit.
+            await syncVehicleStatusForCase(c, "case updated");
+          }
         }
         logActivity({ action: "case.updated", entityType: "case", entityId: c.id, metadata: { caseNumber: c.caseNumber } });
+        return true;
       } catch (e) {
         logErr("update case", e);
         if (existing) dispatch({ type: "UPDATE_CASE", payload: existing });
+        return false;
       } finally {
         completeMutation();
       }
     },
     patchCase: async (id, updater) => {
       const current = stateRef.current.cases.find((c) => c.id === id);
-      if (!current) return;
+      if (!current) return false;
       const next = updater(current);
       dispatch({ type: "UPDATE_CASE", payload: next });
       const { id: _omit, ...patch } = caseToRow(next);
@@ -1557,10 +1843,19 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
             { fields: changes.fields.join(','), caseNumber: current.caseNumber },
           );
         }
+        if (
+          current.category !== next.category ||
+          current.vehicleId !== next.vehicleId ||
+          current.statusId !== next.statusId
+        ) {
+          await syncVehicleStatusForCase(next, "case updated");
+        }
         logActivity({ action: "case.updated", entityType: "case", entityId: id, metadata: { caseNumber: current.caseNumber } });
+        return true;
       } catch (e) {
         logErr("patch case", e);
         dispatch({ type: "UPDATE_CASE", payload: current });
+        return false;
       } finally {
         completeMutation();
       }
@@ -1592,7 +1887,9 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
     updateCaseStatus: async (caseId, statusId) => {
       const c = stateRef.current.cases.find((x) => x.id === caseId);
       const newStatus = stateRef.current.statuses.find((s) => s.id === statusId);
-      if (!c || !newStatus) return;
+      if (!c || !newStatus) return false;
+      // Repeated submission of the same status: no duplicate write or log.
+      if (c.statusId === statusId) return true;
       const oldStatus = stateRef.current.statuses.find((s) => s.id === c.statusId);
       const updated: Case = {
         ...c,
@@ -1613,9 +1910,15 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           `Status changed from "${oldStatus?.name || "Unknown"}" to "${newStatus.name}"`,
         );
         logActivity({ action: "case.status_changed", entityType: "case", entityId: caseId, metadata: { from: oldStatus?.name || "Unknown", to: newStatus.name } });
+        // Final statuses never auto-change; the dispatcher is offered a release.
+        if (!newStatus.isFinal) {
+          await syncVehicleStatusForCase(updated, "case status changed");
+        }
+        return true;
       } catch (e) {
         logErr("update case status", e);
         dispatch({ type: "UPDATE_CASE", payload: c });
+        return false;
       } finally {
         completeMutation();
       }
@@ -1752,6 +2055,18 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         }
       }
 
+      // Manual status edits from vehicle forms are also recorded in vehicle history.
+      if (existing && vehicle.status !== existing.status) {
+        pendingEvents.push({
+          id: uuid(),
+          action: "vehicle.status_changed",
+          field: "status",
+          previousValue: existing.status || undefined,
+          newValue: vehicle.status || undefined,
+          metadata: { unit: vehicle.unitNumber, reason: "Manual status update" },
+        });
+      }
+
       // Optimistic vehicle state update (events NOT dispatched yet — only after DB confirmation)
       dispatch({ type: "UPDATE_VEHICLE", payload: enriched });
 
@@ -1812,6 +2127,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
 
         // Log activity INSIDE success path, before completeMutation
         logActivity({ action: "vehicle.updated", entityType: "vehicle", entityId: vehicle.id, metadata: { unit: vehicle.unitNumber } });
+        return true;
       } catch (e) {
         logErr("update vehicle", e);
         // Rollback optimistic vehicle dispatch only (events were never dispatched)
@@ -1819,6 +2135,7 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
           dispatch({ type: "UPDATE_VEHICLE", payload: existing });
         }
         toast.error("Failed to save vehicle changes — please try again");
+        return false;
       } finally {
         completeMutation();
       }
@@ -2554,7 +2871,15 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
         completeMutation();
       }
     },
-    addCaseShop: (caseId, shop) => {
+    addCaseShop: async (caseId, shop) => {
+      // Repeated clicks / duplicate assignment: no duplicate row or activity.
+      if (
+        stateRef.current.caseShops.some(
+          (x) => x.caseId === caseId && x.shopId === shop.id,
+        )
+      ) {
+        return true;
+      }
       const cs: CaseShop = {
         id: uuid(),
         caseId,
@@ -2568,35 +2893,48 @@ export function FleetProvider({ children }: { children: React.ReactNode }) {
       };
       dispatch({
         type: "LOAD_STATE",
-        payload: { caseShops: [...state.caseShops, cs] },
+        payload: { caseShops: [...stateRef.current.caseShops, cs] },
       });
-      supabase
-        .from("case_shops")
-        .insert({
-          id: cs.id,
-          case_id: cs.caseId,
-          shop_id: cs.shopId,
-          shop_name_snapshot: cs.shopNameSnapshot,
-          shop_address_snapshot: cs.shopAddressSnapshot,
-          shop_phone_snapshot: cs.shopPhoneSnapshot || null,
-          shop_email_snapshot: cs.shopEmailSnapshot || null,
-          note: cs.note || null,
-        })
-        .then(({ error }: any) => {
-          if (error) logErr("insert case_shop", error);
+      trackMutation();
+      try {
+        const { error }: any = await supabase
+          .from("case_shops")
+          .insert({
+            id: cs.id,
+            case_id: cs.caseId,
+            shop_id: cs.shopId,
+            shop_name_snapshot: cs.shopNameSnapshot,
+            shop_address_snapshot: cs.shopAddressSnapshot,
+            shop_phone_snapshot: cs.shopPhoneSnapshot || null,
+            shop_email_snapshot: cs.shopEmailSnapshot || null,
+            note: cs.note || null,
+          });
+        if (error) throw error;
+        addLog(
+          caseId,
+          "service_stop",
+          `Shop linked: ${cs.shopNameSnapshot}${cs.shopAddressSnapshot ? ` — ${cs.shopAddressSnapshot}` : ""}`,
+          {
+            refId: cs.id,
+            shopName: cs.shopNameSnapshot,
+            address: cs.shopAddressSnapshot,
+            ...(cs.shopPhoneSnapshot ? { phone: cs.shopPhoneSnapshot } : {}),
+          },
+        );
+        logActivity({ action: "case.shop_linked", entityType: "case", entityId: caseId, metadata: { caseShopId: cs.id, shopName: cs.shopNameSnapshot, shopId: cs.shopId } });
+        return true;
+      } catch (e) {
+        logErr("insert case_shop", e);
+        dispatch({
+          type: "LOAD_STATE",
+          payload: {
+            caseShops: stateRef.current.caseShops.filter((x) => x.id !== cs.id),
+          },
         });
-      addLog(
-        caseId,
-        "service_stop",
-        `Shop linked: ${cs.shopNameSnapshot}${cs.shopAddressSnapshot ? ` — ${cs.shopAddressSnapshot}` : ""}`,
-        {
-          refId: cs.id,
-          shopName: cs.shopNameSnapshot,
-          address: cs.shopAddressSnapshot,
-          ...(cs.shopPhoneSnapshot ? { phone: cs.shopPhoneSnapshot } : {}),
-        },
-      );
-      logActivity({ action: "case.shop_linked", entityType: "case", entityId: caseId, metadata: { caseShopId: cs.id, shopName: cs.shopNameSnapshot, shopId: cs.shopId } });
+        return false;
+      } finally {
+        completeMutation();
+      }
     },
     updateCaseShopNote: (id: string, note: string) => {
       dispatch({

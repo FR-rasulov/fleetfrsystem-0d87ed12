@@ -21,6 +21,7 @@ import {
   Search,
   AlertTriangle,
   Loader2,
+  ReceiptText,
 } from "lucide-react";
 import { StatusBadge } from "@/components/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -56,6 +57,10 @@ import { useCompanyUsers } from "@/hooks/useCompanyUsers";
 import { v4 as uuidv4 } from "uuid";
 import { LinkShopModal } from "@/components/shops/LinkShopModal";
 import { useFleetExtras } from "@/lib/fleetExtras";
+import { ShopRecommendations } from "@/components/cases/ShopRecommendations";
+import { ServiceRemindersPanel } from "@/components/cases/ServiceRemindersPanel";
+import { SettlementStatementDialog } from "@/components/cases/SettlementStatementDialog";
+import { evaluateReleaseEligibility } from "@/lib/vehicleStatusSync";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -474,10 +479,22 @@ export default function CaseDetail() {
     togglePinLog,
     deleteCase,
     updateVehicle,
+    changeVehicleStatus,
     addLog,
   } = useFleet();
   const { users: companyUsers } = useCompanyUsers();
   const [showLinkShopModal, setShowLinkShopModal] = useState(false);
+  const [showSettlement, setShowSettlement] = useState(false);
+  const [releasePrompt, setReleasePrompt] = useState<{
+    offer: boolean;
+    releaseStatus: string | null;
+    blockers: { id: string; caseNumber: string }[];
+    reason?: string;
+    vehicleId: string;
+    vehicleLabel: string;
+    previousStatus: string | null;
+  } | null>(null);
+  const [releasing, setReleasing] = useState(false);
   const [deleteStopTarget, setDeleteStopTarget] = useState<{
     id: string;
     name: string;
@@ -779,27 +796,92 @@ export default function CaseDetail() {
   const handleVehicleStatusChange = useCallback(
     async (targetVehicle: Vehicle, newStatus: string) => {
       if (!caseData) return;
-      const prevStatus = targetVehicle.status || "Unset";
-      if (prevStatus === newStatus) return;
-      await updateVehicle({ ...targetVehicle, status: newStatus });
-      addLog(
-        caseData.id,
-        "status_change",
-        `Operational Status for ${targetVehicle.type} ${targetVehicle.unitNumber} updated from "${prevStatus}" to "${newStatus}".`,
-        {
-          author: "System / Dispatch",
-          authorRole: "System",
-          vehicleId: targetVehicle.id,
-          from: prevStatus,
-          to: newStatus,
-        },
-      );
-      sonnerToast.success(
-        `${targetVehicle.type} ${targetVehicle.unitNumber} status set to ${newStatus}`,
-      );
+      if ((targetVehicle.status || null) === newStatus) return;
+      const result = await changeVehicleStatus({
+        vehicleId: targetVehicle.id,
+        newStatus,
+        reason: "Manual status update from case detail",
+        caseId: caseData.id,
+        caseNumber: caseData.caseNumber,
+      });
+      if (result.ok) {
+        sonnerToast.success(
+          `${targetVehicle.type} ${targetVehicle.unitNumber} status set to ${newStatus}`,
+        );
+      } else if (result.conflict) {
+        sonnerToast.error(
+          "Vehicle status changed by someone else. Review the current status and try again.",
+        );
+      } else {
+        sonnerToast.error("Failed to update vehicle status. Please try again.");
+      }
     },
-    [caseData, updateVehicle, addLog],
+    [caseData, changeVehicleStatus],
   );
+
+  const handleCaseStatusChange = useCallback(
+    async (val: string) => {
+      if (!caseData) return;
+      const ok = await updateCaseStatus(caseData.id, val);
+      if (!ok) {
+        sonnerToast.error("Could not update case status. Please try again.");
+        return;
+      }
+      const newStatus = state.statuses.find((s) => s.id === val);
+      if (!newStatus?.isFinal) return;
+      if (!state.autoStatusSync.enabled) return;
+      const updatedCase = { ...caseData, statusId: val };
+      const eligibility = evaluateReleaseEligibility({
+        caseItem: updatedCase,
+        cases: state.cases.map((c) => (c.id === caseData.id ? updatedCase : c)),
+        vehicles: state.vehicles,
+        statuses: state.statuses,
+        config: state.autoStatusSync,
+        vehicleStatuses: state.dropdowns.vehicleStatuses,
+      });
+      const targetVehicle = state.vehicles.find((v) => v.id === caseData.vehicleId);
+      if (targetVehicle && (eligibility.offer || eligibility.blockers.length > 0)) {
+        setReleasePrompt({
+          offer: eligibility.offer,
+          releaseStatus: eligibility.releaseStatus,
+          blockers: eligibility.blockers,
+          reason: eligibility.reason,
+          vehicleId: targetVehicle.id,
+          vehicleLabel: `${targetVehicle.type} ${targetVehicle.unitNumber}`,
+          previousStatus: targetVehicle.status ?? null,
+        });
+      }
+    },
+    [caseData, state.statuses, state.autoStatusSync, state.vehicles, state.dropdowns.vehicleStatuses, updateCaseStatus],
+  );
+
+  const confirmRelease = useCallback(async () => {
+    if (!releasePrompt || !caseData || !releasePrompt.offer || !releasePrompt.releaseStatus) return;
+    if (releasing) return;
+    setReleasing(true);
+    const result = await changeVehicleStatus({
+      vehicleId: releasePrompt.vehicleId,
+      newStatus: releasePrompt.releaseStatus,
+      reason: `Case ${caseData.caseNumber} resolved — vehicle released by dispatcher`,
+      caseId: caseData.id,
+      caseNumber: caseData.caseNumber,
+      expectedStatus: releasePrompt.previousStatus,
+    });
+    setReleasing(false);
+    if (result.ok) {
+      sonnerToast.success(
+        `${releasePrompt.vehicleLabel} status set to ${releasePrompt.releaseStatus}`,
+      );
+      setReleasePrompt(null);
+    } else if (result.conflict) {
+      sonnerToast.error(
+        "Vehicle status changed by someone else. Review the current status and try again.",
+      );
+      setReleasePrompt(null);
+    } else {
+      sonnerToast.error("Failed to update vehicle status. Save was not applied.");
+    }
+  }, [releasePrompt, caseData, releasing, changeVehicleStatus]);
 
   const resizeComposer = useCallback((el: HTMLTextAreaElement | null) => {
     if (!el) return;
@@ -1305,7 +1387,7 @@ export default function CaseDetail() {
           <span className="text-border">·</span>
           <Select
             value={caseData.statusId}
-            onValueChange={(val) => updateCaseStatus(caseData.id, val)}
+            onValueChange={(val) => void handleCaseStatusChange(val)}
           >
             <SelectTrigger
               aria-label="Change status"
@@ -1391,6 +1473,28 @@ export default function CaseDetail() {
             <h3 className="text-xs font-semibold text-muted-foreground mb-3">
               Details
             </h3>
+            {vehicle && (
+              <div className="mb-3 space-y-1.5 rounded-lg border border-border/60 bg-muted/10 p-2.5">
+                <p className="text-[11px] font-semibold text-muted-foreground">
+                  PM &amp; DOT reminders
+                </p>
+                <ServiceRemindersPanel vehicle={vehicle} caseId={caseData.id} compact />
+                {(state.caseWorkScopes[caseData.id]?.includePm ||
+                  state.caseWorkScopes[caseData.id]?.includeDot) && (
+                  <p className="text-[11px] text-muted-foreground">
+                    Case work scope:{" "}
+                    {[
+                      state.caseWorkScopes[caseData.id]?.includePm ? "PM service" : null,
+                      state.caseWorkScopes[caseData.id]?.includeDot
+                        ? "Annual DOT inspection"
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(", ")}
+                  </p>
+                )}
+              </div>
+            )}
             <div className="space-y-2.5">
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">Company</span>
@@ -1604,17 +1708,28 @@ export default function CaseDetail() {
 
           {/* Payments */}
           <div className="surface-1 rounded-xl border border-border/60 p-5">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between mb-3 gap-2">
               <h3 className="text-xs font-semibold text-muted-foreground">
                 Payments
               </h3>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowPayment(!showPayment)}
-              >
-                <DollarSign className="h-3.5 w-3.5" />
-              </Button>
+              <div className="flex items-center gap-1">
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setShowPayment(!showPayment)}
+                  aria-label="Add payment"
+                >
+                  <DollarSign className="h-3.5 w-3.5" />
+                </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="h-7 text-[11px]"
+                  onClick={() => setShowSettlement(true)}
+                >
+                  <ReceiptText className="h-3 w-3 mr-1" /> Generate Settlement Statement
+                </Button>
+              </div>
             </div>
             {showPayment && (
               <div className="space-y-2 mb-3 pb-3 border-b border-border">
@@ -2005,7 +2120,7 @@ export default function CaseDetail() {
 
           {/* Linked Shops (from Shops directory) */}
           <div className="surface-1 rounded-xl border border-border/60 p-5">
-            <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
               <h3 className="text-xs font-semibold text-muted-foreground">
                 Linked Shops
               </h3>
@@ -2016,6 +2131,17 @@ export default function CaseDetail() {
               >
                 <Search className="h-3.5 w-3.5 mr-1" /> Add from your shops
               </Button>
+            </div>
+            <div className="mb-4 space-y-2 border-b border-border pb-4">
+              <p className="text-[11px] font-semibold text-muted-foreground">
+                Recommended shops
+              </p>
+              <ShopRecommendations
+                caseId={caseData.id}
+                companyId={caseData.companyId}
+                category={caseData.category}
+                incidentLocation={caseData.address}
+              />
             </div>
             {(() => {
               const links = state.caseShops.filter(
@@ -2116,7 +2242,16 @@ export default function CaseDetail() {
             open={showLinkShopModal}
             onOpenChange={setShowLinkShopModal}
             caseId={caseData.id}
-            onLink={(sh) => addCaseShop(caseData.id, sh)}
+            onLink={(sh) => {
+              void (async () => {
+                const ok = await addCaseShop(caseData.id, sh);
+                if (ok) {
+                  sonnerToast.success(`${sh.name} assigned to this case`);
+                } else {
+                  sonnerToast.error("Could not assign shop. Please try again.");
+                }
+              })();
+            }}
           />
 
           <AlertDialog
@@ -2662,6 +2797,73 @@ export default function CaseDetail() {
           </div>
         </div>
       </div>
+      <SettlementStatementDialog
+        open={showSettlement}
+        onOpenChange={setShowSettlement}
+        caseId={caseData.id}
+      />
+
+      <AlertDialog
+        open={!!releasePrompt}
+        onOpenChange={(o) => !o && setReleasePrompt(null)}
+      >
+        <AlertDialogContent className="border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {releasePrompt?.offer ? "Release vehicle status?" : "Vehicle release blocked"}
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm text-muted-foreground">
+                {releasePrompt?.offer && releasePrompt.releaseStatus ? (
+                  <p>
+                    This case is now final. Mark{" "}
+                    <span className="font-medium text-foreground">{releasePrompt.vehicleLabel}</span>{" "}
+                    as{" "}
+                    <span className="font-medium text-foreground">{releasePrompt.releaseStatus}</span>?
+                    Choose “Keep current status” to leave the vehicle unchanged.
+                  </p>
+                ) : (
+                  <>
+                    <p>{releasePrompt?.reason || "Another unresolved grounding case affects this unit."}</p>
+                    {releasePrompt?.blockers && releasePrompt.blockers.length > 0 && (
+                      <p className="flex flex-wrap gap-x-2">
+                        Blocking case{releasePrompt.blockers.length === 1 ? "" : "s"}:
+                        {releasePrompt.blockers.map((b) => (
+                          <button
+                            key={b.id}
+                            type="button"
+                            className="font-medium text-primary underline"
+                            onClick={() => {
+                              setReleasePrompt(null);
+                              navigate(`/cases/${b.id}`);
+                            }}
+                          >
+                            Case {b.caseNumber}
+                          </button>
+                        ))}
+                      </p>
+                    )}
+                    <p>The vehicle status will not be changed automatically.</p>
+                  </>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep current status</AlertDialogCancel>
+            {releasePrompt?.offer && releasePrompt.releaseStatus && (
+              <Button
+                size="sm"
+                disabled={releasing}
+                onClick={() => void confirmRelease()}
+              >
+                {releasing ? "Saving…" : `Mark vehicle ${releasePrompt.releaseStatus}`}
+              </Button>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
       {suggest && (
         <SuggestionPopover
           x={suggest.x}

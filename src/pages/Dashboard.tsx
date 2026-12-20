@@ -9,6 +9,7 @@ import { computeMaintenance, remainingTone } from '@/components/MaintenancePanel
 import { computeComplianceStatus } from '@/lib/compliance';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PullToRefresh } from '@/components/PullToRefresh';
+import { ShiftHandoffButton } from '@/components/cases/ShiftHandoffButton';
 
 export default function Dashboard() {
   const { state } = useFleet();
@@ -209,6 +210,7 @@ export default function Dashboard() {
               All Time
             </button>
           </div>
+          <ShiftHandoffButton />
           <div className="flex items-center gap-2">
             <Building2 className="h-4 w-4 text-muted-foreground shrink-0 hidden sm:block" />
             <Select value={companyFilter} onValueChange={setCompanyFilter}>

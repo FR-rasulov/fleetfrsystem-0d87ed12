@@ -78,7 +78,7 @@ const openShopFile = (a: ShopAttachment) => {
 };
 
 export default function Shops() {
-  const { shops, addShop, updateShop, deleteShop, toggleShopPin, dropdowns, state } = useFleet();
+  const { shops, addShop, updateShop, deleteShop, toggleShopPin, dropdowns, state, setShopCompanyPrefs } = useFleet();
   const { shopExtras, setShopExtra } = useFleetExtras();
   const [lightbox, setLightbox] = useState<{ items: LightboxItem[]; startIndex: number } | null>(null);
 
@@ -881,27 +881,42 @@ export default function Shops() {
           setEditingShop(null);
         }}
         initialData={editingShop}
-        onSave={(data) => {
+        onSave={async (data) => {
+          const preferredCompanyIds = data.preferredCompanyIds || [];
+          const savePrefs = async (shopId: string) => {
+            const next = { ...state.shopCompanyPrefs };
+            if (preferredCompanyIds.length) next[shopId] = preferredCompanyIds;
+            else delete next[shopId];
+            const ok = await setShopCompanyPrefs(next);
+            if (!ok)
+              toast({
+                title: "Company preferences not saved",
+                description: "The shop was saved, but company preferences could not be saved. Please try again.",
+                variant: "destructive",
+              });
+          };
           if (editingShop) {
             updateShop({
               ...editingShop,
               ...data,
             });
+            await savePrefs(editingShop.id);
           } else {
-            addShop({
+            const created = await addShop({
               name: data.name || "",
-              city: data.city,
-              state: data.state,
-              address: data.address,
-              phone: data.phone,
-              email: data.email,
-              hourlyRate: data.hourlyRate,
+              city: data.city || "",
+              state: data.state || "",
+              address: data.address || "",
+              phone: data.phone || "",
+              email: data.email || "",
+              hourlyRate: data.hourlyRate || 0,
               services: data.services || [],
-              internalNotes: data.internalNotes,
-              discountNotes: data.discountNotes,
+              internalNotes: data.internalNotes || "",
+              discountNotes: data.discountNotes || "",
               status: data.status || "Active",
               attachments: data.attachments || [],
             });
+            if (created?.id) await savePrefs(created.id);
           }
         }}
       />

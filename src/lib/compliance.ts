@@ -57,12 +57,16 @@ export function getActiveInspection(
 }
 
 /** Status for a single document kind. */
-export function computeDocumentStatus(v: Vehicle, kind: ComplianceDocKind): ComplianceState {
+export function computeDocumentStatus(
+  v: Vehicle,
+  kind: ComplianceDocKind,
+  nowMs: number = Date.now(),
+): ComplianceState {
   const active = getActiveInspection(v, kind);
   if (!active) {
     return { kind: 'missing', label: 'Not on file', daysRemaining: null, active: null };
   }
-  const days = Math.ceil((new Date(active.expirationDate).getTime() - Date.now()) / MS_DAY);
+  const days = Math.ceil((new Date(active.expirationDate).getTime() - nowMs) / MS_DAY);
   if (days < 0) return { kind: 'expired', label: 'Expired', daysRemaining: days, active };
   if (days <= 15) return { kind: 'critical', label: `${days}d left`, daysRemaining: days, active };
   // Alert window: 30 days ahead of the DOT / registration / insurance renewal.

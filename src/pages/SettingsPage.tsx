@@ -13,7 +13,10 @@ import {
 import { v4 as uuid } from 'uuid';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { Switch } from '@/components/ui/switch';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { WorkflowStatus, ResolutionMethod, OperationalOutcome } from '@/types';
+import type { AutoStatusSyncConfig } from '@/lib/vehicleStatusSync';
 
 /** Curated fleet palette — matches the app's status tones instead of the OS color wheel. */
 const FLEET_COLORS: { name: string; value: string }[] = [
@@ -537,6 +540,138 @@ function PartyMethodMatrix() {
   );
 }
 
+function AutoStatusSyncSection() {
+  const { state, setAutoStatusSync } = useFleet();
+  const config = state.autoStatusSync;
+  const categories = state.dropdowns.categories;
+  const vehicleStatuses = state.dropdowns.vehicleStatuses;
+  const [saving, setSaving] = useState(false);
+
+  const save = async (next: AutoStatusSyncConfig) => {
+    if (saving) return;
+    setSaving(true);
+    const ok = await setAutoStatusSync(next);
+    setSaving(false);
+    if (ok) {
+      toast.success('Auto-sync settings saved', { description: 'Shared for this organization.' });
+    } else {
+      toast.error('Could not save auto-sync settings. Please try again.');
+    }
+  };
+
+  const setCategoryStatus = (category: string, value: string) => {
+    const map = { ...config.categoryStatusMap };
+    if (value === '__none__') delete map[category];
+    else map[category] = value;
+    void save({ ...config, categoryStatusMap: map });
+  };
+
+  return (
+    <div className="surface-1 rounded-lg border border-border p-4 sm:p-5 xl:col-span-2">
+      <SectionHeader
+        title="Auto-sync vehicle status with case lifecycle"
+        description="Saved per organization and shared across authorized users in this organization."
+        count={config.enabled ? 'On' : 'Off'}
+      />
+      <div className="flex flex-col gap-3 rounded-md border border-border bg-muted/20 p-3 sm:flex-row sm:items-start sm:justify-between">
+        <div className="space-y-1">
+          <p className="text-sm font-medium">Auto-sync vehicle status with case lifecycle</p>
+          <p className="text-xs text-muted-foreground">
+            Default is OFF for every organization. Enabling it affects future case events only; it
+            does not rewrite historical cases. When OFF, case changes never alter vehicle status,
+            and manual status controls stay available.
+          </p>
+        </div>
+        <label className="flex shrink-0 items-center gap-2 text-xs text-muted-foreground">
+          {saving ? 'Saving…' : config.enabled ? 'On' : 'Off'}
+          <Switch
+            checked={config.enabled}
+            disabled={saving}
+            onCheckedChange={(checked) => void save({ ...config, enabled: checked })}
+            aria-label="Auto-sync vehicle status with case lifecycle"
+          />
+        </label>
+      </div>
+
+      <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div>
+          <p className="text-xs font-semibold">Category → vehicle status mapping</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            Uses the configured case categories and configured vehicle statuses. Categories left
+            unmapped never change a vehicle. Linked trucks or trailers are never changed.
+          </p>
+          {categories.length === 0 || vehicleStatuses.length === 0 ? (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Add at least one case category and one vehicle status to configure mapping.
+            </p>
+          ) : (
+            <div className="mt-2 max-h-[320px] space-y-1.5 overflow-y-auto pr-1">
+              {categories.map((category) => {
+                const current = config.categoryStatusMap[category] || '__none__';
+                return (
+                  <div key={category} className="flex items-center justify-between gap-2 rounded-md bg-accent/30 px-2.5 py-1.5">
+                    <span className="min-w-0 truncate text-xs font-medium">{category}</span>
+                    <Select
+                      value={current}
+                      onValueChange={(v) => setCategoryStatus(category, v)}
+                      disabled={saving}
+                    >
+                      <SelectTrigger className="h-8 w-[180px] shrink-0 text-xs">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="__none__">No automatic status</SelectItem>
+                        {vehicleStatuses.map((status) => (
+                          <SelectItem key={status} value={status}>{status}</SelectItem>
+                        ))}
+                        {current !== '__none__' && !vehicleStatuses.includes(current) && (
+                          <SelectItem value={current}>{current} (not configured)</SelectItem>
+                        )}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <div>
+          <p className="text-xs font-semibold">Vehicle release status</p>
+          <p className="mt-0.5 text-[11px] text-muted-foreground">
+            Status offered when a case becomes Resolved or Closed. Choose one of the organization's
+            configured vehicle statuses. If none is chosen, a configured status named “Active” is
+            used when it exists; otherwise the release option is not offered.
+          </p>
+          <div className="mt-2">
+            <Select
+              value={config.releaseStatusName || '__none__'}
+              onValueChange={(v) =>
+                void save({ ...config, releaseStatusName: v === '__none__' ? '' : v })
+              }
+              disabled={saving}
+            >
+              <SelectTrigger className="h-8 text-xs sm:w-[240px]">
+                <SelectValue placeholder="Select configured vehicle status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="__none__">No explicit release status</SelectItem>
+                {vehicleStatuses.map((status) => (
+                  <SelectItem key={status} value={status}>{status}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <p className="mt-2 text-[11px] text-muted-foreground">
+            When a case becomes final, dispatch is offered “Mark vehicle …” or “Keep current
+            status.” Release is not offered while another unresolved grounding case affects the
+            same unit.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 const SETTINGS_TABS = [
   {
     value: 'workflows',
@@ -694,6 +829,7 @@ export default function SettingsPage() {
 
         {/* CASES & WORKFLOWS */}
         <TabsContent value="workflows" className="mt-3 grid grid-cols-1 xl:grid-cols-2 gap-4 animate-fade-in">
+          <AutoStatusSyncSection />
           <div className="surface-1 rounded-lg border border-border p-4 sm:p-5 xl:col-span-2">
             <SectionHeader
               title="Workflow Statuses"

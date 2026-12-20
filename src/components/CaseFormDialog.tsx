@@ -8,7 +8,9 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useCompanyUsers } from '@/hooks/useCompanyUsers';
 import { toast } from 'sonner';
-import type { Case } from '@/types';
+import type { Case, Shop } from '@/types';
+import { ShopRecommendations } from '@/components/cases/ShopRecommendations';
+import { ServiceRemindersPanel } from '@/components/cases/ServiceRemindersPanel';
 
 interface CaseFormDialogProps {
   open: boolean;
@@ -17,7 +19,7 @@ interface CaseFormDialogProps {
 }
 
 export function CaseFormDialog({ open, onOpenChange, editCase }: CaseFormDialogProps) {
-  const { state, addCase, patchCase, updateCase } = useFleet();
+  const { state, addCase, patchCase, updateCase, addCaseShop, setCaseWorkScope } = useFleet();
   const { users: companyUsers } = useCompanyUsers();
   const [caseNumber, setCaseNumber] = useState('');
   const [companyId, setCompanyId] = useState('');
@@ -30,8 +32,12 @@ export function CaseFormDialog({ open, onOpenChange, editCase }: CaseFormDialogP
   const [responsibleParty, setResponsibleParty] = useState('');
   const [resolutionMethodId, setResolutionMethodId] = useState('');
   const [operationalOutcomeId, setOperationalOutcomeId] = useState('');
+  const [selectedShop, setSelectedShop] = useState<Shop | null>(null);
+  const [includePm, setIncludePm] = useState(false);
+  const [includeDot, setIncludeDot] = useState(false);
 
   const companyVehicles = state.vehicles.filter(v => v.companyId === companyId);
+  const selectedVehicle = state.vehicles.find(v => v.id === vehicleId);
   const defaultStatus = state.statuses.sort((a, b) => a.order - b.order)[0];
   const categories = state.dropdowns.categories;
   const parties = state.dropdowns.responsibleParties;
@@ -69,7 +75,7 @@ export function CaseFormDialog({ open, onOpenChange, editCase }: CaseFormDialogP
   }, [allowedMethods, resolutionMethodId]);
 
   const handleCompanyChange = (v: string) => {
-    setCompanyId(v); setVehicleId(''); setDriverName('');
+    setCompanyId(v); setVehicleId(''); setDriverName(''); setSelectedShop(null); setIncludePm(false); setIncludeDot(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -77,7 +83,7 @@ export function CaseFormDialog({ open, onOpenChange, editCase }: CaseFormDialogP
     if (!companyId || !vehicleId || !driverName || !category || !issueDescription || !defaultStatus || !caseNumber.trim()) return;
 
     if (editCase) {
-      updateCase({
+      const ok = await updateCase({
         ...editCase,
         caseNumber: caseNumber.trim(), companyId, vehicleId, driverName, category, issueDescription,
         agentId: agentId || undefined, address: address || undefined,
@@ -85,6 +91,10 @@ export function CaseFormDialog({ open, onOpenChange, editCase }: CaseFormDialogP
         resolutionMethodId: resolutionMethodId || undefined,
         operationalOutcomeId: operationalOutcomeId || undefined,
       });
+      if (!ok) {
+        toast.error('Could not save case changes. Please try again.');
+        return;
+      }
       toast.success('Case updated');
       onOpenChange(false);
       return;
@@ -96,19 +106,40 @@ export function CaseFormDialog({ open, onOpenChange, editCase }: CaseFormDialogP
       agentId: agentId || undefined, address: address || undefined,
       responsibleParty: responsibleParty || undefined,
     });
+    if (!created) {
+      toast.error('Could not create case. Please try again.');
+      return;
+    }
 
     // Persist resolution/outcome after creation
-    if (created && (resolutionMethodId || operationalOutcomeId)) {
-      patchCase(created.id, c => ({
+    if (resolutionMethodId || operationalOutcomeId) {
+      await patchCase(created.id, c => ({
         ...c,
         resolutionMethodId: resolutionMethodId || undefined,
         operationalOutcomeId: operationalOutcomeId || undefined,
       }));
     }
 
+    // Structured work scope choices (never appended to the issue description).
+    if (includePm || includeDot) {
+      const scopeOk = await setCaseWorkScope(created.id, { includePm, includeDot });
+      if (!scopeOk) {
+        toast.error('Case created, but the work scope could not be saved. Add it from the case details.');
+      }
+    }
+
+    // Explicit shop selection is linked through the existing case-shop workflow.
+    if (selectedShop) {
+      const shopOk = await addCaseShop(created.id, selectedShop);
+      if (!shopOk) {
+        toast.error('Case created, but the selected shop could not be linked. Try again from Linked Shops.');
+      }
+    }
+
     setCaseNumber(''); setCompanyId(''); setVehicleId(''); setDriverName('');
     setCategory(''); setIssueDescription(''); setAgentId('');
     setAddress(''); setResponsibleParty(''); setResolutionMethodId(''); setOperationalOutcomeId('');
+    setSelectedShop(null); setIncludePm(false); setIncludeDot(false);
     onOpenChange(false);
   };
 
@@ -217,10 +248,38 @@ export function CaseFormDialog({ open, onOpenChange, editCase }: CaseFormDialogP
             <Input value={address} onChange={e => setAddress(e.target.value)} />
           </div>
 
+          {!editCase && selectedVehicle && (
+            <div className="space-y-1.5 rounded-lg border border-border/60 bg-muted/10 p-3">
+              <p className="text-xs font-semibold">PM &amp; DOT reminders</p>
+              <ServiceRemindersPanel
+                vehicle={selectedVehicle}
+                includePm={includePm}
+                includeDot={includeDot}
+                compact
+                onToggle={(kind, next) =>
+                  kind === 'pm' ? setIncludePm(next) : setIncludeDot(next)
+                }
+              />
+            </div>
+          )}
+
+          {!editCase && companyId && (
+            <div className="space-y-2 rounded-lg border border-border/60 bg-muted/10 p-3">
+              <p className="text-xs font-semibold">Recommended shops</p>
+              <ShopRecommendations
+                companyId={companyId}
+                category={category}
+                incidentLocation={address}
+                selectedShopId={selectedShop?.id || null}
+                onSelect={setSelectedShop}
+              />
+            </div>
+          )}
+
           </div>
 
           <div className="flex justify-end gap-2 border-t border-border pt-3 bg-background/95 backdrop-blur shrink-0">
-            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>Cancel</Button>
+            <Button type="button" variant="ghost" onClick={() => { setSelectedShop(null); setIncludePm(false); setIncludeDot(false); onOpenChange(false); }}>Cancel</Button>
             <Button type="submit" disabled={!caseNumber.trim() || !companyId || !vehicleId || !driverName || !category || !issueDescription}>
               Create Case
             </Button>

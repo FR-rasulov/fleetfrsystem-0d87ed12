@@ -15,6 +15,18 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { CaseFormDialog } from '@/components/CaseFormDialog';
+import { ShiftHandoffButton } from '@/components/cases/ShiftHandoffButton';
+import { evaluateReleaseEligibility } from '@/lib/vehicleStatusSync';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { activationFocus, activationProps, cn } from '@/lib/utils';
 import { exportCasesToExcel, exportCasesToCsv, exportCasesToPdf, buildExportRows, type CaseCostSplit } from '@/lib/caseExport';
 import { useFleetExtras } from '@/lib/fleetExtras';
@@ -26,8 +38,22 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 
+interface BulkReleasePrompt {
+  caseId: string;
+  caseNumber: string;
+  offer: boolean;
+  releaseStatus: string | null;
+  blockers: { id: string; caseNumber: string }[];
+  reason?: string;
+  vehicleId: string;
+  vehicleLabel: string;
+  previousStatus: string | null;
+}
+
 export default function Cases() {
-  const { state, updateCaseStatus, patchCase } = useFleet();
+  const { state, updateCaseStatus, patchCase, changeVehicleStatus } = useFleet();
+  const [releaseQueue, setReleaseQueue] = useState<BulkReleasePrompt[]>([]);
+  const [releaseBusy, setReleaseBusy] = useState(false);
   const { users: staff } = useCompanyUsers();
   const [searchParams, setSearchParams] = useSearchParams();
   const searchRef = useRef<HTMLInputElement>(null);
@@ -144,23 +170,97 @@ export default function Cases() {
     });
   }, [filteredKey]);
 
-  const bulkStatus = (statusId: string) => {
+  const bulkStatus = async (statusId: string) => {
     const status = state.statuses.find(s => s.id === statusId);
     const ids = [...selected];
-    ids.forEach(id => updateCaseStatus(id, statusId));
-    toast.success(`${ids.length} case${ids.length === 1 ? '' : 's'} moved to ${status?.name ?? 'new status'}`);
+    const results = await Promise.all(ids.map(id => updateCaseStatus(id, statusId)));
+    const failed = results.filter(ok => !ok).length;
+    if (failed > 0) {
+      toast.error(`Could not move ${failed} of ${ids.length} case${ids.length === 1 ? '' : 's'}. Please try again.`);
+    } else {
+      toast.success(`${ids.length} case${ids.length === 1 ? '' : 's'} moved to ${status?.name ?? 'new status'}`);
+    }
+    // Final statuses never auto-change; offer the release for each moved case.
+    if (status?.isFinal && state.autoStatusSync.enabled) {
+      const movedIds = new Set(ids.filter((_, i) => results[i]));
+      const updatedCases = state.cases.map(c =>
+        movedIds.has(c.id) ? { ...c, statusId } : c,
+      );
+      const prompts: BulkReleasePrompt[] = [];
+      for (const c of updatedCases) {
+        if (!movedIds.has(c.id)) continue;
+        const eligibility = evaluateReleaseEligibility({
+          caseItem: c,
+          cases: updatedCases,
+          vehicles: state.vehicles,
+          statuses: state.statuses,
+          config: state.autoStatusSync,
+          vehicleStatuses: state.dropdowns.vehicleStatuses,
+        });
+        const vehicle = state.vehicles.find(v => v.id === c.vehicleId);
+        if (!vehicle) continue;
+        if (!eligibility.offer && eligibility.blockers.length === 0) continue;
+        prompts.push({
+          caseId: c.id,
+          caseNumber: c.caseNumber,
+          offer: eligibility.offer,
+          releaseStatus: eligibility.releaseStatus,
+          blockers: eligibility.blockers,
+          reason: eligibility.reason,
+          vehicleId: vehicle.id,
+          vehicleLabel: `${vehicle.type} ${vehicle.unitNumber}`,
+          previousStatus: vehicle.status ?? null,
+        });
+      }
+      if (prompts.length > 0) setReleaseQueue(prev => [...prev, ...prompts]);
+    }
     clearSelection();
   };
 
-  const bulkAssign = (agentId: string) => {
+  const currentRelease = releaseQueue[0];
+
+  const dismissRelease = () => setReleaseQueue(prev => prev.slice(1));
+
+  const confirmRelease = async () => {
+    if (!currentRelease || !currentRelease.offer || !currentRelease.releaseStatus) return;
+    if (releaseBusy) return;
+    setReleaseBusy(true);
+    const result = await changeVehicleStatus({
+      vehicleId: currentRelease.vehicleId,
+      newStatus: currentRelease.releaseStatus,
+      reason: `Case ${currentRelease.caseNumber} resolved — vehicle released by dispatcher`,
+      caseId: currentRelease.caseId,
+      caseNumber: currentRelease.caseNumber,
+      expectedStatus: currentRelease.previousStatus,
+    });
+    setReleaseBusy(false);
+    if (result.ok) {
+      toast.success(`${currentRelease.vehicleLabel} status set to ${currentRelease.releaseStatus}`);
+      dismissRelease();
+    } else if (result.conflict) {
+      toast.error('Vehicle status changed by someone else. Review the current status and try again.');
+      dismissRelease();
+    } else {
+      toast.error('Failed to update vehicle status. Save was not applied.');
+    }
+  };
+
+  const bulkAssign = async (agentId: string) => {
     const user = staff.find(u => u.id === agentId);
     const ids = [...selected];
-    ids.forEach(id => patchCase(id, c => ({ ...c, agentId: agentId === 'none' ? undefined : agentId })));
-    toast.success(
-      agentId === 'none'
-        ? `Unassigned ${ids.length} case${ids.length === 1 ? '' : 's'}`
-        : `Assigned ${ids.length} case${ids.length === 1 ? '' : 's'} to ${user?.name ?? 'agent'}`,
+    const results = await Promise.all(
+      ids.map(id => patchCase(id, c => ({ ...c, agentId: agentId === 'none' ? undefined : agentId }))),
     );
+    const failed = results.filter(ok => !ok).length;
+    if (failed > 0) {
+      toast.error(`Could not update ${failed} of ${ids.length} case${ids.length === 1 ? '' : 's'}. Please try again.`);
+    } else {
+      toast.success(
+        agentId === 'none'
+          ? `Unassigned ${ids.length} case${ids.length === 1 ? '' : 's'}`
+          : `Assigned ${ids.length} case${ids.length === 1 ? '' : 's'} to ${user?.name ?? 'agent'}`,
+      );
+    }
     clearSelection();
   };
 
@@ -287,6 +387,7 @@ export default function Cases() {
             <kbd className="px-1.5 py-0.5 rounded border border-border bg-muted font-mono">N</kbd> new
             <kbd className="px-1.5 py-0.5 rounded border border-border bg-muted font-mono">⌘A</kbd> select all
           </span>
+          <ShiftHandoffButton />
           <Button onClick={() => setShowCreate(true)} size="sm">
             <Plus className="h-4 w-4 mr-1" />
             New Case
@@ -583,6 +684,61 @@ export default function Cases() {
       </div>
 
       <CaseFormDialog open={showCreate} onOpenChange={setShowCreate} />
+
+      <AlertDialog open={!!currentRelease} onOpenChange={o => !o && dismissRelease()}>
+        <AlertDialogContent className="border-border">
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {currentRelease?.offer ? 'Release vehicle status?' : 'Vehicle release blocked'}
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 text-sm text-muted-foreground">
+                {currentRelease?.offer && currentRelease.releaseStatus ? (
+                  <p>
+                    Case <span className="font-medium text-foreground">{currentRelease.caseNumber}</span> is now final. Mark{' '}
+                    <span className="font-medium text-foreground">{currentRelease.vehicleLabel}</span>{' '}
+                    as <span className="font-medium text-foreground">{currentRelease.releaseStatus}</span>?
+                    Choose “Keep current status” to leave the vehicle unchanged.
+                  </p>
+                ) : (
+                  <>
+                    <p>{currentRelease?.reason || 'Another unresolved grounding case affects this unit.'}</p>
+                    {currentRelease?.blockers && currentRelease.blockers.length > 0 && (
+                      <p className="flex flex-wrap gap-x-2">
+                        Blocking case{currentRelease.blockers.length === 1 ? '' : 's'}:
+                        {currentRelease.blockers.map(b => (
+                          <button
+                            key={b.id}
+                            type="button"
+                            className="font-medium text-primary underline"
+                            onClick={() => {
+                              dismissRelease();
+                              navigate(`/cases/${b.id}`);
+                            }}
+                          >
+                            Case {b.caseNumber}
+                          </button>
+                        ))}
+                      </p>
+                    )}
+                    <p>The vehicle status will not be changed automatically.</p>
+                  </>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep current status</AlertDialogCancel>
+            {currentRelease?.offer && currentRelease.releaseStatus && (
+              <AlertDialogAction asChild>
+                <Button size="sm" disabled={releaseBusy} onClick={() => void confirmRelease()}>
+                  {releaseBusy ? 'Saving…' : `Mark vehicle ${currentRelease.releaseStatus}`}
+                </Button>
+              </AlertDialogAction>
+            )}
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
