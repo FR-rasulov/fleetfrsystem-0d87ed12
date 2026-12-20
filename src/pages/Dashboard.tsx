@@ -178,20 +178,20 @@ export default function Dashboard() {
   return (
     <PullToRefresh onRefresh={onRefresh}>
     <div className="max-w-6xl mx-auto animate-fade-in">
-      <div className="mb-6 sm:mb-8 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-3">
-        <div>
-          <div className="flex items-baseline gap-2.5">
-            <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
-            <span className="text-xs text-muted-foreground tabular-nums">{periodBadge}</span>
+      <div className="mb-6 sm:mb-8 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <h1 className="text-2xl font-semibold tracking-tight whitespace-nowrap">Dashboard</h1>
+            <span className="text-xs text-muted-foreground tabular-nums whitespace-nowrap">{periodBadge}</span>
           </div>
           <p className="text-sm text-muted-foreground mt-1">Fleet operations overview</p>
         </div>
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto">
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto lg:shrink-0">
           {/* Reporting period segmented control */}
-          <div className="flex bg-muted/50 rounded-md p-0.5 border border-border">
+          <div className="inline-flex h-9 shrink-0 items-center bg-muted/50 rounded-md p-0.5 border border-border">
             <button
               onClick={() => setDashboardPeriod('this-month')}
-              className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
+              className={`inline-flex h-full items-center whitespace-nowrap px-3 text-xs font-medium rounded transition-colors ${
                 dashboardPeriod === 'this-month'
                   ? 'bg-background text-foreground shadow-sm border border-border'
                   : 'text-muted-foreground hover:text-foreground'
@@ -201,7 +201,7 @@ export default function Dashboard() {
             </button>
             <button
               onClick={() => setDashboardPeriod('all-time')}
-              className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
+              className={`inline-flex h-full items-center whitespace-nowrap px-3 text-xs font-medium rounded transition-colors ${
                 dashboardPeriod === 'all-time'
                   ? 'bg-background text-foreground shadow-sm border border-border'
                   : 'text-muted-foreground hover:text-foreground'
@@ -211,10 +211,10 @@ export default function Dashboard() {
             </button>
           </div>
           <ShiftHandoffButton />
-          <div className="flex items-center gap-2">
+          <div className="flex min-w-0 items-center gap-2">
             <Building2 className="h-4 w-4 text-muted-foreground shrink-0 hidden sm:block" />
             <Select value={companyFilter} onValueChange={setCompanyFilter}>
-              <SelectTrigger className="h-9 w-full sm:w-[200px] text-sm"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="h-9 w-full min-w-0 sm:w-[200px] text-sm"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Companies</SelectItem>
                 {state.companies.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}

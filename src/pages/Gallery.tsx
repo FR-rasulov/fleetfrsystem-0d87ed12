@@ -439,8 +439,8 @@ export default function Gallery() {
         </AlertDialogContent>
       </AlertDialog>
 
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-5">
-        <div>
+      <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center justify-between gap-3 mb-5">
+        <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Gallery</h1>
           <p className="text-sm text-muted-foreground mt-1">
             {counts.all} files across cases, companies, and vehicles

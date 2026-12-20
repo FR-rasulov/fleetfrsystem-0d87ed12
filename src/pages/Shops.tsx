@@ -215,12 +215,12 @@ export default function Shops() {
     <div className="max-w-[1400px] mx-auto animate-fade-in">
       {/* HEADER */}
 
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-0 mb-5">
-        <div>
+      <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center justify-between gap-3 mb-5">
+        <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Repair Shops</h1>
           <p className="text-sm text-muted-foreground mt-1">Manage repair vendors, pricing, contacts, and service operations.</p>
         </div>
-        <Button size="sm" onClick={() => { setEditingShop(null); setModalOpen(true); }}>
+        <Button size="sm" className="shrink-0 whitespace-nowrap" onClick={() => { setEditingShop(null); setModalOpen(true); }}>
           <Plus className="h-4 w-4 mr-1" />
           Add Shop
         </Button>
@@ -228,7 +228,7 @@ export default function Shops() {
 
       {/* STATS */}
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
         <SummaryCard icon={Building2} label="Total Shops" value={shops.length} />
         <SummaryCard icon={Activity} label="Active Shops" value={activeShops} />
         <SummaryCard icon={DollarSign} label="Avg Hourly Rate" value={`$${stateFilteredRate.avg}`} description={stateFilteredRate.state === 'all' ? 'Across all shops' : `Based on ${stateFilteredRate.count} shop${stateFilteredRate.count === 1 ? '' : 's'} in ${stateFilteredRate.state}`} />
@@ -969,16 +969,16 @@ export default function Shops() {
 
 function SummaryCard({ icon: Icon, label, value, description }: { icon: LucideIcon; label: string; value: string | number; description?: string }) {
   return (
-    <div className="surface-1 border border-border rounded-lg px-4 py-3 hover:border-primary/30 transition-colors">
-      <div className="flex items-center justify-between">
-        <div>
+    <div className="surface-1 border border-border rounded-lg px-4 py-3 min-w-0 hover:border-primary/30 transition-colors">
+      <div className="flex items-start justify-between gap-2">
+        <div className="min-w-0">
           <div className="text-[11px] text-muted-foreground font-medium">{label}</div>
-          <div className="text-2xl font-semibold leading-tight mt-0.5">{value}</div>
+          <div className="text-2xl font-semibold leading-tight mt-1">{value}</div>
           {description && (
             <p className="text-[11px] text-muted-foreground/60 mt-0.5">{description}</p>
           )}
         </div>
-        <div className="h-8 w-8 rounded-md bg-primary/10 text-primary flex items-center justify-center">
+        <div className="h-8 w-8 shrink-0 rounded-md bg-primary/10 text-primary flex items-center justify-center">
           <Icon className="h-4 w-4" />
         </div>
       </div>

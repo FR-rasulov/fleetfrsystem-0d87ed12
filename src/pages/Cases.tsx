@@ -375,12 +375,12 @@ export default function Cases() {
 
   return (
     <div className="max-w-6xl mx-auto animate-fade-in">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-0 mb-6">
-        <div>
+      <div className="flex flex-col sm:flex-row flex-wrap items-start sm:items-center justify-between gap-3 mb-6">
+        <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Cases</h1>
           <p className="text-sm text-muted-foreground mt-1">{state.cases.length} total cases</p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="hidden lg:inline-flex items-center gap-1.5 text-[11px] text-muted-foreground" title="Keyboard shortcuts">
             <Keyboard className="h-3.5 w-3.5" />
             <kbd className="px-1.5 py-0.5 rounded border border-border bg-muted font-mono">/</kbd> search
@@ -388,9 +388,8 @@ export default function Cases() {
             <kbd className="px-1.5 py-0.5 rounded border border-border bg-muted font-mono">⌘A</kbd> select all
           </span>
           <ShiftHandoffButton />
-          <Button onClick={() => setShowCreate(true)} size="sm">
-            <Plus className="h-4 w-4 mr-1" />
-            New Case
+                    <Button onClick={() => setShowCreate(true)} size="sm" className="shrink-0 whitespace-nowrap">
+            <Plus className="h-4 w-4 mr-1" /> New Case
           </Button>
         </div>
       </div>
@@ -453,7 +452,7 @@ export default function Cases() {
           />
         </div>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-[180px]">
+          <SelectTrigger className="w-full sm:w-[180px] h-10">
             <SelectValue placeholder="All statuses" />
           </SelectTrigger>
           <SelectContent>
@@ -464,7 +463,7 @@ export default function Cases() {
           </SelectContent>
         </Select>
         <Select value={companyFilter} onValueChange={setCompanyFilter}>
-          <SelectTrigger className="w-full sm:w-[180px]">
+          <SelectTrigger className="w-full sm:w-[180px] h-10">
             <SelectValue placeholder="All Companies" />
           </SelectTrigger>
           <SelectContent>
@@ -480,7 +479,7 @@ export default function Cases() {
               variant="outline"
               size="sm"
               disabled={exporting || filtered.length === 0}
-              className="shrink-0 gap-1.5"
+              className="shrink-0 gap-1.5 h-10"
               title={filtered.length === 0 ? 'No cases available to export' : 'Export the filtered cases'}
             >
               <FileDown className="h-4 w-4" />

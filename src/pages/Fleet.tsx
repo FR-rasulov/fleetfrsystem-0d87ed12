@@ -101,12 +101,12 @@ export default function Fleet() {
   return (
     <div className="max-w-[1400px] mx-auto animate-fade-in">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 sm:gap-0 mb-5">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-5">
+        <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Fleet</h1>
           <p className="text-sm text-muted-foreground mt-1">All trucks and trailers across companies</p>
         </div>
-        <Button onClick={() => setShowAdd({ defaultType: tab === 'trucks' ? 'Truck' : 'Trailer' })} size="sm" disabled={state.companies.length === 0}>
+        <Button onClick={() => setShowAdd({ defaultType: tab === 'trucks' ? 'Truck' : 'Trailer' })} size="sm" disabled={state.companies.length === 0} className="shrink-0 whitespace-nowrap">
           <Plus className="h-4 w-4 mr-1" />
           Add Vehicle
         </Button>
@@ -116,17 +116,17 @@ export default function Fleet() {
 
       {/* Summary cards */}
       <h2 className="sr-only">Fleet summary</h2>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-5">
-        <SummaryCard label="Trucks" value={totals.trucks} icon={<TruckIcon className="h-4 w-4" />} tone="primary" />
-        <SummaryCard label="Trailers" value={totals.trailers} icon={<Container className="h-4 w-4" />} tone="primary" />
-        <MultiSummary label="Status" items={statusTotals} />
-        <MultiSummary label="Ownership" items={ownershipTotals} />
+      <div className="grid grid-cols-2 gap-3 mb-5 xl:grid-cols-12">
+        <SummaryCard className="xl:col-span-2" label="Trucks" value={totals.trucks} icon={<TruckIcon className="h-4 w-4" />} tone="primary" />
+        <SummaryCard className="xl:col-span-2" label="Trailers" value={totals.trailers} icon={<Container className="h-4 w-4" />} tone="primary" />
+        <MultiSummary className="col-span-2 xl:col-span-4" label="Status" items={statusTotals} />
+        <MultiSummary className="col-span-2 xl:col-span-4" label="Ownership" items={ownershipTotals} />
       </div>
 
       {/* Sticky controls */}
       <div className="sticky top-0 z-20 -mx-3 sm:-mx-1 px-3 sm:px-1 py-2 sm:py-3 bg-background/85 backdrop-blur border-b border-border mb-4">
         <div className="flex items-center gap-2 overflow-x-auto pb-1 -mx-1 px-1 scrollbar-none lg:flex-nowrap lg:overflow-visible lg:pb-0 sm:mx-0 sm:px-0">
-          <div className="flex shrink-0 bg-muted/40 rounded-md p-0.5 border border-border">
+          <div className="inline-flex h-9 shrink-0 items-center bg-muted/40 rounded-md p-0.5 border border-border">
             <TabButton active={tab === 'trucks'} onClick={() => setTab('trucks')}>
               <TruckIcon className="h-3.5 w-3.5 mr-1.5" /> Trucks <span className="ml-1.5 opacity-60">{totals.trucks}</span>
             </TabButton>
@@ -282,7 +282,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
     <button
       onClick={onClick}
       className={cn(
-        'inline-flex items-center px-3 py-1.5 text-xs font-medium rounded transition-colors',
+        'inline-flex h-full items-center whitespace-nowrap px-3 text-xs font-medium rounded transition-colors',
         active ? 'bg-background text-foreground shadow-sm border border-border' : 'text-muted-foreground hover:text-foreground',
       )}
     >
@@ -291,30 +291,30 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
   );
 }
 
-function SummaryCard({ label, value, icon, tone }: { label: string; value: number; icon: React.ReactNode; tone: 'primary' }) {
+function SummaryCard({ label, value, icon, tone, className }: { label: string; value: number; icon: React.ReactNode; tone: 'primary'; className?: string }) {
   return (
-    <div className="surface-1 border border-border rounded-lg px-4 py-3 flex items-center justify-between hover:border-primary/30 transition-colors">
-      <div>
+    <div className={cn('surface-1 border border-border rounded-lg px-4 py-3 flex items-start justify-between gap-2 min-w-0 hover:border-primary/30 transition-colors', className)}>
+      <div className="min-w-0">
         <div className="text-[11px] text-muted-foreground font-medium">{label}</div>
-        <div className="text-2xl font-semibold leading-tight mt-0.5">{value}</div>
+        <div className="text-2xl font-semibold leading-tight mt-1">{value}</div>
       </div>
-      <div className="h-8 w-8 rounded-md bg-primary/10 text-primary flex items-center justify-center">{icon}</div>
+      <div className="h-8 w-8 shrink-0 rounded-md bg-primary/10 text-primary flex items-center justify-center">{icon}</div>
     </div>
   );
 }
 
-function MultiSummary({ label, items }: { label: string; items: [string, number][] }) {
+function MultiSummary({ label, items, className }: { label: string; items: [string, number][]; className?: string }) {
   return (
-    <div className="surface-1 border border-border rounded-lg px-4 py-3">
+    <div className={cn('surface-1 border border-border rounded-lg px-4 py-3 min-w-0', className)}>
       <div className="text-[11px] text-muted-foreground font-medium mb-1.5">{label}</div>
       {items.length === 0 ? (
         <div className="text-sm text-muted-foreground">—</div>
       ) : (
         <div className="flex flex-wrap gap-1.5">
           {items.slice(0, 4).map(([k, n]) => (
-            <span key={k} className="inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded bg-muted/60 border border-border">
-              <span className="text-muted-foreground">{k}</span>
-              <span className="font-semibold text-foreground">{n}</span>
+            <span key={k} className="inline-flex items-center gap-1 max-w-full text-[11px] px-1.5 py-0.5 rounded bg-muted/60 border border-border">
+              <span className="text-muted-foreground break-words">{k}</span>
+              <span className="font-semibold text-foreground shrink-0">{n}</span>
             </span>
           ))}
         </div>

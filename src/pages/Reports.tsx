@@ -202,12 +202,12 @@ export default function Reports() {
   return (
     <PullToRefresh onRefresh={onRefresh}>
     <div className="max-w-6xl mx-auto animate-fade-in px-3 sm:px-0">
-      <div className="mb-6 flex flex-col sm:flex-row flex-wrap items-start sm:items-end justify-between gap-3">
-        <div>
+      <div className="mb-6 flex flex-col sm:flex-row flex-wrap items-start sm:items-center justify-between gap-3">
+        <div className="min-w-0">
           <h1 className="text-xl sm:text-2xl font-semibold tracking-tight">Reports</h1>
           <p className="text-sm text-muted-foreground mt-1">Operational analytics — completed cases only</p>
         </div>
-        <div className="flex items-center gap-2 w-full sm:w-auto">
+        <div className="flex items-center gap-2 w-full sm:w-auto sm:shrink-0">
           <Building2 className="h-4 w-4 text-muted-foreground shrink-0" />
           <Select value={companyId} onValueChange={setCompanyId}>
             <SelectTrigger className="h-9 flex-1 sm:w-[220px] text-sm"><SelectValue /></SelectTrigger>

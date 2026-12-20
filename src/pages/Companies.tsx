@@ -1357,14 +1357,14 @@ export default function Companies() {
   return (
     <PullToRefresh onRefresh={onRefresh}>
       <div className="max-w-5xl mx-auto animate-fade-in">
-        <div className="flex items-center justify-between mb-6">
-          <div>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <div className="min-w-0">
             <h1 className="text-2xl font-semibold tracking-tight">Companies</h1>
             <p className="text-sm text-muted-foreground mt-1">
               {state.companies.length} companies
             </p>
           </div>
-          <Button onClick={() => setShowCreate(true)} size="sm">
+          <Button onClick={() => setShowCreate(true)} size="sm" className="shrink-0 whitespace-nowrap">
             <Plus className="h-4 w-4 mr-1" /> Add Company
           </Button>
         </div>
